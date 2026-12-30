@@ -5,11 +5,12 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import bundle, cli, errors
+from doughjo import bundle, cli, errors, paths
 from tests import ROOT
 
 FIXTURES = ROOT / "tests" / "fixtures" / "bundles"
@@ -204,6 +205,241 @@ class ManifestTest(Base):
                             (f"{at}/3/options", "empty"))
 
 
+class OneBadEntryTest(Base):
+    """A faulty entry must not hide the faults of its neighbours."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_recipes(self):
+        self.edit(MANIFEST, lambda m: m.update(baseline_recipes=[1, RECIPE]))
+        self.edit(RECIPE, lambda r: r.update(status="bogus", formula={}))
+        self.assertFindings(("bundle.json#/baseline_recipes/0", "text"),
+                            (f"{RECIPE}#/formula/boil_seconds", "missing"),
+                            (f"{RECIPE}#/status", "one of"))
+
+    def test_knowledge(self):
+        self.edit(MANIFEST, lambda m: m.update(knowledge=["", "knowledge/basics.md"]))
+        self.write("knowledge/basics.md", b"\xfc")
+        self.assertFindings(("bundle.json#/knowledge/0", "text"),
+                            ("knowledge/basics.md", "UTF-8"))
+
+    def test_option_ids(self):
+        option = {"id": "gas", "title": {"en": "Gas"}}
+        self.edit("profile-questions.json",
+                  lambda q: q["questions"][2].update(options=[1, option, option]))
+        at = "profile-questions.json#/questions/2/options"
+        self.assertFindings((f"{at}/0", "object"), (f"{at}/2/id", "used twice"))
+
+    def test_duration(self):
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(
+            duration_minutes={"min": 5, "max": 4, "earliest": 6, "mx": 1}))
+        at = f"{WORKFLOW}#/steps/0/duration_minutes"
+        self.assertFindings((at, "earliest"), (at, "max"), (f"{at}/mx", "unknown key"))
+
+    def test_settings(self):
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(
+            settings={"Bad": [], "temperature_c": "hot"}))
+        at = f"{WORKFLOW}#/steps/0/settings"
+        self.assertFindings((f"{at}/Bad", "name"), (f"{at}/Bad", "number"),
+                            (f"{at}/temperature_c", "number"))
+
+    def test_flour_among_faulty_ingredients(self):
+        self.edit(RECIPE, lambda r: r.update(ingredients=[1, r["ingredients"][1]]))
+        at = f"{RECIPE}#/ingredients"
+        self.assertFindings((at, "'flour'"), (f"{at}/0", "object"))
+        self.edit(RECIPE, lambda r: r.update(ingredients=[
+            {"id": "a", "name": "A", "role": "flour", "mass_g": -1, "optional": False}]))
+        self.assertFindings((f"{at}/0/mass_g", "at least 0"))
+
+
+class HostileInputTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_an_explosive_schema_is_a_finding(self):
+        self.write("schemas/recipe.json", {"$ref": "#/$defs/a", "$defs": {
+            "a": {"$ref": "#/$defs/b", "additionalProperties": {"$ref": "#/$defs/a"}},
+            "b": {"additionalProperties": {"$ref": "#/$defs/a"}}}})
+        value = {}
+        for _ in range(40):
+            value = {"x": value}
+        self.edit(RECIPE, lambda r: r.update(formula=value))
+        self.assertFindings((f"{RECIPE}#/formula", "too much work"))
+
+    def test_a_file_listed_twice_is_read_once(self):
+        self.edit(MANIFEST, lambda m: m.update(
+            baseline_recipes=[RECIPE, RECIPE], knowledge=["knowledge/basics.md"] * 2))
+        with mock.patch("doughjo.schema.faults", return_value=[]) as faults:
+            self.assertFindings(("bundle.json#/baseline_recipes/1", "twice"))
+        self.assertEqual(faults.call_count, 1)
+
+    def test_a_long_path_is_refused_before_it_is_walked(self):
+        ref = "a/" * 5000 + "x.md"
+        self.edit(MANIFEST, lambda m: m.update(coach_instructions=ref))
+        with mock.patch("doughjo.paths.contained", wraps=paths.contained) as walked:
+            found = bundle.validate(self.root)
+        self.assertNotIn(ref, [call.args[1] for call in walked.call_args_list])
+        self.assertEqual(found[0]["path"], "bundle.json#/coach_instructions")
+        self.assertIn("255", found[0]["message"])
+
+    def test_numbers_beyond_the_float_range(self):
+        self.edit(RECIPE, lambda r: r["ingredients"][2].update(mass_g=10**400))
+        self.edit(WORKFLOW, lambda w: w["steps"][2]["settings"].update(temperature_c=10**400))
+        self.assertEqual([f["path"] for f in bundle.validate(self.root)],
+                         [f"{RECIPE}#/ingredients/2/mass_g",
+                          f"{WORKFLOW}#/steps/2/settings/temperature_c"])
+
+    def test_a_property_name_with_a_colon(self):
+        self.edit(RECIPE, lambda r: r.update(formula={"boil_seconds": 40, "a: b": 1}))
+        self.assertFindings((f"{RECIPE}#/formula/a: b", "not allowed"))
+
+    def test_findings_are_cut_with_errors_kept(self):
+        for number in range(150):
+            self.write(f"a{number:03}.md", "x")
+            self.write(f"z{number:03}.sh", "x")
+        found = bundle.validate(self.root)
+        self.assertEqual(len(found), 201)
+        self.assertEqual([f["level"] for f in found[:200]].count("error"), 150)
+        self.assertEqual(found[:200], sorted(found[:200], key=lambda f: f["path"]))
+        self.assertEqual((found[-1]["level"], found[-1]["path"]), ("warning", "."))
+        self.assertIn("100 more", found[-1]["message"])
+
+    def test_200_findings_are_not_cut(self):
+        for number in range(200):
+            self.write(f"a{number:03}.md", "x")
+        self.assertEqual(len(bundle.validate(self.root)), 200)
+
+    def test_preparations_when_there_are_no_steps(self):
+        for steps in (None, {}):
+            with self.subTest(steps=steps):
+                def change(workflow):
+                    if steps is None:
+                        workflow.pop("steps", None)
+                    else:
+                        workflow["steps"] = steps
+                self.edit(WORKFLOW, change)
+                self.assertEqual(
+                    [f["path"] for f in bundle.validate(self.root) if WORKFLOW in f["path"]],
+                    [f"{WORKFLOW}#/steps"])
+
+
+class DirectoryArgumentTest(Base):
+    def assertCodes(self, path, *codes):
+        for call in (bundle.validate, bundle.load, bundle.tree_digest):
+            with self.assertRaises(errors.DoughjoError) as caught:
+                call(path)
+            self.assertIn(caught.exception.code, codes)
+
+    def test_a_name_too_long(self):
+        self.assertCodes("x" * 5000, "invalid", "not_found")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_below_an_unreadable_directory(self):
+        closed = self.tmp / "closed"
+        (closed / "inner").mkdir(parents=True)
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o700)
+        self.assertCodes(closed / "inner", "invalid", "not_found")
+
+
+class AllowedTopFilesTest(Base):
+    NAMES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", ".gitignore", ".gitattributes")
+
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_at_the_top_without_a_warning(self):
+        before = bundle.tree_digest(self.root)
+        for name in self.NAMES:
+            self.write(name, "x")
+        self.assertFindings()
+        self.assertNotEqual(bundle.tree_digest(self.root), before)
+
+    def test_not_below_the_top(self):
+        self.write("knowledge/LICENSE", "x")
+        self.write("knowledge/.gitignore", "x")
+        self.assertFindings(("knowledge/.gitignore", "not allowed"),
+                            ("knowledge/LICENSE", "not allowed"))
+
+    def test_still_not_executable(self):
+        self.write("NOTICE", "x")
+        (self.root / "NOTICE").chmod(0o755)
+        self.assertFindings(("NOTICE", "executable"))
+
+
+class ImageLinkTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_an_image_linked_from_markdown_is_named(self):
+        for name in ("a.png", "b b.jpg", "c.svg", "d.png", "e.png"):
+            self.write(f"images/{name}", "x")
+        self.write("knowledge/basics.md",
+                   '![a](../images/a.png "A") [b](<../images/b b.jpg>) [c][ref]\n\n'
+                   '[ref]: ../images/c.svg#part\n<img src="../images/d.png">\n'
+                   '[no](https://example.org/e.png) [no](/images/e.png) [no](images/e.png)\n')
+        self.assertFindings(("images/e.png", "not named"), level="warning")
+
+    def test_percent_encoding_and_links_from_the_readme(self):
+        self.write("images/b b.png", "x")
+        self.write("README.md", "![b](images/b%20b.png)")
+        self.assertFindings()
+
+    def test_a_link_does_not_name_other_files(self):
+        self.write("more.md", "x")
+        self.write("README.md", "[m](more.md)")
+        self.assertFindings(("more.md", "not named"), level="warning")
+
+    def test_hostile_markdown_is_read_quickly(self):
+        self.write("knowledge/basics.md", "](<" * 200000 + " [" * 200000)
+        started = time.process_time()
+        self.assertFindings()
+        self.assertLess(time.process_time() - started, 10)
+
+
+class CheckRecipeTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.loaded = bundle.load(FIXTURES / "boil-and-bake")
+        self.recipe = json.loads(json.dumps(self.loaded.recipes[0]))
+
+    def check(self, recipe, **kwargs):
+        found = bundle.check_recipe(recipe, self.loaded.workflow, self.loaded.recipe_schema,
+                                    **kwargs)
+        return [(f["path"], f["level"]) for f in found]
+
+    def test_without_digest(self):
+        self.assertEqual(self.check(self.recipe, digest_required=False), [])
+        self.assertEqual(self.check(self.recipe, digest_required=True),
+                         [("recipe#/bundle/digest", "error")])
+
+    def test_with_digest(self):
+        self.recipe["bundle"]["digest"] = self.loaded.digest
+        self.assertEqual(self.check(self.recipe, digest_required=True), [])
+        self.assertEqual(self.check(self.recipe, digest_required=False),
+                         [("recipe#/bundle/digest", "error")])
+        self.recipe["bundle"]["digest"] = "abc"
+        self.assertEqual(self.check(self.recipe, digest_required=True),
+                         [("recipe#/bundle/digest", "error")])
+
+    def test_envelope_workflow_and_schema(self):
+        self.recipe.update(status="x", formula={}, step_overrides={"fry": {}})
+        self.assertEqual(self.check(self.recipe, digest_required=False),
+                         [("recipe#/formula/boil_seconds", "error"),
+                          ("recipe#/status", "error"),
+                          ("recipe#/step_overrides/fry", "error")])
+
+    def test_not_a_recipe(self):
+        self.assertEqual(self.check([], digest_required=False), [("recipe", "error")])
+        self.assertEqual(self.check({"schema_version": 2}, digest_required=False),
+                         [("recipe#/schema_version", "error")])
+
+
 class TreeTest(Base):
     def setUp(self):
         super().setUp()
@@ -234,9 +470,9 @@ class TreeTest(Base):
             self.assertFindings(("instructions.md", "executable"))
 
     def test_disallowed_extension(self):
-        for name in ("tests/run.py", "LICENSE", "photo.JPG", ".gitignore"):
+        for name in ("tests/run.py", "COPYING", "photo.JPG", ".DS_Store"):
             self.write(name, "x")
-        self.assertFindings((".gitignore", "not allowed"), ("LICENSE", "not allowed"),
+        self.assertFindings((".DS_Store", "not allowed"), ("COPYING", "not allowed"),
                             ("photo.JPG", "not allowed"), ("tests/run.py", "not allowed"))
 
     def test_special_file(self):
@@ -268,7 +504,24 @@ class TreeTest(Base):
 
     def test_too_many_files(self):
         with mock.patch.object(bundle, "MAX_FILES", 3), self.assertNeverOpened(MANIFEST):
-            self.assertFindings((".", "more than 3 files"))
+            self.assertFindings((".", "more than 3 files and directories"))
+
+    def test_directories_count_towards_the_limit(self):
+        entries = len(list(self.root.rglob("*")))
+        with mock.patch.object(bundle, "MAX_FILES", entries):
+            self.assertFindings()
+            (self.root / "empty").mkdir()
+            self.assertFindings((".", "files and directories"))
+
+    def test_a_git_file_is_skipped_but_nothing_else_of_that_name(self):
+        self.write(".git", "gitdir: elsewhere")
+        self.assertFindings()
+        (self.root / ".git").unlink()
+        (self.root / ".git").symlink_to(self.tmp)
+        self.assertFindings((".git", "symlink"))
+        (self.root / ".git").unlink()
+        os.mkfifo(self.root / ".git")
+        self.assertFindings((".git", "not a regular file"))
 
     def test_too_many_bytes(self):
         size = sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file())
@@ -446,8 +699,11 @@ class RecipeTest(Base):
             recipe.update(title="Meins", goal="Knusprig", hypothesis="Mehr Wasser")
             recipe["ingredients"][0]["name"] = "Mehl"
         self.assertRecipe(change)
-        self.assertRecipe(lambda r: r.update(title="", changes=["x"]),
-                          ("/changes/0", "language map"), ("/title", "text"))
+        self.assertRecipe(lambda r: r.update(
+            changes=["Mehr Wasser", {"en": "More water"}],
+            step_overrides={"bake": {"instruction": "Länger backen."}}))
+        self.assertRecipe(lambda r: r.update(title="", changes=[" "]),
+                          ("/changes/0", "text"), ("/title", "text"))
 
     def test_envelope_values(self):
         def change(recipe):

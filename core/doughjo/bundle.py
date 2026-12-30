@@ -1,7 +1,8 @@
 """Load and validate a bundle directory. The format is described in docs/bundle-format.md.
 
 A finding is ``{"level": "error" | "warning", "path", "message"}``, where ``path`` is a file
-of the bundle, with ``#/a/pointer`` for a value inside a JSON file.
+of the bundle, with ``#/a/pointer`` for a value inside a JSON file. At most ``MAX_FINDINGS``
+are listed, errors first to be kept, followed by one that says how many are left out.
 
 Every file is checked by ``lstat`` before any is opened, and read once: the bytes that are
 parsed are the bytes the digest covers. A checker takes ``(report, value, at)``, reports
@@ -10,12 +11,13 @@ what is wrong with ``value`` and returns whether it may be used.
 
 import difflib
 import hashlib
-import math
 import os
+import posixpath
 import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 from . import jsonio, paths, schema
 from .errors import DoughjoError
@@ -23,9 +25,14 @@ from .errors import DoughjoError
 SCHEMA_VERSION = 1
 MAX_FILES = 2000
 MAX_BYTES = 20 * 1024 * 1024
+MAX_FINDINGS = 200
+MAX_PATH = 255
 MANIFEST = "bundle.json"
 ALLOWED_SUFFIXES = (".json", ".md", ".txt", ".svg", ".png", ".jpg")
+TOP_LEVEL_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", ".gitignore",
+                   ".gitattributes")
 _TEXT_SUFFIXES = (".md", ".txt")
+_IMAGE_SUFFIXES = (".svg", ".png", ".jpg")
 FORMULAS = ("bakers_percent", "none")
 STATUSES = ("hypothesis", "tested", "historical")
 QUESTION_KINDS = ("text", "number", "choice")
@@ -33,6 +40,13 @@ QUESTION_KINDS = ("text", "number", "choice")
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{1,8})*")
 _NUMERIC = r"(0|[1-9][0-9]*)"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+# A link target in Markdown: inline, a reference definition, or an HTML "src". Every
+# repetition is bounded, so that no text makes the search slow.
+_LINK = re.compile(
+    r"""\]\([ \t\n]{0,8}(<[^<>\n]{1,255}>|[^<>\s)]{1,255})"""
+    r"""|^[ ]{0,3}\[[^\]\n]{1,255}\]:[ \t]{0,8}(<[^<>\n]{1,255}>|\S{1,255})"""
+    r"""|\bsrc=["']([^"'<>\n]{1,255})["']""", re.MULTILINE)
 _SEMVER = re.compile(
     rf"{_NUMERIC}\.{_NUMERIC}\.{_NUMERIC}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?")
 
@@ -65,7 +79,21 @@ def validate(path) -> list[dict]:
 
 def refusal(findings: list[dict]) -> DoughjoError:
     errors = sum(finding["level"] == "error" for finding in findings)
-    return DoughjoError("invalid", f"the bundle has {errors} error(s)", findings)
+    at_least = "at least " if len(findings) > MAX_FINDINGS else ""
+    return DoughjoError("invalid", f"the bundle has {at_least}{errors} error(s)", findings)
+
+
+def check_recipe(recipe, workflow: dict, recipe_schema: dict, *, digest_required: bool) -> list:
+    """Findings about one recipe for a bundle's ``workflow`` and ``recipe_schema``.
+
+    A recipe shipped in a bundle has no ``bundle.digest``; one in a workspace needs it. That
+    ``bundle`` names a particular bundle is the caller's to check. Paths start with ``recipe``.
+    """
+    report = _Report()
+    if _supported(report, recipe, "recipe"):
+        _check_recipe(report, recipe, "recipe", set(_declared(workflow["steps"])),
+                      workflow["formula"], recipe_schema, digest_required)
+    return report.sorted()
 
 
 def tree_digest(path) -> str:
@@ -90,9 +118,12 @@ def examine(path) -> tuple[Bundle | None, list[dict]]:
 
 def _directory(path) -> Path:
     root = Path(path)
-    if not root.is_dir():
-        raise DoughjoError("not_found", f"no such bundle directory: {path}")
-    return root.resolve()
+    try:
+        if root.is_dir():
+            return root.resolve()
+    except OSError as error:
+        raise DoughjoError("invalid", f"cannot read {path}: {error.strerror}") from None
+    raise DoughjoError("not_found", f"no such bundle directory: {path}")
 
 
 def _digest(files: dict[str, bytes]) -> str:
@@ -116,7 +147,16 @@ class _Report:
         self.findings.append({"level": "warning", "path": at, "message": message})
 
     def sorted(self):
-        return sorted(self.findings, key=lambda f: (f["path"], f["message"]))
+        def place(finding):
+            return finding["path"], finding["message"]
+
+        found = sorted(self.findings, key=place)
+        left_out = len(found) - MAX_FINDINGS
+        if left_out <= 0:
+            return found
+        kept = sorted(found, key=lambda f: f["level"] != "error")[:MAX_FINDINGS]
+        notice = f"the list was cut: {left_out} more findings are not shown"
+        return sorted(kept, key=place) + [{"level": "warning", "path": ".", "message": notice}]
 
 
 def _printable(name: str) -> str:
@@ -128,7 +168,7 @@ def _read_tree(root: Path, report):
     """``{relative path: content}`` of the usable files, and the paths of the others.
 
     Both are ``None`` when the bundle is over a limit; then nothing has been opened.
-    A ``.git`` directory at the top belongs to the repository, not to the bundle.
+    A ``.git`` directory or file at the top belongs to the repository, not to the bundle.
     """
     usable, unusable = [], set()
     count = total = 0
@@ -142,8 +182,6 @@ def _read_tree(root: Path, report):
             report.error(_printable(prefix) or ".", f"cannot be read: {error.strerror}")
             continue
         for entry in entries:
-            if not prefix and entry.name == ".git":
-                continue
             name = prefix + entry.name
             try:
                 info = entry.stat(follow_symlinks=False)
@@ -151,13 +189,15 @@ def _read_tree(root: Path, report):
                 report.error(_printable(name), f"cannot be read: {error.strerror}")
                 unusable.add(name)
                 continue
-            if stat.S_ISDIR(info.st_mode):
-                pending.append(name + "/")
+            if name == ".git" and (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
                 continue
             count += 1
             if count > MAX_FILES:
-                report.error(".", f"the bundle has more than {MAX_FILES} files")
+                report.error(".", f"the bundle has more than {MAX_FILES} files and directories")
                 return None, None
+            if stat.S_ISDIR(info.st_mode):
+                pending.append(name + "/")
+                continue
             if stat.S_ISREG(info.st_mode):
                 total += info.st_size
             problem = _file_problem(name, info.st_mode)
@@ -190,7 +230,7 @@ def _file_problem(name: str, mode: int) -> str | None:
         return "is not a regular file"
     if mode & 0o111:
         return "is executable"
-    if PurePosixPath(name).suffix not in ALLOWED_SUFFIXES:
+    if PurePosixPath(name).suffix not in ALLOWED_SUFFIXES and name not in TOP_LEVEL_FILES:
         return f"this file type is not allowed; allowed are {' '.join(ALLOWED_SUFFIXES)}"
     return None
 
@@ -216,12 +256,6 @@ def _rule(holds, message):
     return check
 
 
-def _is_number(value) -> bool:
-    if isinstance(value, bool):
-        return False
-    return isinstance(value, int) or (isinstance(value, float) and math.isfinite(value))
-
-
 def _is_text(value) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
@@ -237,10 +271,10 @@ def _is_id(value) -> bool:
 _string = _rule(_is_text, "must be a non-empty text")
 _boolean = _rule(lambda v: isinstance(v, bool), "must be true or false")
 _mapping = _rule(lambda v: isinstance(v, dict), "must be an object")
-_number = _rule(_is_number, "must be a number")
-_not_negative = _rule(lambda v: _is_number(v) and v >= 0, "must be a number of at least 0")
-_positive = _rule(lambda v: _is_number(v) and v > 0, "must be a number greater than 0")
-_counting = _rule(lambda v: type(v) is int and v >= 1, "must be a whole number of at least 1")
+_number = _rule(schema.is_number, "must be a number")
+_not_negative = _rule(lambda v: schema.is_number(v) and v >= 0, "must be a number of at least 0")
+_positive = _rule(lambda v: schema.is_number(v) and v > 0, "must be a number greater than 0")
+_counting = _rule(lambda v: type(v) is int and schema.is_number(v) and v >= 1, "must be a whole number of at least 1")
 _id = _rule(_is_id, "must be an id: 1 to 64 of a-z, 0-9 and '-', not starting with '-'")
 _name = _rule(lambda v: isinstance(v, str) and bool(_NAME.fullmatch(v)),
               "must be a name: 1 to 64 of a-z, 0-9, '_' and '-', starting with a-z or 0-9")
@@ -278,7 +312,7 @@ def _map_of(check):
         results = []
         for key, item in value.items():
             here = _child(at, key)
-            results.append(_name(report, key, here) and check(report, item, here))
+            results += [_name(report, key, here), check(report, item, here)]
         return all(results)
     return check_map
 
@@ -333,27 +367,30 @@ def _text_or_map(report, value, at):
     return check(report, value, at)
 
 
+_scalar = _rule(lambda v: isinstance(v, bool) or schema.is_number(v) or _is_text(v),
+                "must be a number, a non-empty text, true or false")
+
+
 def _settings(report, value, at):
-    scalar = _rule(lambda v: isinstance(v, bool) or _is_number(v) or _is_text(v),
-                   "must be a number, a non-empty text, true or false")
-    if not _map_of(scalar)(report, value, at):
+    if not _mapping(report, value, at):
         return False
-    if "temperature_c" in value:
-        return _number(report, value["temperature_c"], _child(at, "temperature_c"))
-    return True
+    results = []
+    for key, item in value.items():
+        here = _child(at, key)
+        check = _number if key == "temperature_c" else _scalar
+        results += [_name(report, key, here), check(report, item, here)]
+    return all(results)
 
 
 def _duration(report, value, at):
     before = len(report.findings)
     good = _fields(report, value, at, {"min": _not_negative, "max": _not_negative},
                    {"earliest": _not_negative})
-    if len(report.findings) > before:
-        return False
-    low, high = good["min"], good["max"]
-    if low > high:
-        report.error(at, "min must not be greater than max")
-    elif good.get("earliest", low) > low:
-        report.error(at, "earliest must not be greater than min")
+    if "min" in good:
+        if "max" in good and good["min"] > good["max"]:
+            report.error(at, "min must not be greater than max")
+        if good.get("earliest", good["min"]) > good["min"]:
+            report.error(at, "earliest must not be greater than min")
     return len(report.findings) == before
 
 
@@ -419,11 +456,20 @@ class _Reader:
                 return None
             return self.file(good[key], _child(MANIFEST, key), (".json",))
 
-        def listed_by(key, suffixes):
-            at = _child(MANIFEST, key)
-            names = [self.file(ref, _child(at, index), suffixes)
-                     for index, ref in enumerate(good.get(key, []))]
-            return [name for name in names if name is not None]
+        def listed_by(key, suffixes, twice=None):
+            """The files the list ``key`` names, each once, whatever its other entries are."""
+            refs = manifest.get(key) if isinstance(manifest, dict) else None
+            names = {}
+            for index, ref in enumerate(refs if isinstance(refs, list) else []):
+                if not _is_text(ref):  # reported already
+                    continue
+                at = _child(_child(MANIFEST, key), index)
+                name = self.file(ref, at, suffixes)
+                if name in names and twice:
+                    report.error(at, twice)
+                if name is not None:
+                    names[name] = None
+            return list(names)
 
         workflow_file = named_by("workflow")
         workflow, step_ids, formula = self.workflow(workflow_file)
@@ -432,7 +478,7 @@ class _Reader:
         questions = self.profile_questions(named_by("profile_questions"))
 
         recipes, seen = [], set()
-        for name in listed_by("baseline_recipes", (".json",)):
+        for name in listed_by("baseline_recipes", (".json",), "this recipe is listed twice"):
             recipe = self.recipe(name, good, step_ids, formula, recipe_schema, seen)
             recipes.append(recipe)
 
@@ -444,6 +490,7 @@ class _Reader:
             if name is not None:
                 self.text(name)
 
+        self.name_linked_images()
         self.warn_about_unnamed_files()
         if report.failed:
             return None
@@ -452,6 +499,9 @@ class _Reader:
 
     def file(self, ref: str, at: str, suffixes) -> str | None:
         """The name under which the file ``ref`` was read, or ``None`` with a finding."""
+        if len(ref) > MAX_PATH:  # before walking it, which takes long for a long path
+            self.report.error(at, f"a path has at most {MAX_PATH} characters")
+            return None
         try:
             target = paths.contained(self.root, ref)
         except DoughjoError as error:
@@ -520,9 +570,12 @@ class _Reader:
                     report.error(_child(at, "options"), "a choice question needs options")
                 elif good["kind"] != "choice" and "options" in value:
                     report.error(_child(at, "options"), "only a choice question has options")
+            options = value.get("options") if isinstance(value, dict) else None
             ids = set()
-            for index, ident in enumerate(_declared(good.get("options"))):
-                _unique(report, ident, _child(_child(_child(at, "options"), index), "id"), ids)
+            for index, entry in enumerate(options if isinstance(options, list) else []):
+                if isinstance(entry, dict) and _is_id(entry.get("id")):
+                    here = _child(_child(_child(at, "options"), index), "id")
+                    _unique(report, entry["id"], here, ids)
             return True
 
         _fields(report, parsed[0], name,
@@ -540,6 +593,9 @@ class _Reader:
         measurements = raw.get("measurements")
         phase_ids = _declared(raw.get("phases"))
         step_ids = _declared(raw.get("steps"))
+        phase_at = {ident: index for index, ident in reversed(list(enumerate(phase_ids)))}
+        step_at = {ident: index for index, ident in reversed(list(enumerate(step_ids)))}
+        steps_known = isinstance(raw.get("steps"), list)
         used_ids, seen_phases = set(), set()
         latest = 0  # the furthest phase any step has reached
 
@@ -554,9 +610,9 @@ class _Reader:
             return check
 
         def a_step(report, value, at):
-            if not _id(report, value, at):
+            if not _id(report, value, at) or not steps_known:
                 return False
-            if value not in step_ids:
+            if value not in step_at:
                 report.error(at, f"there is no step {value!r} in steps")
                 return False
             return True
@@ -588,10 +644,10 @@ class _Reader:
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "phase" in good and phase_ids:
-                if good["phase"] not in phase_ids:
+                if good["phase"] not in phase_at:
                     report.error(_child(at, "phase"), f"there is no phase {good['phase']!r} in phases")
                 else:
-                    position = phase_ids.index(good["phase"])
+                    position = phase_at[good["phase"]]
                     if position < latest:
                         report.error(
                             _child(at, "phase"),
@@ -615,8 +671,8 @@ class _Reader:
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "before_step" in good and "step" in start and "offset_minutes" in start:
-                first = step_ids.index(start["step"])
-                served = step_ids.index(good["before_step"])
+                first = step_at[start["step"]]
+                served = step_at[good["before_step"]]
                 if first > served or (first == served and start["offset_minutes"] > 0):
                     report.error(_child(at, "start_at"), "starts after the step it serves begins")
             return True
@@ -630,88 +686,121 @@ class _Reader:
             "steps": _list_of(step, non_empty=True),
             "preparations": _list_of(preparation),
         })
-        steps_known = isinstance(raw.get("steps"), list)
-        return workflow, step_ids if steps_known else None, good.get("formula")
+        return workflow, set(step_ids) if steps_known else None, good.get("formula")
 
     def recipe(self, name, manifest, step_ids, formula, recipe_schema, seen):
         parsed = self.versioned(name)
         if parsed is None:
             return None
         report, recipe = self.report, parsed[0]
-        ingredient_ids = set()
-
-        def reference(report, value, at):
-            if isinstance(value, dict) and "digest" in value:
-                report.error(_child(at, "digest"),
-                             "a recipe shipped in a bundle has no digest; leave it out")
-                value = {key: item for key, item in value.items() if key != "digest"}
-            good = _fields(report, value, at, {"id": _string, "version": _string})
-            for key, found in good.items():
-                if key in manifest and found != manifest[key]:
-                    report.error(_child(at, key),
-                                 f"must be {manifest[key]!r}, as in {MANIFEST}")
-            return True
-
-        def ingredient(report, value, at):
-            before = len(report.findings)
-            good = _fields(report, value, at, {
-                "id": _id, "name": _text_or_map, "role": _name, "mass_g": _not_negative,
-                "optional": _boolean})
-            if "id" in good:
-                _unique(report, good["id"], _child(at, "id"), ingredient_ids)
-            return len(report.findings) == before
-
-        override = _object({}, {"instruction": _language_map, "duration_minutes": _duration,
-                                "settings": _settings})
-
-        def overrides(report, value, at):
-            if not _mapping(report, value, at):
-                return False
-            for step_id, change in value.items():
-                if step_ids is not None and step_id not in step_ids:
-                    report.error(_child(at, step_id), f"there is no step {step_id!r} in steps")
-                else:
-                    override(report, change, _child(at, step_id))
-            return True
-
-        good = _fields(report, recipe, name, {
-            "schema_version": _one_of(SCHEMA_VERSION), "id": _id, "revision": _counting,
-            "parent_revision": _or_null(_counting), "bundle": reference,
-            "title": _text_or_map, "goal": _text_or_map, "status": _one_of(*STATUSES),
-            "hypothesis": _or_null(_text_or_map), "changes": _list_of(_language_map),
-            "ingredients": _list_of(ingredient, non_empty=True),
-            "pieces": _or_null(_object({"count": _counting, "target_mass_g": _positive})),
-            "formula": _mapping, "step_overrides": overrides, "sources": _list_of(_string),
-        })
-
-        parent, revision = good.get("parent_revision"), good.get("revision")
-        if parent is not None and revision is not None and parent >= revision:
-            report.error(_child(name, "parent_revision"), "must be an earlier revision")
-        if "id" in good and revision is not None:
-            if (good["id"], revision) in seen:
+        _check_recipe(report, recipe, name, step_ids, formula, recipe_schema,
+                      digest_required=False)
+        raw = recipe if isinstance(recipe, dict) else {}
+        named = raw.get("bundle")
+        for key in ("id", "version"):
+            found = named.get(key) if isinstance(named, dict) else None
+            if key in manifest and _is_text(found) and found != manifest[key]:
+                report.error(_child(_child(name, "bundle"), key),
+                             f"must be {manifest[key]!r}, as in {MANIFEST}")
+        ident, revision = raw.get("id"), raw.get("revision")
+        if _is_id(ident) and type(revision) is int:
+            if (ident, revision) in seen:
                 report.error(_child(name, "id"),
-                             f"recipe {good['id']!r} revision {revision} is used twice")
-            seen.add((good["id"], revision))
-        if formula == "bakers_percent" and "ingredients" in good and not any(
-                i["role"] == "flour" and i["mass_g"] > 0
-                for i in good["ingredients"]):
-            report.error(_child(name, "ingredients"),
-                         "bakers_percent needs an ingredient with role 'flour' and some mass")
-        if "formula" in good and recipe_schema is not None:
-            self.against_schema(good["formula"], recipe_schema, _child(name, "formula"))
+                             f"recipe {ident!r} revision {_shown(revision)} is used twice")
+            seen.add((ident, revision))
         return recipe
 
-    def against_schema(self, value, rules, at):
-        try:
-            messages = schema.validate(value, rules)
-        except DoughjoError as error:
-            self.report.error(at, error.message)
-            return
-        for message in messages:
-            pointer, _, problem = message.partition(": ")
-            self.report.error(at + ("" if pointer == "(root)" else pointer), problem)
+    def name_linked_images(self):
+        for name, body in self.files.items():
+            if not name.endswith(".md"):
+                continue
+            for match in _LINK.finditer(body.decode("utf-8", "ignore")):
+                link = match[match.lastindex].strip("<>")
+                link = unquote(link.partition("#")[0].partition("?")[0])
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+                if target in self.files and target.endswith(_IMAGE_SUFFIXES):
+                    self.named.add(target)
 
     def warn_about_unnamed_files(self):
         for name in self.files.keys() - self.named:
-            if name != "README.md" and not name.startswith(("examples/", "tests/")):
+            exempt = name == "README.md" or name in TOP_LEVEL_FILES
+            if not exempt and not name.startswith(("examples/", "tests/")):
                 self.report.warning(name, f"not named by {MANIFEST}, so nothing reads it")
+
+
+def _check_recipe(report, recipe, at, step_ids, formula, recipe_schema, digest_required):
+    """The envelope of a recipe, and its ``formula`` object against ``recipe_schema``.
+
+    ``step_ids``, ``formula`` and ``recipe_schema`` are ``None`` when the bundle's files are
+    too faulty to tell; what depends on them is then left unchecked.
+    """
+    ingredient_ids = set()
+
+    def reference(report, value, at):
+        required = {"id": _string, "version": _string}
+        if digest_required:
+            required["digest"] = _rule(
+                lambda v: isinstance(v, str) and bool(_SHA256.fullmatch(v)),
+                "must be a SHA-256 digest: 64 hex digits, lowercase")
+        elif isinstance(value, dict) and "digest" in value:
+            report.error(_child(at, "digest"), "must not have a digest; leave it out")
+            value = {key: item for key, item in value.items() if key != "digest"}
+        _fields(report, value, at, required)
+        return True
+
+    def ingredient(report, value, at):
+        good = _fields(report, value, at, {
+            "id": _id, "name": _text_or_map, "role": _name, "mass_g": _not_negative,
+            "optional": _boolean})
+        if "id" in good:
+            _unique(report, good["id"], _child(at, "id"), ingredient_ids)
+        return True
+
+    override = _object({}, {"instruction": _text_or_map, "duration_minutes": _duration,
+                            "settings": _settings})
+
+    def overrides(report, value, at):
+        if not _mapping(report, value, at):
+            return False
+        for step_id, change in value.items():
+            if step_ids is not None and step_id not in step_ids:
+                report.error(_child(at, step_id), f"there is no step {step_id!r} in steps")
+            else:
+                override(report, change, _child(at, step_id))
+        return True
+
+    good = _fields(report, recipe, at, {
+        "schema_version": _one_of(SCHEMA_VERSION), "id": _id, "revision": _counting,
+        "parent_revision": _or_null(_counting), "bundle": reference,
+        "title": _text_or_map, "goal": _text_or_map, "status": _one_of(*STATUSES),
+        "hypothesis": _or_null(_text_or_map), "changes": _list_of(_text_or_map),
+        "ingredients": _list_of(ingredient, non_empty=True),
+        "pieces": _or_null(_object({"count": _counting, "target_mass_g": _positive})),
+        "formula": _mapping, "step_overrides": overrides, "sources": _list_of(_string),
+    })
+
+    parent, revision = good.get("parent_revision"), good.get("revision")
+    if parent is not None and revision is not None and parent >= revision:
+        report.error(_child(at, "parent_revision"), "must be an earlier revision")
+
+    ingredients = good.get("ingredients")
+    if formula == "bakers_percent" and ingredients:
+        flours = [i for i in ingredients if isinstance(i, dict) and i.get("role") == "flour"]
+        # A flour whose mass is faulty is reported as such, not as missing.
+        if not any(not (schema.is_number(i.get("mass_g")) and i["mass_g"] >= 0)
+                   or i["mass_g"] > 0 for i in flours):
+            report.error(_child(at, "ingredients"),
+                         "bakers_percent needs an ingredient with role 'flour' and some mass")
+
+    if "formula" in good and recipe_schema is not None:
+        _against_schema(report, good["formula"], recipe_schema, _child(at, "formula"))
+
+
+def _against_schema(report, value, rules, at):
+    try:
+        found = schema.faults(value, rules)
+    except DoughjoError as error:
+        report.error(at, error.message)
+        return
+    for pointer, problem in found:
+        report.error(at + pointer, problem)

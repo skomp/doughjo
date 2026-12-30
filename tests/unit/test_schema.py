@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from doughjo import errors, schema
@@ -89,6 +90,54 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(schema.validate("a\\", {"pattern": "a\\\\$"}), [])
         self.assertEqual(len(schema.validate("a\\\n", {"pattern": "a\\\\$"})), 1)
 
+    def test_every_unescaped_dollar_means_the_end_of_the_text(self):
+        def matches(pattern, text):
+            return schema.validate(text, {"pattern": pattern}) == []
+
+        self.assertTrue(matches("^a$|^b$", "a"))
+        self.assertTrue(matches("^a$|^b$", "b"))
+        for pattern, text in (("^a$|^b$", "a\n"), ("^(a$|c)", "a\n"), ("(?m)^a$", "a\nb"),
+                              ("(?#[)a$", "a\n"), ("(?x) a  # [\n $", "a\n"),
+                              ("[]$]b$", "$b\n"), ("[^]\n]$", "x\n")):
+            with self.subTest(pattern=pattern):
+                self.assertFalse(matches(pattern, text))
+        for pattern, text in (("[$]", "$"), ("[]$]", "$"), ("[^]$]", "a"), ("[\\]$]", "$"),
+                              ("\\$x", "$x")):
+            with self.subTest(pattern=pattern):
+                self.assertTrue(matches(pattern, text))
+
+    def test_work_is_bounded(self):
+        explosive = {"$ref": "#/$defs/a", "$defs": {
+            "a": {"$ref": "#/$defs/b", "additionalProperties": {"$ref": "#/$defs/a"}},
+            "b": {"additionalProperties": {"$ref": "#/$defs/a"}}}}
+        value = {}
+        for _ in range(40):
+            value = {"x": value}
+        for instance, rules in (
+                (value, explosive),
+                ([0] * 2000, {"items": {"enum": list(range(1, 2000))}}),
+                ([{}] * 2000, {"items": {"required": [str(n) for n in range(2000)]}})):
+            with self.assertRaises(errors.DoughjoError) as caught:
+                schema.validate(instance, rules)
+            self.assertEqual(caught.exception.code, "invalid")
+            self.assertIn("too much work", caught.exception.message)
+        self.assertEqual(schema.validate([1] * 20000, {"items": {"type": "integer"}}), [])
+
+    def test_numbers_beyond_the_float_range_are_not_numbers(self):
+        for kind in ("number", "integer"):
+            self.assertEqual(schema.validate(10**400, {"type": kind}), [f"(root): expected {kind}"])
+        self.assertTrue(schema.is_number(10**300))
+        self.assertFalse(schema.is_number(-(10**400)))
+
+    def test_faults_keep_pointer_and_problem_apart(self):
+        rules = {"additionalProperties": {"type": "string"}}
+        self.assertEqual(schema.faults({"a: b": 1}, rules), [("/a: b", "expected string")])
+        self.assertEqual(schema.faults(1, {"type": "string"}), [("", "expected string")])
+
+    def test_long_values_are_shortened_in_messages(self):
+        message, = schema.validate(1, {"const": "x" * 10000})
+        self.assertLess(len(message), 120)
+
     def test_pointer_escaping(self):
         self.assertEqual(
             schema.validate({"a/b~c": 1}, {"additionalProperties": {"type": "string"}}),
@@ -134,6 +183,17 @@ class CheckSchemaTest(unittest.TestCase):
 
     def test_a_pattern_too_large_to_compile_is_refused(self):
         self.assertIn("regular expression", self.assertRefused({"pattern": "a{99999999999}"}))
+
+    def test_a_pattern_has_at_most_200_characters(self):
+        schema.check_schema({"pattern": "a" * 200})
+        self.assertIn("200", self.assertRefused({"pattern": "a" * 201}))
+
+    def test_a_long_chain_of_refs_is_checked_in_linear_time(self):
+        defs = {f"d{n}": {"$ref": f"#/$defs/d{n + 1}"} for n in range(30000)}
+        defs["d30000"] = {}
+        started = time.process_time()
+        schema.check_schema({"$defs": defs})
+        self.assertLess(time.process_time() - started, 5)
 
     def test_annotations_have_no_effect(self):
         annotated = {

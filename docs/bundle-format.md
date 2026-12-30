@@ -12,7 +12,9 @@ doughjo bundle validate PATH
 `PATH` is the directory that holds `bundle.json`. The answer is one JSON object. Exit status `0`
 means there is no error: `data` has `id`, `version`, `digest` and `findings`, where only warnings
 can remain. Exit status `2` means there are errors, listed in `error.details`. Exit status `3`
-means `PATH` is not a directory. One run reports every fault it can reach; fix them and run again.
+means `PATH` is not a directory (a `PATH` that cannot be looked at gives `2`). One run reports
+every fault it can reach; fix them and run again. At most 200 findings are listed, errors kept
+first, and then one more says how many were left out.
 
 **A valid bundle is not a proven one.** Validation checks structure and references. It does not
 show that a recipe works, that times and temperatures are right or safe, or that the prose is
@@ -21,15 +23,21 @@ harmless. Test what you publish, and say in the text what is untested.
 ## Rules for all files
 
 - Allowed files: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`, with lowercase extensions.
-  Anything else is an error, including `LICENSE`, `.gitignore` and `.DS_Store`. Name a licence
-  `LICENSE.md`. A `.git` directory at the top of the bundle is ignored.
+  Anything else is an error, for example `.DS_Store`. At the top of the bundle only, `LICENSE`,
+  `LICENSE.md`, `LICENSE.txt`, `NOTICE`, `.gitignore` and `.gitattributes` are also allowed, with
+  no warning. A `.git` directory or file at the top is ignored.
 - No symlinks, no executable files, no other special files. File names must be UTF-8.
 - All text is UTF-8.
-- At most 2000 files and 20 MiB in all, and 4 MiB per JSON file.
+- At most 2000 files and directories together, 20 MiB in all, and 4 MiB per JSON file.
 - JSON is strict UTF-8: no comments, no `NaN` or `Infinity`, no key twice in one object.
-- A path in `bundle.json` is relative to the bundle, uses `/`, and may not contain `..`.
+  A number too large for a 64-bit float (such as `1e999`, or `1` with 400 zeros) is refused.
+- A path in `bundle.json` is relative to the bundle, uses `/`, may not contain `..`, and has at
+  most 255 characters.
 - A file that `bundle.json` does not name gives a warning, so that you notice a forgotten one.
   `README.md` at the top and everything under `examples/` and `tests/` are exempt.
+- An image (`.svg`, `.png`, `.jpg`) counts as named when a Markdown file of the bundle links to
+  it by relative path: `![alt](../images/crumb.png)`, a `[label]: path` definition, or
+  `<img src="path">`.
 - In `bundle.json`, the workflow, a recipe and the questions file, an unknown key is an error.
 
 ## Words used below
@@ -57,7 +65,7 @@ or a piece of equipment.
 | `name` | language map | yes | what people see |
 | `recipe_schema` | path to `.json` | yes | checks the `formula` object of every recipe |
 | `workflow` | path to `.json` | yes | the steps of a run |
-| `baseline_recipes` | list of paths to `.json`, at least one | yes | the recipes people start from |
+| `baseline_recipes` | list of paths to `.json`, at least one, none twice | yes | the recipes people start from |
 | `knowledge` | list of paths to `.md` or `.txt`, may be empty | yes | what the coach reads to explain things |
 | `evaluation_schema` | path to `.json` | yes | checks the `evaluation` object of a review |
 | `coach_instructions` | path to `.md` or `.txt` | yes | how the coach guides this product |
@@ -146,11 +154,11 @@ Two recipes may not share both `id` and `revision`.
 | `title`, `goal` | text or map | what people see; what the recipe aims at |
 | `status` | `"hypothesis"`, `"tested"` or `"historical"` | how much to trust it; use `hypothesis` unless you have results |
 | `hypothesis` | text or map, or `null` | what this recipe is expected to show |
-| `changes` | list of language maps | what differs from the parent revision, and why |
+| `changes` | list of texts or maps | what differs from the parent revision, and why |
 | `ingredients` | list, at least one | see below |
 | `pieces` | `{"count": whole number of at least 1, "target_mass_g": number greater than 0}` or `null` | shaping; planning compares it with the total ingredient mass |
 | `formula` | object | your product's own numbers, checked by `recipe_schema` |
-| `step_overrides` | object: step id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of a workflow step for this recipe |
+| `step_overrides` | object: step id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of a workflow step for this recipe; `instruction` is a text or map |
 | `sources` | list of texts | where the recipe and its claims come from |
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
@@ -182,8 +190,16 @@ or a schema), `items`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`
 `minItems`, `pattern`, and `$ref` to `#/$defs/<name>`. `$defs` is allowed at the top of the file.
 `title`, `description` and `$schema` are allowed and do nothing. Any other keyword is an error.
 
-`integer` means a whole number (`1.0` is not one). A `$` at the very end of a `pattern` means the
-end of the text; keep patterns simple.
+`integer` means a whole number (`1.0` is not one).
+
+A `pattern` is a Python regular expression of at most 200 characters, searched anywhere in the
+text; anchor it with `^` and `$`. Every `$` outside a character class means the end of the text,
+not the position before a final newline. Keep patterns simple: some short expressions, such as
+`(a+)+$`, take practically forever on the wrong text. Doughjo does not guard against that; it is
+an accepted risk of a bundle its user chose to trust.
+
+Checking one value is limited to 100000 steps, which only a schema that loops over itself or
+compares very long lists comes near.
 
 `recipe_schema` describes only the recipe's `formula` object, and `evaluation_schema` only the
 `evaluation` object of a review, not the whole file.

@@ -75,6 +75,8 @@ In `pattern`, a final `$` matches only the end of the text, not a position befor
 `workflow`, `baseline_recipes`, `knowledge`, `evaluation_schema`, `coach_instructions`, and
 optional `profile_questions` (a path). Each path is relative, stays inside the bundle and exists.
 Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`. No symlinks or executables.
+The top level may also hold `LICENSE`, `NOTICE`, `.gitignore` and `.gitattributes`; a real `.git`
+is skipped. A `.git` that is a symlink is an error.
 
 Workflow file:
 
@@ -103,7 +105,14 @@ Workflow file:
 - `formula` is `bakers_percent` or `none`. `duration_minutes` may be absent; `earliest` is the
   shortest plausible time and defaults to `min`.
 - Steps run in list order. Their phases must appear in phase order. Every language map has `en`.
-- A preparation starts at or before the step it serves.
+- A preparation starts at or before the step it serves. `offset_minutes` counts from the beginning
+  of `start_at.step` and is at least 0.
+- An `id` uses letters, digits and `-`. Names of operations, measurements, equipment, settings and
+  roles may also use `_`.
+- A bundled recipe has no `bundle.digest`, since the digest covers the recipe. It is added when the
+  recipe enters a workspace.
+- Validation bounds its own work: path length, schema steps, pattern length, files, bytes and
+  findings. Slow backtracking inside a permitted pattern is an accepted risk of a trusted bundle.
 - The digest is SHA-256 over sorted `relative-path NUL sha256(content) LF` records.
 
 ## Catalogues, `catalog_version` 1
@@ -160,7 +169,9 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 `changes`, `ingredients` (`id`, `name`, `role`, `mass_g`, `optional`), `pieces` (`count`,
 `target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
 (step id to `instruction`, `duration_minutes`, `settings`), `sources`.
-Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass.
+Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass, and flour is
+required. `title`, `goal`, `hypothesis`, `changes`, ingredient `name` and override `instruction`
+are a language map or a plain string.
 
 `plan create` resolves recipe, profile and workflow into ordered steps and preparations, with
 `computed` totals and `findings`. An `error` finding blocks approval; a `warning` does not.

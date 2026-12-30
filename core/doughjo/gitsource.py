@@ -67,20 +67,42 @@ class Limits:
 
 # --- what may be asked for -------------------------------------------------------------
 
-def redact(text: str) -> str:
-    """``text`` without user names, passwords and query strings of the URLs in it."""
-    def authority(match):
-        scheme, userinfo = match[1], match[2]
-        if scheme.lower() == "ssh://" and ":" not in userinfo:
-            return match[0]  # the account on the server, not a secret
-        return scheme
+# Between these no URL goes on. Splitting at them lets each word be read once.
+_BETWEEN_WORDS = re.compile(r"""([\s'"]+)""")
+_SCHEME_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789+.-")
 
-    # A match starts only where a word does and looks a bounded way ahead: the text of a
-    # server may be long and hostile.
-    text = re.sub(r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]*://)([^/\s'\"]*)@",
-                  authority, text)
-    text = re.sub(r"(://[^\s'\"?]{0,2000})\?[^\s'\"]*", r"\1", text)
-    return re.sub(r"(?<![^\s'\"])[^/@:\s'\"]+:[^/\s'\"]*@", "", text)
+
+def _redact_word(word: str) -> str:
+    # What follows each "://" up to the next "/" is an authority; no two of them overlap.
+    pieces = word.split("://")
+    for at in range(1, len(pieces)):
+        authority = pieces[at].partition("/")[0]
+        userinfo, found, _ = authority.rpartition("@")
+        before = pieces[at - 1][-4:].lower()
+        # The account on an SSH server is not a secret.
+        account = ":" not in userinfo and before[-3:] == "ssh" and before[:-3] not in _SCHEME_CHARACTERS
+        if found and not account:
+            pieces[at] = pieces[at][len(userinfo) + 1:]
+    word = "://".join(pieces)
+    scheme, found, rest = word.partition("://")
+    if found:
+        word = scheme + found + rest.partition("?")[0]
+    # "user:password@host:path", which has no "://".
+    head = word.partition("/")[0]
+    at, colon = head.rfind("@"), head.find(":")
+    if 0 < colon < at and "@" not in head[:colon]:
+        word = word[at + 1:]
+    return word
+
+
+def redact(text: str) -> str:
+    """``text`` without user names, passwords and query strings of the URLs in it.
+
+    The text of a server may be long and hostile: the work grows with its length only.
+    """
+    pieces = _BETWEEN_WORDS.split(text)
+    pieces[::2] = map(_redact_word, pieces[::2])
+    return "".join(pieces)
 
 
 def canonical(url: str) -> str:
@@ -201,10 +223,11 @@ def _ssh_command(env: dict) -> str:
 
 
 class _Failed(Exception):
-    def __init__(self, status: str, message: str):
+    def __init__(self, status: str, message: str, *, answered: bool = False):
         super().__init__(message)
         self.status = status
         self.message = message
+        self.answered = answered  # Git ran to its end and said no
 
 
 # Git processes started here that have not been seen to end.
@@ -313,7 +336,8 @@ def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT,
     if process.returncode:
         text = redact(errors.decode("utf-8", "replace")).replace("\r", "\n")
         text = jsonio.visible(text, "\n\t").strip()
-        raise _Failed(_classify(text), text[-2000:] or f"git exited with {process.returncode}")
+        raise _Failed(_classify(text), text[-2000:] or f"git exited with {process.returncode}",
+                      answered=process.returncode > 0)
     return bytes(out)
 
 
@@ -385,14 +409,20 @@ def _aside(cache: Path) -> Path:
 
 
 def _tidy(cache: Path, held: int) -> None:
-    """End a swap of caches that was cut short: the new one stays only if its fetch ended."""
+    """End a swap of caches that was cut short: the new one stays only if its fetch ended.
+
+    If Git cannot say whether it did, both stay and the failure is raised: going on could
+    discard the only good one.
+    """
     old = _aside(cache)
     if not old.is_dir():
         return
     try:
         fetched = _git(f"--git-dir={cache}", "for-each-ref", "--count=1", "refs/doughjo",
                        held=held)
-    except _Failed:
+    except _Failed as failure:
+        if not failure.answered:
+            raise
         fetched = b""
     if fetched:
         shutil.rmtree(old, ignore_errors=True)

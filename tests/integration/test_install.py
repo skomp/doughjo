@@ -230,6 +230,22 @@ class InstallTest(InstallCase):
         path.unlink()
         self.assertCode("corrupt", install.load, *key)
 
+    @unittest.skipIf(os.geteuid() == 0, "permissions do not stop root")
+    def test_an_unreadable_directory_is_listed_as_a_problem(self):
+        _, source = self.published()
+        self.install(source)
+        locked = self.root / "bundles" / "locked"
+        locked.mkdir()
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        found = install.installed(self.root)
+        self.assertEqual([r["bundle"]["id"] for r in found], [ID, "locked"])
+        self.assertNotIn("problem", found[0])
+        self.assertIn("cannot read", found[1]["problem"])
+        self.assertEqual(found[1]["directory"], str(locked))
+        self.assertTrue(install.inspect(self.root, ID)["installed"])
+        self.assertCode("corrupt", install.check_update, self.root, "locked")
+
     def test_load_refuses_what_is_not_there(self):
         self.assertCode("not_found", install.load, self.root, ID, "0.1.0", "0" * 64)
         for args in (("../x", "0.1.0", "0" * 64), (ID, "../1", "0" * 64), (ID, "0.1.0", "../")):

@@ -382,6 +382,39 @@ class DamagedCacheTest(GitCase):
                 self.assertEqual((found, listed), (commit, b"one"))
                 self.assertFalse(old.exists())
 
+    def test_a_git_that_gives_no_verdict_leaves_both_caches(self):
+        gitsource.fetch(self.url(self.source), "HEAD", self.cache)
+        old = self.tmp / "cache.git.old"
+        shutil.copytree(self.cache, old)
+        shutil.rmtree(self.cache)
+        self.git(self.tmp, "init", "--quiet", "--bare", str(self.cache))
+
+        def listing():
+            return sorted(str(p.relative_to(self.tmp)) for d in (self.cache, old)
+                          for p in d.rglob("*"))
+
+        kept = listing()
+        hang = self.script(self.tmp / "hang" / "git",
+                           'case "$*" in *for-each-ref*) exec sleep 30;; esac\n'
+                           f'exec "{shutil.which("git")}" "$@"\n')
+        killed = self.script(self.tmp / "killed" / "git",
+                             'case "$*" in *for-each-ref*) kill -9 $$;; esac\n'
+                             f'exec "{shutil.which("git")}" "$@"\n')
+        empty = self.tmp / "empty"
+        empty.mkdir()
+        usual = os.environ["PATH"]
+        for name, path, status in (("timeout", f"{hang.parent}:{usual}", "timeout"),
+                                   ("killed", f"{killed.parent}:{usual}", "unavailable"),
+                                   ("no git", str(empty), "unavailable")):
+            with self.subTest(name):
+                with mock.patch.dict(os.environ, PATH=path), \
+                        mock.patch("doughjo.gitsource.TIMEOUT", 2.0):
+                    error = self.assertCode("source_error", gitsource.fetch,
+                                            self.url(self.source), "HEAD", self.cache,
+                                            afresh=True)
+                self.assertEqual(error.details["status"], status)
+                self.assertEqual(listing(), kept)
+
     def test_what_is_wrong_is_said_when_fetching_again_does_not_help(self):
         def broken(commit):
             raise errors.DoughjoError("corrupt", "object 1234 is unreadable")
@@ -609,10 +642,26 @@ class GitEnvironmentTest(GitCase):
         self.assertIn("SHA-256", error.message)
 
     def test_long_hostile_text_is_redacted_quickly(self):
-        for text in ("a" * 65_000, "://" * 20_000, "x://a?" * 10_000, "a:" * 30_000):
+        # Work per character must not grow with the text: a quadratic "://" takes many
+        # seconds here, a linear one a few hundredths.
+        for text in ("a" * 500_000, "://" * 100_000, "x://a?" * 50_000, "a:" * 250_000,
+                     "a://b@" * 50_000, "x://" + "@" * 300_000):
             started = time.monotonic()
             gitsource.redact(text)
             self.assertLess(time.monotonic() - started, 2, text[:10])
+
+    def test_nothing_of_a_credential_stays_however_long_the_word(self):
+        long = "p" * 100_000
+        for text, expected in (
+            (f"https://user:{long}@host/r", "https://host/r"),
+            (f"https://host/{long}?token=s3cret", f"https://host/{long}"),
+            (f"user:{long}@host:path", "host:path"),
+            (f"fatal: 'https://u:s3@h/r?k=v' x://y z@a:b", "fatal: 'https://h/r' x://y z@a:b"),
+            ("ssh://git@h/r ssh://git:pw@h/r SSH://git@h", "ssh://git@h/r ssh://h/r SSH://git@h"),
+            ("a://u@x://v@h/p", "a://x://h/p"),
+        ):
+            with self.subTest(text=text[:40]):
+                self.assertEqual(gitsource.redact(text), expected)
 
     def test_a_timeout_kills_the_whole_process_group(self):
         pid = self.tmp / "sleeper.pid"

@@ -274,20 +274,30 @@ def _children(directory: Path) -> list:
         return []
 
 
+def _problem(directory: Path, bundle_id: str, message: str) -> dict:
+    return {"bundle": {"id": bundle_id}, "installed_at": "", "directory": str(directory),
+            "problem": message}
+
+
 def installed(root) -> list:
-    """The provenance of every snapshot; a damaged one is listed with its ``problem``."""
+    """The provenance of every snapshot; what is damaged is listed with its ``problem``."""
     root = _workspace(root)
     _clean(root)
     found = []
     # Staging directories, whose names start with a dot, are never entered: they may vanish.
     holders = [entry for entry in _children(paths.contained(root, "bundles"))
                if not entry.name.startswith(".")]
-    for snapshot in (snapshot for holder in holders for snapshot in _children(holder)):
+    for holder in holders:
         try:
-            found.append(_read_provenance(snapshot))
-        except DoughjoError as error:
-            found.append({"bundle": {"id": snapshot.parent.name}, "installed_at": "",
-                          "directory": str(snapshot), "problem": error.message})
+            snapshots = _children(holder)
+        except OSError as error:
+            found.append(_problem(holder, holder.name, f"cannot read {holder}: {error.strerror}"))
+            continue
+        for snapshot in snapshots:
+            try:
+                found.append(_read_provenance(snapshot))
+            except DoughjoError as error:
+                found.append(_problem(snapshot, holder.name, error.message))
     return sorted(found, key=lambda r: (r["bundle"]["id"], r["installed_at"]))
 
 

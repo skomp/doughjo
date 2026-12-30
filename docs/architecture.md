@@ -111,8 +111,11 @@ Workflow file:
   roles may also use `_`.
 - A bundled recipe has no `bundle.digest`, since the digest covers the recipe. It is added when the
   recipe enters a workspace.
-- Validation bounds its own work: path length, schema steps, pattern length, files, bytes and
-  findings. Slow backtracking inside a permitted pattern is an accepted risk of a trusted bundle.
+- A step or preparation may have `optional_equipment`: things that are used when present, such as a
+  liner with a heat limit. Its rating is checked when the profile has it; its absence is no finding.
+- A preparation may have an `instruction`.
+- Validation bounds its own work: 255 characters per path, 100000 schema steps, 200 characters per
+  pattern, 2000 files and directories, 20 MiB, 200 findings. Slow backtracking inside a permitted pattern is an accepted risk of a trusted bundle.
 - The digest is SHA-256 over sorted `relative-path NUL sha256(content) LF` records.
 
 ## Catalogues, `catalog_version` 1
@@ -168,7 +171,8 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 `digest`), `title`, `goal`, `status` (`hypothesis`, `tested`, `historical`), `hypothesis`,
 `changes`, `ingredients` (`id`, `name`, `role`, `mass_g`, `optional`), `pieces` (`count`,
 `target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
-(step id to `instruction`, `duration_minutes`, `settings`), `sources`.
+(step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
+preparation's `duration_minutes` is one number, as in the workflow.
 Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass, and flour is
 required. `title`, `goal`, `hypothesis`, `changes`, ingredient `name` and override `instruction`
 are a language map or a plain string.

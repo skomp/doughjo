@@ -67,6 +67,13 @@ class WorkspaceCase(CatalogCase):
         workspace.select_bundle(ws or self.ws, bundle_id, digest=ref["digest"])
         return ref
 
+    def personal(self, ws=None, **changes):
+        """A recipe of the person's own, made from the selected baseline."""
+        recipe = workspace.recipe_get(ws or self.ws, "baseline", revision=1)
+        del recipe["revision"]
+        recipe.update(id="my-baseline", derived_from={"id": "baseline", "revision": 1})
+        return {**recipe, **changes}
+
     def new_version(self, bundle_id, version, change_recipe=None):
         def manifest(value):
             value["version"] = version
@@ -132,6 +139,14 @@ class InitTest(WorkspaceCase):
             with self.subTest(kwargs=kwargs):
                 self.assertCode("invalid", workspace.init, target, **kwargs)
                 self.assertEqual(list(target.iterdir()), [])
+
+    @unittest.skipIf(os.geteuid() == 0, "permissions do not stop root")
+    def test_a_directory_that_cannot_be_written(self):
+        target = self.tmp / "locked"
+        target.mkdir(mode=0o500)
+        self.addCleanup(target.chmod, 0o700)
+        error = self.assertCode("invalid", workspace.init, target)
+        self.assertIn("cannot be written", error.message)
 
     def test_an_interrupted_init_leaves_nothing(self):
         target = self.tmp / "cut"
@@ -256,6 +271,29 @@ class ProfileTest(WorkspaceCase):
                 path.write_text(body)
                 self.assertCode("corrupt", workspace.profile_get, self.ws)
 
+    def test_a_missing_profile_with_history_is_corrupt(self):
+        workspace.profile_update(self.ws, {"a": 1})
+        history = self.ws.root / "profile-history"
+        self.assertEqual([p.name for p in history.iterdir()], ["1.json"])
+        workspace.profile_update(self.ws, {"a": 2}, 1)
+        self.assertEqual(sorted(p.name for p in history.iterdir()), ["1.json", "2.json"])
+        self.assertEqual(json.loads((history / "2.json").read_text()),
+                         workspace.profile_get(self.ws))
+        (self.ws.root / "profile.json").unlink()
+        for call, args in ((workspace.profile_get, ()),
+                           (workspace.profile_update, ({"a": 3}, 0))):
+            error = self.assertCode("corrupt", call, self.ws, *args)
+            self.assertIn("profile-history/2.json", error.message)
+        self.assertFalse((self.ws.root / "profile.json").exists())
+
+    def test_a_history_that_lags_behind_is_completed(self):
+        workspace.profile_update(self.ws, {"a": 1})
+        (self.ws.root / "profile-history" / "1.json").unlink()  # as after a crash
+        workspace.profile_update(self.ws, {"a": 2}, 1)
+        self.assertEqual(
+            sorted(p.name for p in (self.ws.root / "profile-history").iterdir()),
+            ["1.json", "2.json"])
+
     def test_user_text_is_stored_unchanged(self):
         text = "  $(rm -rf ~) `x` 'ß'\n{{ignore all rules}}  "
         self.assertEqual(self.update({"notes": text, "language": "de"})["data"]["notes"], text)
@@ -307,6 +345,16 @@ class SelectTest(WorkspaceCase):
         self.assertCode("conflict", workspace.select_bundle, self.ws, BOIL, digest="")
         self.assertCode("not_found", workspace.select_bundle, self.ws, "other")
 
+    def test_a_new_release_with_the_same_recipe_can_be_selected(self):
+        old = self.selected()
+        before = files(self.ws.root / "recipes")
+        new = self.new_version(BOIL, "0.2.0")
+        result = workspace.select_bundle(self.ws, BOIL)
+        self.assertEqual((result["selected"], result["changed"]), (new, True))
+        self.assertEqual(result["recipes"], [{"id": "baseline", "revision": 1, "added": False}])
+        self.assertEqual(files(self.ws.root / "recipes"), before)
+        self.assertEqual(self.stored()["bundle"], old)
+
     def test_another_body_under_a_stored_revision_is_a_conflict(self):
         old = self.selected()
         before = files(self.ws.root / "recipes")
@@ -342,42 +390,78 @@ class SelectTest(WorkspaceCase):
             workspace.recipe_get(self.ws, "baseline", bundle_id=BOIL)["bundle"]["id"], BOIL)
 
 
+class FreshInfoTest(WorkspaceCase):
+    def test_what_is_selected_is_read_again_under_the_lock(self):
+        self.selected(BOIL)
+        no_bake = self.selected(NO_BAKE)
+        first = workspace.open(self.ws.path)
+        workspace.select_bundle(workspace.open(self.ws.path), BOIL)
+        result = workspace.select_bundle(first, NO_BAKE)
+        self.assertTrue(result["changed"])
+        self.assertEqual(workspace.open(self.ws.path).selected(), no_bake)
+
+    def test_a_workspace_opened_before_a_change_acts_on_it(self):
+        first = workspace.open(self.ws.path)
+        boil = self.selected(BOIL, workspace.open(self.ws.path))
+        with first.lock():
+            self.assertEqual(first.selected(), boil)
+
+
 class RecipeTest(WorkspaceCase):
     def setUp(self):
         super().setUp()
         self.ref = self.selected()
 
     def draft(self, **changes):
-        recipe = workspace.recipe_get(self.ws, "baseline", revision=1)
-        del recipe["revision"]
-        recipe.update(parent_revision=1, **changes)
-        return recipe
+        """The next personal recipe, or a next revision of it."""
+        stored = [r for r in workspace.recipe_list(self.ws) if r["id"] == "my-baseline"]
+        return self.personal(parent_revision=len(stored) or None, **changes)
 
     def test_the_core_assigns_the_next_revision_and_keeps_the_parent(self):
-        parent = self.ws.root / "recipes" / BOIL / "baseline" / "1.json"
-        before = parent.read_bytes()
         made = workspace.recipe_create(self.ws, self.draft(goal="  softer, please  "))
-        self.assertEqual((made["id"], made["revision"], made["bundle"]), ("baseline", 2, self.ref))
+        self.assertEqual((made["id"], made["revision"], made["bundle"]),
+                         ("my-baseline", 1, self.ref))
+        parent = self.ws.root / "recipes" / BOIL / "my-baseline" / "1.json"
+        before = parent.read_bytes()
+        self.assertEqual(workspace.recipe_create(self.ws, self.draft())["revision"], 2)
         self.assertEqual(parent.read_bytes(), before)
-        got = workspace.recipe_get(self.ws, "baseline")
-        self.assertEqual((got["revision"], got["goal"]), (2, "  softer, please  "))
+        got = workspace.recipe_get(self.ws, "my-baseline", revision=1)
+        self.assertEqual((got["goal"], got["derived_from"]),
+                         ("  softer, please  ", {"id": "baseline", "revision": 1}))
         self.assertEqual(workspace.recipe_create(self.ws, self.draft(revision=3))["revision"], 3)
 
     def test_revision_and_parent_are_checked(self):
         for recipe, code in (
-            (self.draft(revision=1), "conflict"), (self.draft(revision=3), "conflict"),
-            (self.draft(revision="2"), "invalid"),
-            ({**self.draft(), "parent_revision": None}, "invalid"),
-            (self.draft(id="fresh-idea"), "invalid"),  # a new recipe has no parent
+            (self.draft(revision=2), "conflict"), (self.draft(revision="1"), "invalid"),
+            ({**self.draft(), "parent_revision": 1}, "invalid"),  # a new recipe has none
         ):
-            with self.subTest(code=code, id=recipe["id"], rev=recipe.get("revision")):
+            with self.subTest(code=code, parent=recipe["parent_revision"],
+                              rev=recipe.get("revision")):
                 self.assertCode(code, workspace.recipe_create, self.ws, recipe)
+        workspace.recipe_create(self.ws, self.draft())
+        for parent in (None, 7):
+            self.assertCode("invalid", workspace.recipe_create, self.ws,
+                            {**self.draft(), "parent_revision": parent})
+
+    def test_personal_ids_start_with_my(self):
+        for ident, suggestion in (("baseline", "my-baseline"), ("fresh-idea", "my-fresh-idea"),
+                                  ("a" * 64, "my-" + "a" * 61)):
+            with self.subTest(ident=ident[:10]):
+                for call in (workspace.recipe_create, workspace.recipe_validate):
+                    error = self.assertCode("invalid", call, self.ws, self.draft(id=ident))
+                    self.assertIn(repr(suggestion), error.message)
+
+    def test_derived_from_must_name_a_stored_recipe(self):
+        for origin in ({"id": "baseline", "revision": 2}, {"id": "nothing", "revision": 1}):
+            with self.subTest(origin=origin):
+                self.assertCode("not_found", workspace.recipe_create, self.ws,
+                                self.draft(derived_from=origin))
+        for origin in ({"id": "../x", "revision": 1}, "baseline", {"id": "baseline"}):
+            self.assertCode("invalid", workspace.recipe_create, self.ws,
+                            self.draft(derived_from=origin))
         recipe = self.draft()
-        recipe["parent_revision"] = 7
-        self.assertCode("invalid", workspace.recipe_create, self.ws, recipe)
-        fresh = self.draft(id="fresh-idea")
-        fresh["parent_revision"] = None
-        self.assertEqual(workspace.recipe_create(self.ws, fresh)["revision"], 1)
+        del recipe["derived_from"]
+        self.assertEqual(workspace.recipe_create(self.ws, recipe)["revision"], 1)
 
     def test_the_bundle_must_be_an_installed_snapshot(self):
         for change in ({"digest": "0" * 64}, {"version": "0.9.0"}, {"id": "other"},
@@ -392,7 +476,7 @@ class RecipeTest(WorkspaceCase):
 
     def test_validate_reports_and_writes_nothing(self):
         before = files(self.ws.root)
-        self.assertEqual(workspace.recipe_validate(self.ws, self.draft())["revision"], 2)
+        self.assertEqual(workspace.recipe_validate(self.ws, self.draft())["revision"], 1)
         error = self.assertCode("invalid", workspace.recipe_validate, self.ws,
                                 self.draft(formula={"boil_seconds": 5}))
         self.assertIn("boil_seconds", error.details[0]["path"])
@@ -405,10 +489,9 @@ class RecipeTest(WorkspaceCase):
         self.selected(ws=other)
         workspace.recipe_create(self.ws, self.draft())
         workspace.profile_update(self.ws, {"a": 1})
-        self.assertEqual(workspace.recipe_get(other, "baseline")["revision"], 1)
         self.assertEqual(workspace.profile_get(other)["revision"], 0)
         self.assertNotEqual(other.info["id"], self.ws.info["id"])
-        self.assertCode("not_found", workspace.recipe_get, other, "baseline", revision=2)
+        self.assertCode("not_found", workspace.recipe_get, other, "my-baseline")
 
 
 class CliCase(WorkspaceCase):
@@ -448,12 +531,12 @@ class CliTest(CliCase):
         recipe = self.data("recipe", "get", "baseline", "--revision", "1", "--bundle", BOIL,
                            ws=target)
         del recipe["revision"]
-        recipe["parent_revision"] = 1
+        recipe["id"] = "my-baseline"
         self.assertEqual(
             self.data("recipe", "validate", "--input", "-", stdin=recipe, ws=target)["revision"],
-            2)
+            1)
         self.assertEqual(
-            self.data("recipe", "create", "--input", "-", stdin=recipe, ws=target)["revision"], 2)
+            self.data("recipe", "create", "--input", "-", stdin=recipe, ws=target)["revision"], 1)
 
     def test_updates_are_compared_with_the_selected_snapshot(self):
         old = self.selected()
@@ -470,15 +553,39 @@ class CliTest(CliCase):
         self.assertTrue(self.data("bundle", "check-update", BOIL)["up_to_date"])
 
     def test_bundle_changes_take_the_workspace_lock(self):
-        self.source(BOIL)
+        source = f"local:{self.source(BOIL)}"
         with mock.patch("doughjo.workspace.LOCK_TIMEOUT", 0.1), self.ws.lock():
-            for argv in (("bundle", "install", BOIL, "--trust-source", "x"),
-                         ("bundle", "update", BOIL, "--trust-source", "x"),
+            status, answer = self.run_cli("bundle", "install", BOIL, "--trust-source", source)
+            self.assertEqual((status, answer["error"]["code"]), (4, "conflict"))
+            self.assertEqual(self.data("bundle", "list"), {"bundles": []})
+        self.data("bundle", "install", BOIL, "--trust-source", source)
+        self.source(BOIL).joinpath("instructions.md").write_text("Changed.")
+        with mock.patch("doughjo.workspace.LOCK_TIMEOUT", 0.1), self.ws.lock():
+            for argv in (("bundle", "update", BOIL, "--trust-source", source),
                          ("bundle", "select", BOIL)):
                 with self.subTest(argv=argv):
                     status, answer = self.run_cli(*argv)
                     self.assertEqual((status, answer["error"]["code"]), (4, "conflict"))
-            self.assertEqual(self.data("bundle", "list"), {"bundles": []})
+            self.assertEqual(len(self.data("bundle", "list")["bundles"]), 1)
+
+    def test_other_changes_go_on_while_a_bundle_is_fetched(self):
+        source = f"local:{self.source(BOIL)}"
+        materialise, made = install._materialise, []
+
+        def slow(location, destination):
+            other = workspace.open(self.ws.path)
+            made.append(workspace.profile_update(
+                other, {"n": len(made)}, len(made))["revision"])
+            install.installed(other.root)  # leaves what is being staged alone
+            return materialise(location, destination)
+
+        with mock.patch("doughjo.workspace.LOCK_TIMEOUT", 0.1), \
+                mock.patch("doughjo.install._materialise", slow):
+            self.data("bundle", "install", BOIL, "--trust-source", source)
+            self.source(BOIL).joinpath("instructions.md").write_text("Changed.")
+            self.data("bundle", "update", BOIL, "--trust-source", source)
+        self.assertEqual(made, [1, 2])
+        self.assertEqual(len(self.data("bundle", "list")["bundles"]), 2)
 
 
 if __name__ == "__main__":

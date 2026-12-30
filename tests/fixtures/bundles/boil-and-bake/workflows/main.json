@@ -217,7 +217,7 @@
       },
       "duration_minutes": 30,
       "start_at": {
-        "step": "prove",
+        "step": "prepare",
         "offset_minutes": 0
       },
       "before_step": "bake",

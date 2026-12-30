@@ -116,13 +116,6 @@ def _open(args) -> workspace.Workspace:
     return workspace.open(_directory(args))
 
 
-def _locked(args, change):
-    """``change(.doughjo)`` while no other command changes the workspace."""
-    opened = _open(args)
-    with opened.lock():
-        return change(opened.root)
-
-
 def _selected(opened: workspace.Workspace, bundle_id: str) -> dict | None:
     selected = opened.selected()
     return selected if selected and selected["id"] == bundle_id else None
@@ -133,13 +126,16 @@ def _check_update(args):
     return install.check_update(opened.root, args.id, _selected(opened, args.id))
 
 
+def _install(args):
+    opened = _open(args)
+    return install.install(opened.root, args.id, catalog_id=args.catalog,
+                           trust_source=args.trust_source, publishing=opened.lock)
+
+
 def _update(args):
     opened = _open(args)
-    with opened.lock():
-        # Read again under the lock: another command may have selected since.
-        selected = _selected(_open(args), args.id)
-        return install.update(opened.root, args.id, trust_source=args.trust_source,
-                              selected=selected)
+    return install.update(opened.root, args.id, trust_source=args.trust_source,
+                          selected=_selected(opened, args.id), publishing=opened.lock)
 
 
 def _catalog_add(args):
@@ -195,9 +191,8 @@ def _register_bundle(subparsers):
             "a catalogue entry, without fetching", catalog_option=True)
     command("resolve", lambda args: install.resolve(args.id, args.catalog),
             "fetch and check without installing", catalog_option=True)
-    command("install", lambda args: _locked(args, lambda root: install.install(
-        root, args.id, catalog_id=args.catalog, trust_source=args.trust_source)),
-        "install from a trusted source", catalog_option=True, trust=True)
+    command("install", _install, "install from a trusted source",
+            catalog_option=True, trust=True)
     command("check-update", _check_update, "what the recorded source has changed")
     command("update", _update, "install the newer version beside the old one", trust=True)
     select = command("select", lambda args: workspace.select_bundle(
@@ -259,23 +254,50 @@ def _register_recipe(subparsers):
 def _register_plan(subparsers):
     command = _group(subparsers, "plan", "plans and their approval")
 
+    def shown(args, opened, made, findings=None, **more):
+        """A plan as one command answers with it: compact, or with --full the stored one."""
+        language = plan.language_of(opened, args.language)
+        if args.full:
+            return made if findings is None else {"plan": made, "findings": findings, **more}
+        return {**plan.view(opened, made["id"], made["revision"], language, findings), **more}
+
     def create(args):
-        return plan.create(
-            _open(args), args.recipe, args.revision,
+        opened = _open(args)
+        plan.language_of(opened, args.language)  # refused before anything is written
+        made = plan.create(
+            opened, args.recipe, args.revision,
             None if args.input is None else _input_object(args),
             bundle_id=args.bundle, plan_id=args.plan)
+        return shown(args, opened, made)
 
-    made = command("create", create, "resolve a recipe into a plan")
+    def get(args):
+        opened = _open(args)
+        return shown(args, opened, plan.get(opened, args.id, args.revision)["plan"])
+
+    def validate(args):
+        opened = _open(args)
+        language = plan.language_of(opened, args.language)
+        checked = plan.validate(opened, args.id, args.revision, language)
+        made = plan.get(opened, args.id, checked["revision"])["plan"]
+        return shown(args, opened, made, checked["findings"],
+                     approved=checked["approved"], profile_revision=checked["profile_revision"])
+
+    def answering(name, handler, summary):
+        parser = command(name, handler, summary)
+        parser.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
+        parser.add_argument("--full", action="store_true", help="the stored plan")
+        return parser
+
+    made = answering("create", create, "resolve a recipe into a plan")
     made.add_argument("--recipe", required=True, metavar="ID")
     made.add_argument("--revision", type=int, metavar="N", help="of the recipe; default: latest")
     made.add_argument("--bundle", metavar="ID", help="the bundle of the recipe")
     made.add_argument("--plan", metavar="PLAN", help="write the next revision of this plan")
     made.add_argument("--input", metavar="FILE",
                       help='{"step_overrides": ..., "note": ...}, or - for standard input')
-    for name, handler, summary in (("show", plan.show, "a plan and its approval"),
-                                   ("validate", plan.validate, "its findings as of now")):
-        parser = command(name, lambda args, handler=handler: handler(
-            _open(args), args.id, args.revision), summary)
+    for name, handler, summary in (("get", get, "a plan and its approval"),
+                                   ("validate", validate, "its findings as of now")):
+        parser = answering(name, handler, summary)
         parser.add_argument("id", metavar="PLAN")
         parser.add_argument("--revision", type=int, metavar="N", help="default: the latest")
 

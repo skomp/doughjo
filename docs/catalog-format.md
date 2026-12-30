@@ -138,9 +138,12 @@ doughjo bundle update ID --trust-source S   # install the new version beside the
 
 `select` takes the snapshot installed last of those that match; a digest prefix must match only
 one. It copies the baseline recipes into `.doughjo/recipes/<bundle id>/`. A recipe revision that
-is stored there is never overwritten: if the snapshot ships another body under the same number,
-which any other version or digest does, `select` answers `conflict` and changes nothing. So give
-a recipe a new `revision` with every release of a bundle. `update` does not change the selection.
+is stored there already is kept. If the snapshot ships it with another content (the bundle version
+and digest aside), `select` answers `conflict` and changes nothing. `update` does not change the
+selection.
+
+`install` and `update` fetch and check first, and keep other changes of the workspace waiting only
+while they put the snapshot in its place.
 
 A snapshot is copied to `.doughjo/bundles/<id>/<version>-<digest>/`, checked, made read-only and
 used from there without the network. Its `provenance.json` records the source, and for Git the

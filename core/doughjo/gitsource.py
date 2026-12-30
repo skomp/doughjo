@@ -67,32 +67,80 @@ class Limits:
 
 # --- what may be asked for -------------------------------------------------------------
 
-# Between these no URL goes on. Splitting at them lets each word be read once.
+# Between these no word goes on. Splitting at them lets each word be read once.
 _BETWEEN_WORDS = re.compile(r"""([\s'"]+)""")
-_SCHEME_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789+.-")
+_END_OF_WORD = re.compile(r"""[\s'"]""")
+_END_OF_AUTHORITY = re.compile(r"""[/\s'"]""")
+_LINE_BREAKS = re.compile(r"([\r\n]+)")
+_SCHEME_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+.-")
+_BEFORE_A_URL = frozenset("\"'(<[{=,")
 
 
-def _redact_word(word: str) -> str:
-    # What follows each "://" up to the next "/" is an authority; no two of them overlap.
-    pieces = word.split("://")
-    for at in range(1, len(pieces)):
-        authority = pieces[at].partition("/")[0]
-        userinfo, found, _ = authority.rpartition("@")
-        before = pieces[at - 1][-4:].lower()
-        # The account on an SSH server is not a secret.
-        account = ":" not in userinfo and before[-3:] == "ssh" and before[:-3] not in _SCHEME_CHARACTERS
-        if found and not account:
-            pieces[at] = pieces[at][len(userinfo) + 1:]
-    word = "://".join(pieces)
-    scheme, found, rest = word.partition("://")
-    if found:
-        word = scheme + found + rest.partition("?")[0]
-    # "user:password@host:path", which has no "://".
+def _urls(line: str) -> list:
+    """``(start of the scheme, "://")`` of each URL in ``line``.
+
+    The first "://" counts, and every later one whose scheme begins a word: a password may
+    hold "://" itself. The scheme characters between two of them are read once.
+    """
+    found, at = [], line.find("://")
+    while at >= 0:
+        begin = at
+        while begin and line[begin - 1] in _SCHEME_CHARACTERS:
+            begin -= 1
+        if not found or not begin or line[begin - 1] in _BEFORE_A_URL or line[begin - 1].isspace():
+            found.append((begin, at))
+        at = line.find("://", at + 3)
+    return found
+
+
+def _without_query(text: str) -> str:
+    """``text`` without what follows a "?" in its first word."""
+    end = _END_OF_WORD.search(text)
+    end = end.start() if end else len(text)
+    query = text.find("?", 0, end)
+    return text if query < 0 else text[:query] + text[end:]
+
+
+def _redact_url(rest: str, scheme: str) -> str:
+    """What follows "://", up to the next URL, without a login and a query.
+
+    A password may hold "/", quotes or spaces: if a ":" comes before a later "@", everything
+    up to the last "@" goes, also when that takes more than the URL.
+    """
+    colon, query = rest.find(":"), rest.find("?")
+    if query >= 0 and (colon < 0 or query < colon):
+        rest = _without_query(rest)
+        colon = rest.find(":")
+    at = rest.rfind("@")
+    if 0 <= colon < at:
+        rest = rest[at + 1:]
+    else:
+        end = _END_OF_AUTHORITY.search(rest)
+        userinfo, found, _ = rest[:end.start() if end else len(rest)].rpartition("@")
+        if found and scheme != "ssh":  # the account on an SSH server is not a secret
+            rest = rest[len(userinfo) + 1:]
+    return _without_query(rest)
+
+
+def _redact_scp(word: str) -> str:
+    """"user:password@host:path", which has no "://"."""
     head = word.partition("/")[0]
     at, colon = head.rfind("@"), head.find(":")
     if 0 < colon < at and "@" not in head[:colon]:
-        word = word[at + 1:]
+        return word[at + 1:]
     return word
+
+
+def _redact_line(line: str) -> str:
+    urls = _urls(line)
+    words = _BETWEEN_WORDS.split(line[:urls[0][0]] if urls else line)
+    words[::2] = map(_redact_scp, words[::2])
+    pieces = ["".join(words)]
+    for number, (begin, at) in enumerate(urls):
+        end = urls[number + 1][0] if number + 1 < len(urls) else len(line)
+        pieces += [line[begin:at + 3], _redact_url(line[at + 3:end], line[begin:at].lower())]
+    return "".join(pieces)
 
 
 def redact(text: str) -> str:
@@ -100,17 +148,18 @@ def redact(text: str) -> str:
 
     The text of a server may be long and hostile: the work grows with its length only.
     """
-    pieces = _BETWEEN_WORDS.split(text)
-    pieces[::2] = map(_redact_word, pieces[::2])
-    return "".join(pieces)
+    lines = _LINE_BREAKS.split(text)
+    lines[::2] = map(_redact_line, lines[::2])
+    return "".join(lines)
 
 
 def canonical(url: str) -> str:
     """The form of ``url`` that is shown, trusted and recorded; ``invalid`` if refused."""
     def refuse(why):
-        # A long one is not echoed: cutting it could cut a password loose from its URL.
-        short = isinstance(url, str) and len(url) <= MAX_URL
-        named = f" {redact(url)!r}" if short else ""
+        # Only one that can hold no secret is echoed. "@" ends a login and "?" starts a
+        # query; a long one is not cut, which could cut a password loose from its URL.
+        shown = isinstance(url, str) and len(url) <= MAX_URL and not set("@?") & set(url)
+        named = f" {url!r}" if shown else ""
         raise DoughjoError("invalid", f"refused Git URL{named}: {why}", {"status": "invalid"})
 
     if not isinstance(url, str) or not url or len(url) > MAX_URL:

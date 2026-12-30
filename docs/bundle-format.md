@@ -81,8 +81,8 @@ records, safety or evidence.
 
 ## Workflow
 
-All keys of the top level are required. `operations`, `measurements` and `preparations` may be
-empty (`{}`, `[]`).
+All keys of the top level are required except `equipment`. `operations`, `measurements` and
+`preparations` may be empty (`{}`, `[]`).
 
 | Key | Type | What it affects |
 |---|---|---|
@@ -95,6 +95,7 @@ empty (`{}`, `[]`).
 | `phases` | list of `{"id": id, "title": language map}`, at least one | groups the steps; the list order is the order of work |
 | `steps` | list of steps, at least one | done in list order |
 | `preparations` | list of preparations | things to start early enough for a later step |
+| `equipment` | object: name → `{"title": language map, "heated"?: true or false}` (optional) | what people see instead of the name, and whether the thing gets as hot as the step (default `true`) |
 
 A **measurement definition** has `title` (language map, required), `unit` (text, required; for
 example `C`, `g`, `mm`, `points`), and optionally `minimum` and `maximum` (numbers) for
@@ -125,9 +126,13 @@ least 0, with `earliest` <= `min` <= `max`.
 
 **Settings** map names to a number, a text, `true` or `false`. Use `temperature_c` (a number, in
 °C) for a temperature: it is compared with the rating of each piece of equipment the step or
-preparation lists, and a temperature above a rating blocks the plan.
+preparation lists, and a temperature above a rating blocks the plan. Any other name that starts
+with `temperature`, such as `temperature_f`, is an error, since nothing would check it.
 
-Use one name per piece of equipment throughout the bundle.
+Use one name per piece of equipment throughout the bundle. Declare it in the workflow's
+`equipment` to give it a title, and set `"heated": false` for what does not get as hot as the step
+it is listed in, such as gloves held in the hand: it then has no temperature check, and nobody is
+asked how much heat it stands. A declared name that no step or preparation lists is a warning.
 
 `optional_equipment` names things that are used when the person has them, such as a liner with a
 heat limit. Its rating is checked when the person's profile has it; its absence is no finding. A
@@ -154,17 +159,20 @@ at their `earliest` times, so choose a start early enough for that.
 ## Recipes
 
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
-Two recipes may not share both `id` and `revision`.
+Two recipes may not share both `id` and `revision`. An `id` may not start with `my-`: such ids are
+for the recipes people make themselves, so that a release of yours never collides with their work.
+Only those have the key `derived_from`.
 
-A workspace keeps every recipe revision it has copied and never overwrites one. Since a recipe
-names the bundle `version`, give each recipe you ship a new `revision` (with the old one as
-`parent_revision`) in every release of the bundle. Otherwise people who have the older release
-cannot select the newer one.
+A workspace keeps every recipe revision it has copied and never overwrites one. It knows your
+recipe by bundle id, recipe id and `revision`, and compares it without the bundle `version`. So a
+new release with an unchanged recipe needs nothing from you. When you change what a recipe says,
+give it a new `revision` (with the old one as `parent_revision`): otherwise people who have the
+older one cannot select your release.
 
 | Key | Type | What it affects |
 |---|---|---|
 | `schema_version` | `1` | format version |
-| `id` | id | identifies the recipe |
+| `id` | id, not starting with `my-` | identifies the recipe |
 | `revision` | whole number of at least 1 | each change to a recipe is a new revision; start with `1` |
 | `parent_revision` | earlier revision number, or `null` | where this revision came from |
 | `bundle` | `{"id": ..., "version": ...}` | must equal those of `bundle.json`; no `digest`, which is added when the recipe is copied into a workspace |
@@ -186,26 +194,29 @@ ingredient masses are read, the recipe's object holds further values that you de
 
 ## Planning
 
-A plan is one recipe revision resolved against your workflow and what a person has. What a plan
-does with your files:
+A plan is one recipe revision resolved against your workflow and what a person has. It follows the
+release of your bundle that the person has selected, so a corrected workflow reaches the recipes
+they already have. What a plan does with your files:
 
 **Overrides** are applied to the workflow, the recipe's first and then any the person asks for
 when the plan is made. `settings` are merged key by key: `{"temperature_c": 200}` changes the
 temperature and keeps the other settings, and no override removes one. `instruction` and
 `duration_minutes` replace the original as a whole, so a duration without `earliest` has its `min`
-as the earliest time. An override changes only the step or preparation it names. If a recipe
-changes the temperature or heat mode of a step, override the preparation that sets it up too.
+as the earliest time. The override of a preparation may also set `start_at`, with the form and
+rules it has in the workflow. An override changes only the step or preparation it names. If a
+recipe changes the temperature or heat mode of a step, override the preparation that sets it up
+too. A plan warns when an override makes a preparation shorter than the workflow says, or adds a
+setting that the step does not have.
 
 **Equipment.** A person's profile says, for each name, whether the thing is there and the highest
-temperature it can stand. For the names in `equipment`: recorded as not there is an error;
-not known whether it is there is a warning. For the names in `equipment` and in
+temperature it can stand. For the names in `equipment` of a step or preparation: recorded as not
+there is an error; not known whether it is there is a warning. For those and the names in
 `optional_equipment`: a rating below the `settings.temperature_c` of a step or preparation that
 lists the name is an error. A rating that is not known is a warning, only for things listed where
-there is a temperature. There is one finding of a kind per thing, not one per step.
+there is a temperature. There is one finding of a kind per thing, not one per step. Things declared
+`"heated": false` have no temperature check.
 
-So list under `equipment` of a step with a temperature only what is exposed to that temperature,
-or people are asked how hot their gloves may get. No piece of equipment is special: whatever
-produces the heat has a rating too, its highest setting.
+No piece of equipment is special: whatever produces the heat has a rating too, its highest setting.
 
 **Optional equipment** that the profile does not have, or records as not there, gives no finding.
 When the profile has it, its rating is checked like any other.
@@ -214,10 +225,10 @@ When the profile has it, its rating is checked like any other.
 preparation starts at the earliest (every step ends at its `earliest`, optional steps are left
 out) and in the usual range (`min` to `max`). A step without a duration makes all later times
 lower bounds. A preparation that cannot finish before `before_step` begins at the earliest is an
-error, or a warning if a step in between has no duration.
+error. It is only a warning if a step in between that is not optional has no duration.
 
 **Preparation temperatures.** A warning says so when a preparation has another `temperature_c`
-than the first step, from `before_step` on, that has a temperature and shares a name in
+than the first step, from `before_step` on, that has a temperature and shares a heated name in
 `equipment` with it.
 
 ## Profile questions

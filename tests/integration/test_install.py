@@ -186,10 +186,28 @@ class InstallTest(InstallCase):
             (stale / "content" / "f.json").chmod(0o444)
             install.installed(self.root)
             self.assertTrue(live.is_dir())
-            self.assertTrue(stale.is_dir())  # somebody is installing: touch nothing
-        install.installed(self.root)
-        self.assertFalse(stale.exists())
+            self.assertFalse(stale.exists())  # nobody holds this one
         self.assertTrue(other.is_dir())
+
+    def test_two_installations_can_stage_at_once(self):
+        self.published()
+        with install._staging(self.root) as first:
+            with install._staging(self.root) as second:
+                install.installed(self.root)
+                self.assertTrue(first.is_dir() and second.is_dir())
+
+    def test_publishing_happens_inside_what_the_caller_gives(self):
+        _, source = self.published()
+        events = []
+
+        @contextlib.contextmanager
+        def publishing():
+            events.append(("in", self.snapshots()))
+            yield
+            events.append(("out", len(self.snapshots())))
+
+        self.install(source, publishing=publishing)
+        self.assertEqual(events, [("in", []), ("out", 1)])
 
     def test_a_verified_snapshot_is_reused_and_a_tampered_one_is_corrupt(self):
         _, source = self.published()

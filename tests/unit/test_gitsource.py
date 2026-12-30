@@ -658,10 +658,42 @@ class GitEnvironmentTest(GitCase):
             (f"user:{long}@host:path", "host:path"),
             (f"fatal: 'https://u:s3@h/r?k=v' x://y z@a:b", "fatal: 'https://h/r' x://y z@a:b"),
             ("ssh://git@h/r ssh://git:pw@h/r SSH://git@h", "ssh://git@h/r ssh://h/r SSH://git@h"),
-            ("a://u@x://v@h/p", "a://x://h/p"),
+            ("a://u@x://v@h/p", "a://h/p"),
         ):
             with self.subTest(text=text[:40]):
                 self.assertEqual(gitsource.redact(text), expected)
+
+    def test_a_credential_with_characters_that_end_a_url_stays_hidden(self):
+        for text, expected in (
+            ("https://u:p/w@h/x", "https://h/x"),
+            ("https://me:s3c'ret@h/x", "https://h/x"),
+            ('https://me:s3c"ret@h/x', "https://h/x"),
+            ("https://me:s3c ret@h/x", "https://h/x"),
+            ("fatal: 'https://me:s3c ret@h/x' broke", "fatal: 'https://h/x' broke"),
+            ("https://me:a@s3c ret@h/x", "https://h/x"),
+            ("ssh://git:s3c/ret@h/x", "ssh://h/x"),
+            ("https://u:s3c?ret@h/x", "https://h/x"),
+            ("https://u:s3c://ret@h/x", "https://h/x"),
+            ("https://h?token=ab@cd", "https://h"),
+            ("https://h/p?k=a:b@c end", "https://h/p end"),
+            ("https://tokenS3c@h:443/x", "https://h:443/x"),
+            ("https://h:443/x\nmail a@b", "https://h:443/x\nmail a@b"),
+            ("git@host:path and https://h/r, git@host:o/r.git",
+             "git@host:path and https://h/r, git@host:o/r.git"),
+            ("git@host:path", "git@host:path"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(gitsource.redact(text), expected)
+
+    def test_a_refused_url_that_may_hold_a_secret_is_not_echoed(self):
+        for url in ("https://u:p/w@h/x", "https://me:s3c'ret@h/x", "https://me:s3c ret@h/x",
+                    "https://h?token=s3cret", "s3c ret@h:x", "http://s3cret@h/x"):
+            with self.subTest(url=url):
+                error = self.assertCode("invalid", gitsource.canonical, url)
+                for part in ("s3c", "p/w", url):
+                    self.assertNotIn(part, error.message)
+        self.assertIn("http://h/x",
+                      self.assertCode("invalid", gitsource.canonical, "http://h/x").message)
 
     def test_a_timeout_kills_the_whole_process_group(self):
         pid = self.tmp / "sleeper.pid"

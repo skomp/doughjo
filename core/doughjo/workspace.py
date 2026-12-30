@@ -1,7 +1,8 @@
 """The workspace of one person: its lock, profile, recipes and selected bundle.
 
 A workspace is a directory that holds ``.doughjo``. No parent directory is ever searched.
-Every change is made under ``Workspace.lock``, which is taken before the lock of ``bundles/``.
+Every change is made under ``Workspace.lock``, which is taken before the lock of ``bundles/``
+and reads ``workspace.json`` again, so that no change acts on what was true before it.
 Reading needs no lock, since every record is replaced as a whole. What people wrote is kept
 as it is and never interpreted.
 """
@@ -73,6 +74,7 @@ class Workspace:
                             f"did not finish within {LOCK_TIMEOUT} seconds; nothing was "
                             "changed, try again") from None
                     time.sleep(0.05)
+            self.info = _read_info(self)
             yield
         finally:
             os.close(descriptor)
@@ -136,6 +138,15 @@ def init(path, language: str | None = None, timezone: str | None = None) -> dict
         "timezone": unknown("not_asked") if timezone is None else timezone,
         "selected_bundle": None,
     }
+    try:
+        _create(path, root, info, exists)
+    except OSError as error:
+        raise _invalid(f"the folder {path} cannot be written: {error.strerror}") from None
+    return info
+
+
+def _create(path: Path, root: Path, info: dict, exists: DoughjoError) -> None:
+    """Make ``root`` with its first files under another name, then rename it into place."""
     staging = Path(tempfile.mkdtemp(prefix=f"{DIRECTORY}.new-", dir=path))
     try:
         staging.chmod(0o700)
@@ -156,7 +167,6 @@ def init(path, language: str | None = None, timezone: str | None = None) -> dict
         shutil.rmtree(staging, ignore_errors=True)
         raise
     _sync(path)
-    return info
 
 
 def open(path) -> Workspace:
@@ -169,6 +179,12 @@ def open(path) -> Workspace:
         raise DoughjoError("not_found", f"there is no Doughjo workspace: {root} does not exist; "
                            "'doughjo workspace init' creates one")
     workspace = Workspace(path, {})
+    workspace.info = _read_info(workspace)
+    return workspace
+
+
+def _read_info(workspace: Workspace) -> dict:
+    root = workspace.root
     info = workspace.read("workspace.json")
     corrupt = DoughjoError("corrupt", f"{root / 'workspace.json'} is missing or damaged")
     if not isinstance(info, dict) or type(info.get("schema_version")) is not int:
@@ -187,8 +203,7 @@ def open(path) -> Workspace:
                                   and all(isinstance(v, str) for v in selected.values()))))
     if not sound:
         raise corrupt
-    workspace.info = info
-    return workspace
+    return info
 
 
 # --- the profile -----------------------------------------------------------------------
@@ -197,6 +212,11 @@ def profile_get(workspace: Workspace) -> dict:
     """``{"revision", "data"}``; revision 0 and no data before the first update."""
     record = workspace.read("profile.json")
     if record is None:
+        kept = revisions(workspace, "profile-history")
+        if kept:
+            raise DoughjoError(
+                "corrupt", f"{workspace.root / 'profile.json'} is missing; the newest revision "
+                f"kept is profile-history/{kept[-1]}.json")
         return {"revision": 0, "data": {}}
     if not (isinstance(record, dict) and type(record.get("revision")) is int
             and record["revision"] >= 1 and isinstance(record.get("data"), dict)):
@@ -229,11 +249,13 @@ def profile_update(workspace: Workspace, patch, expect_revision: int | None = No
                                f"{expect_revision}; read it again")
         data = _merge(current["data"], patch)
         _check_profile(data)
-        if revision:
-            history = workspace.directory("profile-history")
+        history = workspace.directory("profile-history")
+        if revision:  # there already, unless the update that wrote it was cut short
             jsonio.write_once(history / f"{revision}.json", current)
         record = {"revision": revision + 1, "data": data}
+        # The profile first: a history ahead of it would stand in the way of the next update.
         jsonio.write_atomic(workspace.root / "profile.json", record)
+        jsonio.write_once(history / f"{revision + 1}.json", record)
     return record
 
 
@@ -311,12 +333,18 @@ def _installed(workspace: Workspace, bundle_id: str) -> list:
     return [r for r in install.installed(workspace.root) if r["bundle"]["id"] == bundle_id]
 
 
+def _content(recipe: dict) -> str:
+    """What a recipe says, whichever release of its bundle it came with."""
+    return jsonio.dumps({**recipe, "bundle": recipe["bundle"]["id"]})
+
+
 def select_bundle(workspace: Workspace, bundle_id: str, version: str | None = None,
                   digest: str | None = None) -> dict:
     """Select an installed snapshot and copy its baseline recipes into ``recipes/``.
 
-    Of several snapshots that match, the one installed last is taken. A recipe revision that
-    is stored with another body is a ``conflict``, and then nothing is changed.
+    Of several snapshots that match, the one installed last is taken. A shipped recipe is
+    known by its id and revision: one that is stored already is kept, and if it differs in
+    more than the bundle version and digest that is a ``conflict`` and nothing is changed.
     """
     paths.check_id(bundle_id, "a bundle id")
     with workspace.lock():
@@ -344,7 +372,7 @@ def select_bundle(workspace: Workspace, bundle_id: str, version: str | None = No
                 stored = _recipe_record(workspace, bundle_id, recipe["id"], recipe["revision"])
             if stored is None:
                 new.append((relative, recipe))
-            elif jsonio.dumps(stored) != jsonio.dumps(recipe):
+            elif _content(stored) != _content(recipe):
                 conflicts.append({"recipe": recipe["id"], "revision": recipe["revision"],
                                   "stored": stored["bundle"], "shipped": ref})
             results.append({"id": recipe["id"], "revision": recipe["revision"],
@@ -454,6 +482,11 @@ def check_against(recipe: dict, loaded: bundle.Bundle) -> list:
     return findings
 
 
+def is_personal(recipe_id: str) -> bool:
+    """Whether a recipe is a person's own; a bundle may not ship such an id."""
+    return recipe_id.startswith(bundle.PERSONAL_PREFIX)
+
+
 def _prepare_recipe(workspace: Workspace, recipe) -> tuple:
     """``(recipe with its revision, warnings)`` of a recipe that may be stored."""
     if not isinstance(recipe, dict):
@@ -464,6 +497,10 @@ def _prepare_recipe(workspace: Workspace, recipe) -> tuple:
         raise _invalid("a recipe names its bundle with id, version and digest")
     recipe_id = paths.check_id(recipe.get("id"), "a recipe id")
     bundle_id = paths.check_id(reference["id"], "a bundle id")
+    if not is_personal(recipe_id):
+        suggestion = (bundle.PERSONAL_PREFIX + recipe_id)[:64]
+        raise _invalid(f"an id of your own recipe starts with {bundle.PERSONAL_PREFIX!r}: "
+                       f"{recipe_id!r} could be {suggestion!r}")
     loaded = snapshot(workspace, reference)
     stored = revisions(workspace, f"recipes/{bundle_id}/{recipe_id}")
     revision = stored[-1] + 1 if stored else 1
@@ -475,6 +512,11 @@ def _prepare_recipe(workspace: Workspace, recipe) -> tuple:
                                f"not {recipe['revision']}")
     recipe = {**recipe, "revision": revision}
     warnings = check_against(recipe, loaded)
+    origin = recipe.get("derived_from")
+    if origin is not None and origin["revision"] not in revisions(
+            workspace, f"recipes/{bundle_id}/{origin['id']}"):
+        raise DoughjoError("not_found", f"derived_from names {origin['id']!r} revision "
+                           f"{origin['revision']}, which is not stored for {bundle_id!r}")
     parent = recipe["parent_revision"]
     if not stored and parent is not None:
         raise _invalid(f"there is no recipe {recipe_id!r} yet, so parent_revision is null")

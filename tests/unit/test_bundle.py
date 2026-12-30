@@ -534,6 +534,34 @@ class CheckRecipeTest(Base):
         self.assertEqual(self.check(self.recipe, digest_required=True),
                          [("recipe#/bundle/digest", "error")])
 
+    def test_a_preparation_override_may_move_its_start(self):
+        self.recipe["bundle"]["digest"] = self.loaded.digest
+        at = "recipe#/step_overrides/heat-water/start_at"
+        for start, expected in (
+            ({"step": "prepare", "offset_minutes": 3}, []),
+            ({"step": "boil", "offset_minutes": 0}, []),
+            ({"step": "boil", "offset_minutes": 1}, [(at, "error")]),
+            ({"step": "bake", "offset_minutes": 0}, [(at, "error")]),
+            ({"step": "fry", "offset_minutes": 0}, [(f"{at}/step", "error")]),
+            ({"step": "prove", "offset_minutes": -1}, [(f"{at}/offset_minutes", "error")]),
+            ({"step": "prove"}, [(f"{at}/offset_minutes", "error")]),
+        ):
+            with self.subTest(start=start):
+                self.recipe["step_overrides"] = {"heat-water": {"start_at": start}}
+                self.assertEqual(self.check(self.recipe, digest_required=True), expected)
+        self.recipe["step_overrides"] = {"boil": {"start_at": {}}}
+        self.assertEqual(self.check(self.recipe, digest_required=True),
+                         [("recipe#/step_overrides/boil/start_at", "error")])
+
+    def test_derived_from_belongs_to_a_workspace_recipe(self):
+        self.recipe["bundle"]["digest"] = self.loaded.digest
+        self.recipe["derived_from"] = {"id": "baseline", "revision": 1}
+        self.assertEqual(self.check(self.recipe, digest_required=True), [])
+        self.recipe["derived_from"] = {"id": "baseline", "revision": 0, "extra": 1}
+        self.assertEqual(self.check(self.recipe, digest_required=True),
+                         [("recipe#/derived_from/extra", "error"),
+                          ("recipe#/derived_from/revision", "error")])
+
     def test_envelope_workflow_and_schema(self):
         self.recipe.update(status="x", formula={}, step_overrides={"fry": {}})
         self.assertEqual(self.check(self.recipe, digest_required=False),
@@ -727,6 +755,38 @@ class WorkflowTest(Base):
     def test_duplicate_step_id(self):
         self.edit(WORKFLOW, lambda w: w["steps"].insert(1, dict(w["steps"][0])))
         self.assertFindings((f"{WORKFLOW}#/steps/1/id", "used twice"))
+
+    def test_equipment_titles(self):
+        self.edit(WORKFLOW, lambda w: w.update(equipment={
+            "pot": {"title": {"en": "Pot", "de": "Topf"}},
+            "oven": {"title": {"en": "Stove"}, "heated": False}}))
+        self.assertFindings()
+        self.edit(WORKFLOW, lambda w: w.update(equipment={
+            "pot": {"heated": "no", "colour": "red"}, "Bad": {"title": {"en": "x"}},
+            "oven": {"title": "Stove"}}))
+        at = f"{WORKFLOW}#/equipment"
+        self.assertFindings((f"{at}/Bad", "name"), (f"{at}/oven/title", "language map"),
+                            (f"{at}/pot/colour", "unknown key"),
+                            (f"{at}/pot/heated", "true or false"), (f"{at}/pot/title", "required"))
+
+    def test_equipment_that_no_step_uses_is_a_warning(self):
+        self.edit(WORKFLOW, lambda w: w.update(equipment={"ladle": {"title": {"en": "Ladle"}}}))
+        self.assertEqual(
+            [(f["level"], f["path"]) for f in bundle.validate(self.root)],
+            [("warning", f"{WORKFLOW}#/equipment/ladle")])
+
+    def test_temperatures_are_given_in_celsius_only(self):
+        for name in ("temperature_f", "temperature", "temperature-c"):
+            with self.subTest(name=name):
+                self.edit(WORKFLOW, lambda w: w["steps"][3].update(settings={name: 400}))
+                self.assertFindings((f"{WORKFLOW}#/steps/3/settings/{name}", "temperature_c"))
+
+    def test_a_personal_recipe_is_not_shipped(self):
+        self.edit(RECIPE, lambda r: r.update(id="my-baseline"))
+        self.assertFindings((f"{RECIPE}#/id", "my-"))
+        self.edit(RECIPE, lambda r: r.update(id="baseline",
+                                             derived_from={"id": "baseline", "revision": 1}))
+        self.assertFindings((f"{RECIPE}#/derived_from", "unknown key"))
 
     def test_step_and_preparation_share_their_ids(self):
         self.edit(WORKFLOW, lambda w: w["preparations"][0].update(id="boil"))

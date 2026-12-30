@@ -10,8 +10,7 @@ from tests.unit.test_workspace import BOIL, NO_BAKE, CliCase, files, unknown
 # What the synthetic "boil-and-bake" needs, all there and rated high enough.
 KITCHEN = {name: {"available": True, "max_temperature_c": 250}
            for name in ("bowl", "pot", "oven", "tray")}
-# Its own schedule is too tight; this gives the preparation enough time.
-IN_TIME = {"step_overrides": {"heat-oven": {"duration_minutes": 26}}}
+IN_TIME = {}  # the fixture's own schedule works
 
 
 def step(ident, earliest=None, equipment=(), temperature=None, **extra):
@@ -91,6 +90,36 @@ class EquipmentFindingsTest(unittest.TestCase):
         self.assertNotIn("optional", plan.equipment_findings(needed, [], hot)[0]["message"])
 
 
+class TitleTest(unittest.TestCase):
+    DECLARED = {"gloves": {"title": {"en": "oven gloves", "de": "Ofenhandschuhe"},
+                           "heated": False},
+                "tray": {"title": {"en": "baking tray", "de": "Backblech"}}}
+
+    def findings(self, equipment, language="en"):
+        steps = [step("a", equipment=["gloves", "tray"], temperature=220)]
+        return plan.equipment_findings(steps, [], equipment, self.DECLARED, language)
+
+    def test_what_is_not_heated_has_no_temperature_check(self):
+        for rating in (100, unknown("not_known")):
+            gloves = {"available": True, "max_temperature_c": rating}
+            tray = {"available": True, "max_temperature_c": 250}
+            self.assertEqual(self.findings({"gloves": gloves, "tray": tray}), [])
+        result = self.findings({"tray": {"available": True, "max_temperature_c": 250}})
+        self.assertEqual(found(result), [("warning", "equipment_unknown", ["a"])])
+        self.assertNotIn("temperature", result[0]["message"])
+
+    def test_findings_use_the_title_in_the_language(self):
+        equipment = {"gloves": {"available": False},
+                     "tray": {"available": True, "max_temperature_c": 200}}
+        for language, titles in (("en", ("oven gloves", "baking tray")),
+                                 ("de", ("Ofenhandschuhe", "Backblech")),
+                                 ("de-AT", ("Ofenhandschuhe", "Backblech")),
+                                 ("fr", ("oven gloves", "baking tray"))):
+            messages = [f["message"] for f in self.findings(equipment, language)]
+            for title, message in zip(titles, messages):
+                self.assertIn(title, message)
+
+
 class ScheduleTest(unittest.TestCase):
     def test_offsets_add_up_and_optional_steps_may_be_left_out_at_the_earliest(self):
         steps = [step("a", 5), {**step("b"), "duration_minutes":
@@ -131,6 +160,31 @@ class ScheduleTest(unittest.TestCase):
         result = plan.timing_findings(steps, [preparation("p", 30, "a", "c")])
         self.assertEqual(found(result), [("warning", "preparation_timing_unknown", ["p"])])
         self.assertEqual(plan.timing_findings(steps, [preparation("p", 5, "a", "c")]), [])
+
+    def test_an_optional_step_without_a_duration_excuses_nothing(self):
+        steps = [step("a", 5), {**step("b"), "optional": True}, step("bake", 20)]
+        self.assertEqual(found(plan.timing_findings(steps, [preparation("p", 30, "a", "bake")])),
+                         [("error", "preparation_too_late", ["p"])])
+
+    def test_minutes_are_added_exactly(self):
+        steps = [step("a", 0.7), step("b", 0.1), step("c", 1)]
+        self.assertEqual(plan.timing_findings(steps, [preparation("p", 0.8, "a", "c")]), [])
+        entries = plan.schedule(steps, [])["entries"]
+        self.assertEqual([e["earliest"] for e in entries], [0, 0.7, 0.8])
+
+    def test_numbers_are_printed_as_they_are(self):
+        tray = {"tray": {"available": True, "max_temperature_c": 220}}
+        steps = [step("a", equipment=["tray"], temperature=220.0000001)]
+        self.assertIn("220.0000001 °C",
+                      plan.equipment_findings(steps, [], tray)[0]["message"])
+
+    def test_the_latest_start_that_would_do_is_named(self):
+        steps = [step("a", 10), step("b", 10), step("c", 10), step("bake", 1)]
+        late = plan.timing_findings(steps, [preparation("p", 15, "c", "bake")])
+        self.assertIn("'b'", late[0]["message"])
+        early = plan.timing_findings(steps, [preparation("p", 99, "a", "bake")])
+        self.assertNotIn("start_at", early[0]["message"])
+        self.assertIn("take longer", early[0]["message"])
 
     def test_a_preparation_at_another_temperature_than_the_step_it_serves(self):
         steps = [step("shape", 30, ["knife"]), step("load", 1, ["box"], 200)]
@@ -201,13 +255,70 @@ class CreateTest(PlanCase):
             (800.0, 500.0, 290.0, 58.0, 2.0,
              {"count": 8, "target_mass_g": 95, "total_g": 760.0}))
         starts = {e["id"]: e["earliest"] for e in made["schedule"]["entries"]}
-        self.assertEqual((starts["heat-oven"], starts["bake"]), (10, 36))
+        self.assertEqual((starts["heat-oven"], starts["bake"]), (0, 36))
 
-    def test_the_synthetic_schedule_is_too_tight_until_overridden(self):
+    def test_the_synthetic_bundle_plans_cleanly(self):
         self.kitchen()
-        self.assertEqual(found(self.create()["findings"]),
+        self.assertEqual(self.create()["findings"], [])
+
+    def test_a_long_preheat_from_the_start_of_a_short_rest_is_a_conflict(self):
+        def late(workflow):
+            workflow["preparations"][1]["start_at"]["step"] = "prove"
+        self.edit(BOIL, "workflows/main.json", late)
+        self.selected()
+        self.kitchen()
+        made = self.create()
+        self.assertEqual(found(made["findings"]),
                          [("error", "preparation_too_late", ["heat-oven"])])
-        self.assertEqual(self.create(IN_TIME)["findings"], [])
+        message = made["findings"][0]["message"]
+        for text in ("26", "30", "start_at", "'prepare'"):
+            self.assertIn(text, message)
+        self.assertCode("illegal_transition", self.approve, made)
+        moved = {"step_overrides": {"heat-oven": {
+            "start_at": {"step": "prepare", "offset_minutes": 0}}}}
+        made = self.create(moved, plan_id=made["id"])
+        self.assertEqual(made["findings"], [])
+        self.assertEqual(made["preparations"][1]["start_at"],
+                         {"step": "prepare", "offset_minutes": 0})
+        self.approve(made)
+
+    def test_a_shortened_preparation_and_an_added_setting_are_said(self):
+        self.kitchen()
+        made = self.create({"step_overrides": {
+            "heat-oven": {"duration_minutes": 26},
+            "bake": {"settings": {"temperature_c": 220, "steam": True}}}})
+        expected = [("warning", "setting_added", ["bake"]),
+                    ("warning", "preparation_shortened", ["heat-oven"])]
+        self.assertEqual(found(made["findings"]), expected)
+        for text, finding in zip(("steam", "30"), made["findings"]):
+            self.assertIn(text, finding["message"])
+        self.assertEqual(found(plan.validate(self.ws, made["id"], 1)["findings"]), expected)
+        self.assertEqual(found(self.approve(made)["findings"]), expected)
+        longer = self.create({"step_overrides": {"heat-oven": {"duration_minutes": 31}}})
+        self.assertEqual(longer["findings"], [])
+
+    def test_other_temperature_names_are_refused_in_overrides(self):
+        error = self.assertCode("invalid", self.create, {"step_overrides": {
+            "bake": {"settings": {"temperature_f": 500}}}})
+        self.assertIn("temperature_c", error.message)
+
+    def test_faults_in_overrides_are_said_in_plain_words(self):
+        for overrides, words in (
+            ({"bake": {"equipment": []}},
+             ("step 'bake'", "equipment", "instruction, duration_minutes, settings")),
+            ({"heat-oven": {"title": "x"}},
+             ("preparation 'heat-oven'", "title", "start_at")),
+            ({"fry": {}}, ("'fry'", "'bake'", "'heat-oven'")),
+            ({"bake": {"settings": {"temperature_c": "hot"}}},
+             ("step 'bake'", "settings/temperature_c", "number")),
+        ):
+            with self.subTest(overrides=overrides):
+                error = self.assertCode("invalid", self.create, {"step_overrides": overrides})
+                said = error.message + json.dumps(error.details)
+                self.assertNotIn("recipe#", said)
+                self.assertNotIn("step_overrides/", said)
+                for word in words:
+                    self.assertIn(word, error.message)
 
     def test_a_bundle_without_heat_plans_cleanly(self):
         self.selected(NO_BAKE)
@@ -231,14 +342,11 @@ class CreateTest(PlanCase):
                          [("warning", "equipment_unknown")] * 4)
 
     def test_overrides_merge_key_by_key_and_are_recorded_apart(self):
-        draft = workspace.recipe_get(self.ws, "baseline")
-        del draft["revision"]
-        draft.update(parent_revision=1, step_overrides={
+        workspace.recipe_create(self.ws, self.personal(parent_revision=None, step_overrides={
             "bake": {"instruction": "Bake in the pot.",
-                     "settings": {"temperature_c": 200, "lid": True}}})
-        workspace.recipe_create(self.ws, draft)
+                     "settings": {"temperature_c": 200, "lid": True}}}))
         note = "  my own words  "
-        made = self.create({"note": note, "step_overrides": {
+        made = plan.create(self.ws, "my-baseline", overrides={"note": note, "step_overrides": {
             "bake": {"settings": {"temperature_c": 210}},
             "prove": {"duration_minutes": {"min": 40, "max": 50}},
             "heat-oven": {"duration_minutes": 26, "settings": {"temperature_c": 210}}}})
@@ -253,8 +361,8 @@ class CreateTest(PlanCase):
         self.assertEqual(made["overrides"]["bake"], {"settings": {"temperature_c": 210}})
         self.assertEqual(made["recipe"]["step_overrides"]["bake"]["settings"]["temperature_c"],
                          200)
-        self.assertEqual(made["recipe"]["revision"], 2)
-        self.assertEqual(self.create(recipe_revision=1)["recipe"]["revision"], 1)
+        self.assertEqual(made["recipe"]["id"], "my-baseline")
+        self.assertEqual(self.create(recipe_revision=1)["recipe"]["id"], "baseline")
 
     def test_overrides_are_checked(self):
         for overrides in ({"step_overrides": {"nope": {}}}, {"step_overrides": []},
@@ -270,31 +378,71 @@ class CreateTest(PlanCase):
         self.assertCode("not_found", self.create, recipe_revision=9)
 
     def pieces(self, count, mass):
-        draft = workspace.recipe_get(self.ws, "baseline")
-        del draft["revision"]
-        draft.update(parent_revision=1, pieces={"count": count, "target_mass_g": mass})
-        workspace.recipe_create(self.ws, draft)
+        ident = f"my-{self.tries}"
+        self.tries += 1
+        workspace.recipe_create(self.ws, self.personal(
+            id=ident, parent_revision=None, pieces={"count": count, "target_mass_g": mass}))
         self.kitchen()
-        return [(f["level"], f["code"]) for f in self.create(IN_TIME)["findings"]]
+        return plan.create(self.ws, ident)["findings"]
 
     def test_piece_total_against_the_ingredient_total(self):
+        self.tries = 0
         # The ingredients are 800 g.
-        for count, mass, expected in (
-            (8, 100, []), (8, 100.1, [("error", "pieces_exceed_total")]),
-            (8, 95, []), (8, 94.9, [("warning", "pieces_below_total")]),
+        for count, mass, expected, words in (
+            (8, 100, [], ()), (8, 95, [], ()),
+            (8, 100.1, [("error", "pieces_exceed_total")], ("800.8 g", "0.8 g")),
+            (8, 94.9, [("warning", "pieces_below_total")], ("759.2 g", "40.8 g")),
+            (1000, 1000, [("error", "pieces_exceed_total")], ("1000000 g", "999200 g")),
         ):
             with self.subTest(mass=mass):
-                self.assertEqual(self.pieces(count, mass), expected)
+                findings = self.pieces(count, mass)
+                self.assertEqual([(f["level"], f["code"]) for f in findings], expected)
+                for word in words:
+                    self.assertIn(word, findings[0]["message"])
 
-    def test_another_recipe_snapshot_than_the_selected_one_is_said(self):
-        self.new_version(BOIL, "0.2.0", lambda r: r.update(revision=2, parent_revision=1))
-        workspace.select_bundle(self.ws, BOIL)
+    def test_a_shipped_recipe_is_planned_with_the_selected_snapshot(self):
+        def longer(workflow):
+            workflow["steps"][0]["duration_minutes"] = {"min": 12, "max": 20}
+        self.edit(BOIL, "workflows/main.json", longer)
+        new = self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, version="0.2.0")
         self.kitchen()
-        self.assertEqual(found(self.create(IN_TIME)["findings"]), [])
-        made = self.create(IN_TIME, recipe_revision=1)
-        self.assertEqual(made["bundle"]["version"], "0.1.0")
-        self.assertEqual(found(made["findings"]),
-                         [("warning", "recipe_bundle_not_selected", ["recipe.bundle"])])
+        made = self.create()
+        self.assertEqual(made["bundle"]["digest"], new["digest"])
+        self.assertEqual(made["recipe"]["bundle"], self.ref)
+        self.assertEqual(made["steps"][0]["duration_minutes"]["min"], 12)
+        self.assertEqual(made["findings"], [])
+
+    def test_a_personal_recipe_from_another_version_is_said_each_time(self):
+        workspace.recipe_create(self.ws, self.personal(parent_revision=None))
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, version="0.2.0")
+        self.kitchen()
+        made = plan.create(self.ws, "my-baseline")
+        self.assertEqual(made["bundle"]["version"], "0.2.0")
+        expected = [("warning", "recipe_from_other_version", ["recipe.bundle"])]
+        for findings in (made["findings"], plan.validate(self.ws, made["id"], 1)["findings"],
+                         self.approve(made)["findings"]):
+            self.assertEqual(found(findings), expected)
+            self.assertIn("0.1.0", findings[0]["message"])
+            self.assertIn("0.2.0", findings[0]["message"])
+
+    def test_a_recipe_that_does_not_fit_the_selected_snapshot_is_refused(self):
+        workspace.recipe_create(self.ws, self.personal(
+            parent_revision=None, step_overrides={"boil": {"instruction": "gently"}}))
+
+        def renamed(workflow):
+            workflow["steps"][2]["id"] = "simmer"
+            workflow["preparations"][0]["before_step"] = "simmer"
+        self.edit(BOIL, "workflows/main.json", renamed)
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, version="0.2.0")
+        error = self.assertCode("invalid", plan.create, self.ws, "my-baseline")
+        for text in ("0.1.0", "0.2.0", "boil"):
+            self.assertIn(text, error.message)
+        self.assertFalse((self.ws.root / "plans").exists())
+        workspace.select_bundle(self.ws, BOIL, version="0.1.0")
+        self.assertEqual(plan.create(self.ws, "my-baseline")["findings"][-1]["level"], "warning")
 
     def test_a_further_revision_of_a_plan(self):
         self.kitchen()
@@ -306,6 +454,15 @@ class CreateTest(PlanCase):
         self.assertCode("invalid", self.create, plan_id="../x")
         self.selected(NO_BAKE)
         self.assertCode("invalid", plan.create, self.ws, "baseline", plan_id=first["id"])
+
+    def test_a_further_revision_of_a_damaged_plan(self):
+        self.kitchen()
+        first = self.create()
+        for change in ({"recipe": {}}, {"recipe": {"id": "baseline", "bundle": {}}},
+                       {"bundle": []}):
+            with self.subTest(change=change):
+                self.path(first).write_text(json.dumps({**first, **change}))
+                self.assertCode("corrupt", self.create, plan_id=first["id"])
 
 
 class ApproveTest(PlanCase):
@@ -344,10 +501,9 @@ class ApproveTest(PlanCase):
         self.assertEqual(found(error.details),
                          [("error", "temperature_exceeds_rating", ["bake"])])
         self.assertFalse(self.path(made, ".approval.json").exists())
-        # A better tray does not mend the revision that was made without it.
+        # Once the profile finds nothing wrong, the revision may be approved.
         self.kitchen()
-        self.assertCode("illegal_transition", self.approve, made)
-        self.approve(self.create(IN_TIME, plan_id=made["id"]))
+        self.assertEqual(self.approve(made)["findings"], [])
 
     def test_equipment_that_changed_since_blocks_approval(self):
         self.kitchen()
@@ -415,6 +571,21 @@ class ApproveTest(PlanCase):
         self.assertCode("corrupt", self.approve, made)
         self.assertCode("corrupt", plan.validate, self.ws, made["id"], 1)
 
+    def test_a_plan_whose_figures_were_changed_is_not_approved(self):
+        self.kitchen()
+        made = self.create()
+        entries = made["schedule"]["entries"]
+        early = [{**entries[0], "earliest": -5}, *entries[1:]]
+        for change in ({"schedule": {**made["schedule"], "entries": early}}, {"schedule": {}},
+                       {"computed": {**made["computed"], "total_g": 1.0}}):
+            with self.subTest(change=list(change)):
+                self.path(made).write_text(json.dumps({**made, **change}))
+                self.assertCode("corrupt", self.approve, made)
+                self.assertCode("corrupt", plan.validate, self.ws, made["id"], 1)
+        missing = {k: v for k, v in made.items() if k not in ("schedule", "computed")}
+        self.path(made).write_text(json.dumps(missing))
+        self.assertCode("corrupt", self.approve, made)
+
     def test_validate_uses_the_profile_of_now(self):
         self.kitchen()
         made = self.create(IN_TIME)
@@ -437,29 +608,66 @@ class ApproveTest(PlanCase):
 
 
 class PlanCliTest(PlanCase):
-    def test_create_show_validate_approve(self):
+    def test_create_get_validate_approve(self):
         self.kitchen()
-        made = self.data("plan", "create", "--recipe", "baseline", "--revision", "1",
-                         "--input", "-", stdin=IN_TIME)
-        self.assertEqual(made["findings"], [])
+        made = self.data("plan", "create", "--recipe", "baseline", "--revision", "1")
+        self.assertEqual((made["findings"], made["approved"], made["approval"]), ([], False, None))
         again = self.data("plan", "create", "--recipe", "baseline", "--bundle", BOIL,
                           "--plan", made["id"])
         self.assertEqual(again["revision"], 2)
-        self.assertEqual(self.data("plan", "show", made["id"], "--revision", "1"),
-                         {"plan": made, "approval": None})
-        self.assertEqual(self.data("plan", "show", made["id"])["plan"], again)
-        self.assertFalse(self.data("plan", "validate", made["id"], "--revision", "1")["approved"])
+        self.assertEqual(self.data("plan", "get", made["id"], "--revision", "1"), made)
+        self.assertEqual(self.data("plan", "get", made["id"]), again)
+        full = self.data("plan", "get", made["id"], "--revision", "1", "--full")
+        self.assertEqual(full, json.loads(self.path(made).read_text()))
+        checked = self.data("plan", "validate", made["id"], "--revision", "1")
+        self.assertEqual({**made, "profile_revision": 1}, checked)
         status, answer = self.run_cli("plan", "approve", made["id"], "--input", "-",
                                       stdin={"statement": "ok"})
         self.assertEqual((status, answer["error"]["code"]), (2, "usage"))
-        status, answer = self.run_cli("plan", "approve", made["id"], "--revision", "2",
-                                      "--input", "-", stdin={"statement": "ok"})
-        self.assertEqual((status, answer["error"]["code"]), (5, "illegal_transition"))
         approved = self.data("plan", "approve", made["id"], "--revision", "1", "--input", "-",
                              stdin={"statement": "ok"})
-        self.assertEqual(approved["approval"]["statement"], "ok")
-        self.assertEqual(self.data("plan", "show", made["id"], "--revision", "1")["approval"],
-                         approved["approval"])
+        view = self.data("plan", "get", made["id"], "--revision", "1")
+        self.assertEqual((view["approved"], view["approval"]), (True, approved["approval"]))
+
+    def test_the_view_is_in_one_language(self):
+        self.kitchen(bowl={"available": False})
+        english = self.data("plan", "create", "--recipe", "baseline")
+        self.assertEqual(english["language"], "en")
+        self.assertEqual(english["steps"][0]["instruction"], "Put the parts together.")
+        current = workspace.profile_get(self.ws)["revision"]
+        workspace.profile_update(self.ws, {"language": "de"}, current)
+        german = self.data("plan", "get", english["id"])
+        self.assertEqual(german["language"], "de")
+        self.assertEqual(german["steps"][0]["instruction"], "Alles zusammenfügen.")
+        self.assertEqual(german["steps"][1]["instruction"], "Let it rest.")  # no German text
+        self.assertEqual(self.data("plan", "get", english["id"], "--language", "en"), english)
+        status, answer = self.run_cli("plan", "get", english["id"], "--language", "German")
+        self.assertEqual((status, answer["error"]["code"]), (2, "invalid"))
+
+    def test_the_view_holds_what_is_needed_to_agree(self):
+        self.kitchen()
+        view = self.data("plan", "create", "--recipe", "baseline", "--language", "de")
+        self.assertEqual(view["recipe"], {"bundle": BOIL, "id": "baseline", "revision": 1})
+        self.assertEqual((view["goal"], view["hypothesis"], view["changes"]),
+                         ("Synthetic test data for Doughjo. It is not a recipe to make.",
+                          "The tests stay green.", []))
+        self.assertEqual(view["ingredients"][0],
+                         {"id": "flour", "name": "Mehl", "mass_g": 500, "percent": 100.0,
+                          "optional": False})
+        self.assertEqual(view["pieces"], {"count": 8, "target_mass_g": 95, "total_g": 760.0})
+        self.assertEqual(view["totals"]["hydration_percent"], 58.0)
+        self.assertEqual(view["totals"]["total_g"], 800.0)
+        self.assertEqual(view["schedule"]["total"]["earliest"], 54)
+        bake = view["steps"][3]
+        self.assertEqual(
+            (bake["id"], bake["title"], bake["duration_minutes"], bake["settings"],
+             bake["equipment"]),
+            ("bake", "Bake", {"min": 18, "max": 22, "earliest": 18},
+             {"temperature_c": 220, "mode": "top-bottom"}, ["oven", "tray"]))
+        self.assertEqual(view["steps"][1]["readiness"], ["It has grown."])
+        self.assertEqual(view["preparations"][1]["start_at"],
+                         {"step": "prepare", "offset_minutes": 0})
+        self.assertNotIn("evaluation_schema", view)
 
 
 if __name__ == "__main__":

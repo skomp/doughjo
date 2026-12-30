@@ -8,17 +8,22 @@ A finding is ``{"level": "error" | "warning", "code", "message", "where"}``, whe
 lists ids of steps and preparations, or a part of the recipe. An error blocks approval.
 The functions that make findings read resolved steps and preparations: the workflow's, with
 overrides merged in and the defaults filled in.
+
+A command answers with ``view``, the part of a plan a person needs, in one language.
 """
 
+import contextlib
 import uuid
 from decimal import Decimal
 
-from . import calc, jsonio, paths, workspace as workspaces
+from . import bundle, calc, jsonio, paths, workspace as workspaces
 from .errors import DoughjoError
 from .workspace import Workspace, is_unknown, unknown
 
 SCHEMA_VERSION = 1
 _SHARE_LEFT_OVER = Decimal("0.05")  # more of the ingredients than this unused is said
+# Findings about the overrides, which only the workflow they were applied to can show.
+_FROM_THE_WORKFLOW = ("setting_added", "preparation_shortened")
 
 
 def _finding(level: str, code: str, message: str, where: list) -> dict:
@@ -29,8 +34,28 @@ def _errors_first(findings: list) -> list:
     return sorted(findings, key=lambda f: f["level"] != "error")
 
 
+def _decimal(value) -> Decimal:
+    return Decimal(str(value))
+
+
 def _number(value) -> str:
-    return f"{value:g}"
+    """``value`` with every digit it has and no exponent."""
+    text = f"{_decimal(value):f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _plain(value):
+    """A sum as the JSON number it is."""
+    if not isinstance(value, Decimal):
+        return value
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
+def _text(value, language: str):
+    """A language map in ``language``, else in English; a plain text as it is."""
+    if not isinstance(value, dict):
+        return value
+    return value.get(language) or value.get(language.partition("-")[0]) or value["en"]
 
 
 # --- resolving -------------------------------------------------------------------------
@@ -55,7 +80,7 @@ def _resolve(items: list, defaults: dict, changes: list) -> list:
             change = overrides.get(item["id"], {})
             if "settings" in change:
                 merged["settings"] = merged["settings"] | change["settings"]
-            for key in ("instruction", "duration_minutes"):
+            for key in ("instruction", "duration_minutes", "start_at"):
                 if key in change:
                     merged[key] = change[key]
         resolved.append(merged)
@@ -65,12 +90,13 @@ def _resolve(items: list, defaults: dict, changes: list) -> list:
 # --- schedule --------------------------------------------------------------------------
 
 def _offsets(steps: list) -> dict:
-    """When each step starts, in minutes after the start of the first.
+    """When each step starts, in minutes after the start of the first, as exact sums.
 
     A step without a duration adds nothing, and everything after it is only a lower bound.
     At the earliest, an optional step is left out.
     """
-    starts, earliest, usual_min, usual_max, lower = {}, 0, 0, 0, False
+    starts, lower = {}, False
+    earliest = usual_min = usual_max = Decimal(0)
     for step in steps:
         starts[step["id"]] = {"earliest": earliest, "usual_min": usual_min,
                               "usual_max": usual_max, "lower_bound": lower}
@@ -78,9 +104,9 @@ def _offsets(steps: list) -> dict:
         if duration is None:
             lower = True
             continue
-        earliest += 0 if step["optional"] else duration["earliest"]
-        usual_min += duration["min"]
-        usual_max += duration["max"]
+        earliest += 0 if step["optional"] else _decimal(duration["earliest"])
+        usual_min += _decimal(duration["min"])
+        usual_max += _decimal(duration["max"])
     starts[None] = {"earliest": earliest, "usual_min": usual_min, "usual_max": usual_max,
                     "lower_bound": lower}  # the end of the last step
     return starts
@@ -93,20 +119,37 @@ def schedule(steps: list, preparations: list) -> dict:
     entries = [{"id": ident, "kind": "step", **start} for ident, start in starts.items()]
     for preparation in preparations:
         start = starts[preparation["start_at"]["step"]]
-        offset = preparation["start_at"]["offset_minutes"]
+        offset = _decimal(preparation["start_at"]["offset_minutes"])
         entries.append({
             "id": preparation["id"], "kind": "preparation",
             **{key: start[key] + offset for key in ("earliest", "usual_min", "usual_max")},
             "lower_bound": start["lower_bound"]})
-    return {"entries": entries, "total": total,
+    return {"entries": [{key: _plain(v) for key, v in entry.items()} for entry in entries],
+            "total": {key: _plain(v) for key, v in total.items()},
             "steps_without_duration": [s["id"] for s in steps if s["duration_minutes"] is None]}
 
 
 # --- findings --------------------------------------------------------------------------
 
-def timing_findings(steps: list, preparations: list) -> list:
+def _heated(name: str, declared: dict) -> bool:
+    return declared.get(name, {}).get("heated", True)
+
+
+def _way_to_be_ready(starts: dict, steps: list, served: int, ident: str, needed) -> str:
+    """What can be done about a preparation that cannot be ready in time."""
+    order = [step["id"] for step in steps]
+    ready = starts[order[served]]["earliest"]
+    early_enough = [s for s in order[:served + 1] if ready - starts[s]["earliest"] >= needed]
+    if early_enough:
+        return (f"Start it earlier: an override of {ident!r} may set start_at to "
+                f"{{\"step\": {early_enough[-1]!r}, \"offset_minutes\": 0}}")
+    return (f"No step is early enough for that, so the steps before {order[served]!r} would "
+            "have to take longer")
+
+
+def timing_findings(steps: list, preparations: list, declared: dict | None = None) -> list:
     """Preparations that cannot be ready in time, or are not set as their step needs."""
-    starts = _offsets(steps)
+    starts, declared = _offsets(steps), declared or {}
     order = [step["id"] for step in steps]
     findings = []
     for preparation in preparations:
@@ -114,9 +157,11 @@ def timing_findings(steps: list, preparations: list) -> list:
         first = order.index(preparation["start_at"]["step"])
         served = order.index(preparation["before_step"])
         available = (starts[order[served]]["earliest"] - starts[order[first]]["earliest"]
-                     - preparation["start_at"]["offset_minutes"])
-        if needed > available:
-            if any(step["duration_minutes"] is None for step in steps[first:served]):
+                     - _decimal(preparation["start_at"]["offset_minutes"]))
+        if _decimal(needed) > available:
+            # A step that may be left out cannot be counted on to give more time.
+            if any(step["duration_minutes"] is None and not step["optional"]
+                   for step in steps[first:served]):
                 findings.append(_finding(
                     "warning", "preparation_timing_unknown",
                     f"{ident!r} takes {_number(needed)} minutes. Whether it is ready before "
@@ -126,15 +171,17 @@ def timing_findings(steps: list, preparations: list) -> list:
                 findings.append(_finding(
                     "error", "preparation_too_late",
                     f"{ident!r} takes {_number(needed)} minutes, but {order[served]!r} can "
-                    f"begin {_number(max(available, 0))} minutes after it is started; start "
-                    "it earlier", [ident]))
+                    f"begin {_number(max(available, Decimal(0)))} minutes after it is started. "
+                    f"{_way_to_be_ready(starts, steps, served, ident, _decimal(needed))}",
+                    [ident]))
         temperature = preparation["settings"].get("temperature_c")
         if temperature is None:
             continue
+        shared = {name for name in preparation["equipment"] if _heated(name, declared)}
         # The first step from the one served on that uses the same things at a temperature.
         for step in steps[served:]:
             used = step["settings"].get("temperature_c")
-            if used is None or not set(step["equipment"]) & set(preparation["equipment"]):
+            if used is None or not set(step["equipment"]) & shared:
                 continue
             if used != temperature:
                 findings.append(_finding(
@@ -145,11 +192,14 @@ def timing_findings(steps: list, preparations: list) -> list:
     return findings
 
 
-def equipment_findings(steps: list, preparations: list, equipment: dict) -> list:
+def equipment_findings(steps: list, preparations: list, equipment: dict,
+                       declared: dict | None = None, language: str = "en") -> list:
     """What is missing, unknown or too weak, with at most one finding of a kind per item.
 
-    ``equipment`` is that of a profile. An optional item counts only if the profile has it.
+    ``equipment`` is that of a profile and ``declared`` that of a workflow, which gives titles
+    and says what is not heated. An optional item counts only if the profile has it.
     """
+    declared = declared or {}
     uses = {}  # name: [needed by any, [(id, temperature or None)]]
     for item in (*steps, *preparations):
         temperature = item["settings"].get("temperature_c")
@@ -160,22 +210,24 @@ def equipment_findings(steps: list, preparations: list, equipment: dict) -> list
                 use[1].append((item["id"], temperature))
     findings = []
     for name, (needed, places) in uses.items():
+        called = repr(_text(declared[name]["title"], language) if name in declared else name)
         facts = equipment.get(name, {})
         available = facts.get("available", unknown("not_asked"))
         rating = facts.get("max_temperature_c", unknown("not_asked"))
         everywhere = list(dict.fromkeys(ident for ident, _ in places))
-        heated = [(ident, value) for ident, value in places if value is not None]
+        heated = [(ident, value) for ident, value in places
+                  if value is not None and _heated(name, declared)]
         if available is False:
             if needed:
                 findings.append(_finding(
                     "error", "equipment_unavailable",
-                    f"{name!r} is needed, and the profile says it is not there", everywhere))
+                    f"{called} is needed, and the profile says it is not there", everywhere))
             continue
         if needed and is_unknown(available):
             and_rating = heated and is_unknown(rating)
             findings.append(_finding(
                 "warning", "equipment_unknown",
-                f"it is not known whether you have {name!r}"
+                f"it is not known whether you have {called}"
                 + (", nor what temperature it can stand" if and_rating else ""), everywhere))
             if and_rating:
                 continue
@@ -185,7 +237,7 @@ def equipment_findings(steps: list, preparations: list, equipment: dict) -> list
             if available is True:
                 findings.append(_finding(
                     "warning", "rating_unknown",
-                    f"the highest temperature {name!r} can stand is not known; this plan uses "
+                    f"the highest temperature {called} can stand is not known; this plan uses "
                     f"it at up to {_number(max(v for _, v in heated))} °C",
                     [ident for ident, _ in heated]))
             continue
@@ -195,21 +247,43 @@ def equipment_findings(steps: list, preparations: list, equipment: dict) -> list
                        "says it is not there")
             findings.append(_finding(
                 "error", "temperature_exceeds_rating",
-                f"{name!r} can stand {_number(rating)} °C, and this plan uses it at up to "
+                f"{called} can stand {_number(rating)} °C, and this plan uses it at up to "
                 f"{_number(max(v for _, v in too_hot))} °C{way_out}",
                 [ident for ident, _ in too_hot]))
     return _errors_first(findings)
 
 
+def _override_findings(workflow: dict, steps: list, preparations: list) -> list:
+    """What the overrides add to the workflow or take from it that nothing else checks."""
+    original = {item["id"]: item for item in (*workflow["steps"], *workflow["preparations"])}
+    findings = []
+    for item in (*steps, *preparations):
+        ident = item["id"]
+        added = sorted(set(item["settings"]) - set(original[ident].get("settings", {})))
+        if added:
+            findings.append(_finding(
+                "warning", "setting_added",
+                f"an override gives {ident!r} a setting the workflow does not have: "
+                f"{', '.join(added)}. Nothing checks it", [ident]))
+    for item in preparations:
+        usual = original[item["id"]]["duration_minutes"]
+        if item["duration_minutes"] < usual:
+            findings.append(_finding(
+                "warning", "preparation_shortened",
+                f"an override gives {item['id']!r} {_number(item['duration_minutes'])} minutes; "
+                f"the workflow says {_number(usual)}", [item["id"]]))
+    return findings
+
+
 def _total(ingredients: list) -> Decimal:
-    return sum((Decimal(str(i["mass_g"])) for i in ingredients), Decimal(0))
+    return sum((_decimal(i["mass_g"]) for i in ingredients), Decimal(0))
 
 
 def _computed(recipe: dict, formula: str) -> dict:
     ingredients, pieces = recipe["ingredients"], recipe["pieces"]
     computed = {"formula": formula, "total_g": float(_total(ingredients)), "pieces": None}
     if pieces:
-        total = pieces["count"] * Decimal(str(pieces["target_mass_g"]))
+        total = pieces["count"] * _decimal(pieces["target_mass_g"])
         computed["pieces"] = {**pieces, "total_g": float(total)}
     if formula == "bakers_percent":
         percentages = calc.bakers_percentages(ingredients)
@@ -229,33 +303,69 @@ def _piece_findings(recipe: dict) -> list:
         return []
     total = _total(recipe["ingredients"])
     count, mass = recipe["pieces"]["count"], recipe["pieces"]["target_mass_g"]
-    wanted = count * Decimal(str(mass))
-    said = (f"{count} pieces of {_number(mass)} g are {_number(float(wanted))} g, and the "
-            f"ingredients are {_number(float(total))} g")
+    wanted = count * _decimal(mass)
+    said = (f"{count} pieces of {_number(mass)} g are {_number(wanted)} g, and the "
+            f"ingredients are {_number(total)} g")
     if wanted > total:
-        return [_finding("error", "pieces_exceed_total", f"{said}: there is not enough",
-                         ["recipe.pieces"])]
+        return [_finding("error", "pieces_exceed_total",
+                         f"{said}: {_number(wanted - total)} g are missing", ["recipe.pieces"])]
     if total - wanted > total * _SHARE_LEFT_OVER:
-        return [_finding("warning", "pieces_below_total", f"{said}: more than 5% is left over",
+        return [_finding("warning", "pieces_below_total",
+                         f"{said}: {_number(total - wanted)} g are left over, more than 5%",
                          ["recipe.pieces"])]
     return []
 
 
-def _findings(plan: dict, equipment: dict) -> list:
-    """Every finding about the content of ``plan`` with the equipment of a profile."""
+def _version_findings(plan: dict) -> list:
+    """A person's own recipe that was made for another snapshot than the plan follows."""
+    written, used = plan["recipe"]["bundle"], plan["bundle"]
+    if (not workspaces.is_personal(plan["recipe"]["id"])
+            or (written["version"], written["digest"]) == (used["version"], used["digest"])):
+        return []
+    return [_finding(
+        "warning", "recipe_from_other_version",
+        f"this recipe of yours was made for {used['id']} {written['version']} (digest "
+        f"{written['digest'][:12]}), and this plan follows {used['version']} (digest "
+        f"{used['digest'][:12]})", ["recipe.bundle"])]
+
+
+def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
+    """Every finding about ``plan`` with the equipment of a profile.
+
+    Those of the overrides are the ones found when the plan was made.
+    """
     steps, preparations = plan["steps"], plan["preparations"]
-    return _errors_first(_piece_findings(plan["recipe"])
-                         + timing_findings(steps, preparations)
-                         + equipment_findings(steps, preparations, equipment))
+    declared = plan["equipment"]
+    return _errors_first(
+        _piece_findings(plan["recipe"])
+        + timing_findings(steps, preparations, declared)
+        + equipment_findings(steps, preparations, equipment, declared, language)
+        + [f for f in plan["findings"] if f["code"] in _FROM_THE_WORKFLOW]
+        + _version_findings(plan))
 
 
-def _current_findings(plan: dict, profile: dict) -> list:
-    """``_findings`` of a stored plan, which nothing has vouched for before approval."""
+@contextlib.contextmanager
+def _reading(plan: dict):
+    """A stored plan that nothing has vouched for may not be what it should."""
     try:
-        return _findings(plan, profile["data"].get("equipment", {}))
-    except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError):
-        raise DoughjoError("corrupt", f"revision {plan['revision']} of {plan['id']!r} is "
-                           "damaged; make a new revision") from None
+        yield
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError, ArithmeticError):
+        raise _damaged(plan["id"], plan["revision"]) from None
+
+
+def _checked_findings(plan: dict, equipment: dict, language: str = "en") -> list:
+    """``_findings`` of a stored plan whose totals and times are still those of its content."""
+    with _reading(plan):
+        figures = (_computed(plan["recipe"], plan["workflow"]["formula"]),
+                   schedule(plan["steps"], plan["preparations"]))
+        if jsonio.dumps(figures) != jsonio.dumps((plan["computed"], plan["schedule"])):
+            raise _damaged(plan["id"], plan["revision"])
+        return _findings(plan, equipment, language)
+
+
+def _damaged(plan_id: str, revision: int) -> DoughjoError:
+    return DoughjoError("corrupt", f"revision {revision} of {plan_id!r} is damaged; make a "
+                        "new revision")
 
 
 def _equipment_facts(steps: list, preparations: list, equipment: dict) -> dict:
@@ -285,11 +395,16 @@ def _read_plan(ws: Workspace, plan_id: str, revision: int) -> dict:
     if type(revision) is not int or revision not in stored:
         raise DoughjoError("not_found", f"there is no revision {revision!r} of {plan_id!r}")
     plan = ws.read(_path(ws, plan_id, revision))
-    parts = {"recipe": dict, "steps": list, "preparations": list, "findings": list}
+    parts = {"recipe": dict, "bundle": dict, "steps": list, "preparations": list,
+             "findings": list, "equipment": dict}
     if not (isinstance(plan, dict) and plan.get("id") == plan_id
             and plan.get("revision") == revision
-            and all(isinstance(plan.get(key), kind) for key, kind in parts.items())):
-        raise DoughjoError("corrupt", f"revision {revision} of {plan_id!r} is damaged")
+            and all(isinstance(plan.get(key), kind) for key, kind in parts.items())
+            and isinstance(plan["recipe"].get("id"), str)
+            and all(isinstance(ref, dict)
+                    and all(isinstance(ref.get(key), str) for key in ("id", "version", "digest"))
+                    for ref in (plan["bundle"], plan["recipe"].get("bundle")))):
+        raise _damaged(plan_id, revision)
     return plan
 
 
@@ -319,22 +434,74 @@ def _overrides(value) -> tuple:
     return value.get("step_overrides", {}), note
 
 
+_KEYS_OF_AN_OVERRIDE = {
+    "step": "instruction, duration_minutes, settings",
+    "preparation": "instruction, duration_minutes, settings, start_at",
+}
+
+
+def _override_faults(findings: list, workflow: dict) -> list:
+    """The findings about overrides, naming the step and what may be changed in it."""
+    kinds = {item["id"]: kind for kind, key in (("step", "steps"),
+                                                ("preparation", "preparations"))
+             for item in workflow[key]}
+    faults = []
+    for finding in findings:
+        _, _, pointer = finding["path"].partition("#/step_overrides")
+        ident, _, inside = pointer.lstrip("/").partition("/")
+        where = [ident] if ident else []
+        if not ident:
+            message = "step_overrides must be an object from a step id to what changes"
+        elif ident not in kinds:
+            message = (f"there is no step or preparation {ident!r}; there are "
+                       f"{', '.join(map(repr, kinds))}")
+        else:
+            message = (f"{kinds[ident]} {ident!r}{f', {inside}' if inside else ''}: "
+                       f"{finding['message']}; a {kinds[ident]} override may set "
+                       f"{_KEYS_OF_AN_OVERRIDE[kinds[ident]]}")
+        faults.append({"level": finding["level"], "message": message, "where": where})
+    return faults
+
+
+def _check_overrides(recipe: dict, changes, loaded: bundle.Bundle) -> None:
+    """The overrides of a plan have the form of a recipe's, so are checked as one's."""
+    try:
+        workspaces.check_against({**recipe, "step_overrides": changes}, loaded)
+    except DoughjoError as error:
+        faults = _override_faults(error.details, loaded.workflow)
+        raise DoughjoError("invalid", f"the overrides have {len(faults)} fault(s), the first: "
+                           f"{faults[0]['message']}", faults) from None
+
+
+def _snapshot_for(ws: Workspace, recipe: dict) -> tuple:
+    """``(reference, bundle)`` to plan ``recipe`` with: the selected snapshot of its bundle,
+    or without one the snapshot the recipe names.
+    """
+    written, selected = recipe["bundle"], ws.selected()
+    used = selected if selected and selected["id"] == written["id"] else written
+    loaded = workspaces.snapshot(ws, used)
+    try:
+        workspaces.check_against(recipe, loaded)
+    except DoughjoError as error:
+        if used == written:
+            raise
+        raise DoughjoError(
+            "invalid", f"the recipe {recipe['id']!r}, made for {written['id']} "
+            f"{written['version']}, does not fit the selected {used['version']}: "
+            + "; ".join(f"{f['path']}: {f['message']}" for f in error.details)
+            + ". Change the recipe, or select the version it was made for",
+            error.details) from None
+    return used, loaded
+
+
 def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
            overrides=None, *, bundle_id: str | None = None, plan_id: str | None = None) -> dict:
     """Write a plan for a recipe: a new one, or the next revision of ``plan_id``."""
     changes, note = _overrides(overrides)
     with ws.lock():
         recipe = workspaces.recipe_get(ws, recipe_id, recipe_revision, bundle_id)
-        loaded = workspaces.snapshot(ws, recipe["bundle"])
-        workspaces.check_against(recipe, loaded)
-        # The overrides of a plan have the form of a recipe's, so are checked as one's.
-        try:
-            workspaces.check_against({**recipe, "step_overrides": changes}, loaded)
-        except DoughjoError as error:
-            first = error.details[0]
-            raise DoughjoError("invalid", f"the overrides have {len(error.details)} fault(s), "
-                               f"the first at {first['path']}: {first['message']}",
-                               error.details) from None
+        used, loaded = _snapshot_for(ws, recipe)
+        _check_overrides(recipe, changes, loaded)
         workflow = loaded.workflow
         layers = [recipe["step_overrides"], changes]
         steps = _resolve(workflow["steps"], _STEP_DEFAULTS, layers)
@@ -355,68 +522,136 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
         plan = {
             "schema_version": SCHEMA_VERSION, "id": plan_id, "revision": revision,
             "created_at": ws.now(),
-            "bundle": {**recipe["bundle"], "name": loaded.manifest["name"]},
+            "bundle": {**used, "name": loaded.manifest["name"]},
             "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
             "recipe": recipe, "overrides": changes, "note": note,
             "phases": workflow["phases"], "operations": workflow["operations"],
             "measurements": workflow["measurements"],
+            "equipment": workflow.get("equipment", {}),
             "evaluation_schema": loaded.evaluation_schema,
             "steps": steps, "preparations": preparations,
             "profile": {"revision": profile["revision"],
                         "equipment": _equipment_facts(steps, preparations, equipment)},
             "computed": _computed(recipe, workflow["formula"]),
             "schedule": schedule(steps, preparations),
+            "findings": _override_findings(workflow, steps, preparations),
         }
         plan["findings"] = _findings(plan, equipment)
-        selected = ws.selected()
-        reference = recipe["bundle"]
-        if selected and selected["id"] == reference["id"] and selected != reference:
-            plan["findings"].append(_finding(
-                "warning", "recipe_bundle_not_selected",
-                f"this recipe was written for {reference['id']} {reference['version']}, and "
-                f"this plan follows that; {selected['version']} (digest "
-                f"{selected['digest'][:12]}) is selected", ["recipe.bundle"]))
         directory = ws.directory(f"plans/{plan_id}")
         jsonio.write_once(directory / f"{revision}.json", plan)
     return plan
 
 
-def show(ws: Workspace, plan_id: str, revision: int | None = None) -> dict:
+def get(ws: Workspace, plan_id: str, revision: int | None = None) -> dict:
     if revision is None:
         revision = _revisions(ws, plan_id)[-1]
     plan = _read_plan(ws, plan_id, revision)
     return {"plan": plan, "approval": _read_approval(ws, plan)}
 
 
-def validate(ws: Workspace, plan_id: str, revision: int | None = None) -> dict:
+def validate(ws: Workspace, plan_id: str, revision: int | None = None,
+             language: str = "en") -> dict:
     """The findings of a plan with the equipment the profile names now."""
-    record = show(ws, plan_id, revision)
+    record = get(ws, plan_id, revision)
     plan = record["plan"]
     profile = workspaces.profile_get(ws)
+    findings = _checked_findings(plan, profile["data"].get("equipment", {}), language)
     return {"id": plan_id, "revision": plan["revision"],
             "approved": record["approval"] is not None,
-            "profile_revision": profile["revision"],
-            "findings": _current_findings(plan, profile)}
+            "profile_revision": profile["revision"], "findings": findings}
+
+
+def language_of(ws: Workspace, language: str | None = None) -> str:
+    """The language to answer in: the one asked for, else the profile's, else English."""
+    if language is not None:
+        if not bundle._LANGUAGE.fullmatch(language):
+            raise DoughjoError("invalid", f"not a language code such as 'en' or 'de': "
+                               f"{language!r:.40}")
+        return language
+    preferred = workspaces.profile_get(ws)["data"].get("language")
+    return preferred if isinstance(preferred, str) else "en"
+
+
+def view(ws: Workspace, plan_id: str, revision: int, language: str,
+         findings: list | None = None) -> dict:
+    """What a person needs of a plan to agree to it, in one language.
+
+    Without ``findings`` they are those of the plan, with the equipment it was made with.
+    """
+    record = get(ws, plan_id, revision)
+    plan = record["plan"]
+    with _reading(plan):
+        if findings is None:
+            findings = _findings(plan, plan["profile"]["equipment"], language)
+        return {**_view(plan, language), "findings": findings,
+                "approved": record["approval"] is not None, "approval": record["approval"]}
+
+
+def _view(plan: dict, language: str) -> dict:
+    def said(value):
+        return _text(value, language)
+
+    def item(entry, *keys):
+        shown = {"id": entry["id"], "title": said(entry["title"])}
+        for key in keys:
+            value = entry.get(key)
+            if key == "instruction" and value is not None:
+                value = said(value)
+            if key == "readiness":
+                value = [said(sign) for sign in value]
+            if value not in (None, [], {}, False):
+                shown[key] = value
+        return shown
+
+    recipe, computed = plan["recipe"], plan["computed"]
+    percentages = computed.get("bakers_percentages", {})
+    declared = plan["equipment"]
+    return {
+        "id": plan["id"], "revision": plan["revision"], "language": language,
+        "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest")},
+        "recipe": {"bundle": recipe["bundle"]["id"], "id": recipe["id"],
+                   "revision": recipe["revision"]},
+        "title": said(recipe["title"]), "goal": said(recipe["goal"]),
+        "hypothesis": said(recipe["hypothesis"]),
+        "changes": [said(change) for change in recipe["changes"]],
+        "note": plan["note"],
+        "ingredients": [
+            {"id": i["id"], "name": said(i["name"]), "mass_g": i["mass_g"],
+             **({"percent": percentages[i["id"]]} if i["id"] in percentages else {}),
+             "optional": i["optional"]} for i in recipe["ingredients"]],
+        "pieces": computed["pieces"],
+        "totals": {key: value for key, value in computed.items()
+                   if key not in ("pieces", "bakers_percentages")},
+        "equipment": {name: {"title": said(declared.get(name, {}).get("title", name)), **facts}
+                      for name, facts in plan["profile"]["equipment"].items()},
+        "schedule": plan["schedule"],
+        "steps": [item(s, "instruction", "duration_minutes", "settings", "equipment",
+                       "optional_equipment", "readiness", "passive", "optional")
+                  for s in plan["steps"]],
+        "preparations": [item(p, "instruction", "duration_minutes", "start_at", "before_step",
+                              "settings", "equipment", "optional_equipment")
+                         for p in plan["preparations"]],
+    }
 
 
 def approve(ws: Workspace, plan_id: str, revision: int, statement) -> dict:
     """Record that the user agreed to this revision, in their own words.
 
-    It is refused if the plan has an error, or has one with the equipment the profile names
-    now. ``findings`` of the answer are the warnings as of now.
+    It is refused if the plan has an error with the equipment the profile names now.
+    ``findings`` of the answer are the warnings as of now.
     """
     if not isinstance(statement, str) or not statement.strip():
         raise DoughjoError("invalid", "statement must be what the user said, not empty")
     with ws.lock():
         plan = _read_plan(ws, plan_id, revision)
         profile = workspaces.profile_get(ws)
-        current = _current_findings(plan, profile)
+        current = _checked_findings(plan, profile["data"].get("equipment", {}))
         errors = [f for f in current if f["level"] == "error"]
-        errors += [f for f in plan["findings"] if f["level"] == "error" and f not in errors]
         if errors:
             raise DoughjoError(
                 "illegal_transition", f"the plan cannot be approved: {errors[0]['message']}. "
-                f"Change what is wrong, then make a new revision with --plan {plan_id}", errors)
+                f"Change what is wrong; a change of the plan is a new revision with --plan "
+                f"{plan_id}", errors)
         record = _read_approval(ws, plan)
         if record is None:
             record = {"plan_id": plan_id, "revision": revision,

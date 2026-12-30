@@ -3,7 +3,8 @@
 ``root`` is the ``.doughjo`` directory of a workspace. A snapshot is
 ``bundles/<id>/<version>-<digest12>/`` with ``provenance.json`` and ``content/``. It is built
 under a staging name beside them and renamed into place, so it is there completely or not
-at all. Until the workspace has a lock, one lock file guards only the staging directories.
+at all. Each installation holds a lock on its own staging directory, so that others leave it
+alone; the lock of ``bundles/`` is held only while such directories are made or removed.
 """
 
 import contextlib
@@ -47,22 +48,37 @@ def _lock_file(bundles: Path):
         raise DoughjoError("invalid", f"cannot use the lock {path}: {error.strerror}") from None
 
 
+def _locked_directory(directory: Path, how: int) -> int:
+    """A descriptor of ``directory`` that holds its lock."""
+    descriptor = os.open(directory, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(descriptor, how)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
 def _clean(root: Path) -> None:
-    """Remove the staging directories of installations that did not end, if none is running."""
+    """Remove the staging directories of installations that did not end."""
     bundles = paths.contained(root, "bundles")
     if not any(bundles.glob(f"{_STAGING}*")):
         return
     with _lock_file(bundles) as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return
+        fcntl.flock(lock, fcntl.LOCK_EX)
         # Listed now: one seen before the lock may have been finished since.
         for stale in [*bundles.glob(f"{_STAGING}*")]:
             if stale.is_symlink() or not stale.is_dir():
                 stale.unlink(missing_ok=True)
-            else:
+                continue
+            try:
+                held = _locked_directory(stale, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (BlockingIOError, FileNotFoundError):
+                continue  # an installation is using it, or has just published it
+            try:
                 shutil.rmtree(stale)
+            finally:
+                os.close(held)
 
 
 @contextlib.contextmanager
@@ -71,14 +87,18 @@ def _staging(root: Path):
     bundles = paths.contained(root, "bundles")
     bundles.mkdir(mode=0o700, exist_ok=True)
     _clean(root)
-    with _lock_file(bundles) as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH)
+    with _lock_file(bundles) as lock:  # nobody cleans between making it and holding it
+        fcntl.flock(lock, fcntl.LOCK_EX)
         directory = Path(tempfile.mkdtemp(prefix=_STAGING, dir=bundles))
+        held = _locked_directory(directory, fcntl.LOCK_EX)
+    try:
+        yield directory
+    finally:
         try:
-            yield directory
-        finally:
             if directory.exists():
                 shutil.rmtree(directory)
+        finally:
+            os.close(held)
 
 
 def _sync(path: Path) -> None:
@@ -344,8 +364,13 @@ def _elsewhere(kept: dict) -> str:
     return f"these files were installed before, from {kept['source']}"
 
 
-def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source) -> dict:
-    """Install the bundle of a catalogue entry whose source the user agreed to."""
+def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source,
+            publishing=contextlib.nullcontext) -> dict:
+    """Install the bundle of a catalogue entry whose source the user agreed to.
+
+    It is fetched and checked first. ``publishing()`` is held only while the snapshot is put
+    in its place, so a lock given there does not last as long as a fetch.
+    """
     root = _workspace(root)
     entry = catalog.find(bundle_id, catalog_id)
     _require_trust(trust_source, entry["source"], entry["location"])
@@ -354,7 +379,8 @@ def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source
         _check_id(loaded, bundle_id)
         warnings = _version_warnings(loaded, entry)
         record = _provenance(entry["catalog"], loaded, entry["location"], commit)
-        kept, reused = _publish(root, staging, record)
+        with publishing():
+            kept, reused = _publish(root, staging, record)
     if kept["source"] != record["source"]:
         warnings.append(_elsewhere(kept))
     return {**kept, "reused": reused, "warnings": warnings}
@@ -418,8 +444,12 @@ def check_update(root, bundle_id: str, selected: dict | None = None) -> dict:
         return _comparison(record, old, new, commit)
 
 
-def update(root, bundle_id: str, *, trust_source, selected: dict | None = None) -> dict:
-    """Install what the recorded source holds now, beside the versions already there."""
+def update(root, bundle_id: str, *, trust_source, selected: dict | None = None,
+           publishing=contextlib.nullcontext) -> dict:
+    """Install what the recorded source holds now, beside the versions already there.
+
+    ``publishing()`` is held as in ``install``.
+    """
     root = _workspace(root)
     record = _current(root, bundle_id, selected)
     location = _recorded_location(record)
@@ -434,7 +464,8 @@ def update(root, bundle_id: str, *, trust_source, selected: dict | None = None) 
             provenance = record
         else:
             entry = _provenance(record["catalog"], new, location, commit)
-            provenance = _publish(root, staging, entry)[0]
+            with publishing():
+                provenance = _publish(root, staging, entry)[0]
             if provenance["source"] != entry["source"]:
                 warnings.append(_elsewhere(provenance))
     return {**result, "provenance": provenance, "warnings": warnings}

@@ -108,6 +108,15 @@ class CanonicalTest(GitCase):
         del os.environ["DOUGHJO_ALLOW_FILE_GIT"]
         self.assertCode("invalid", gitsource.canonical, "file:///srv/repo")
 
+    def test_what_a_shell_would_run_inside_quotes_is_refused(self):
+        """The source string is passed back as a shell argument, and authors write its parts."""
+        for bad in ("$(id)", "`id`", "a'b", 'a"b', "a\\b"):
+            with self.subTest(bad=bad):
+                self.assertCode("invalid", gitsource.canonical, f"https://example.org/{bad}")
+                self.assertCode("invalid", gitsource.canonical, f"git@example.org:{bad}")
+                self.assertCode("invalid", gitsource.check_ref, f"v{bad}")
+                self.assertCode("invalid", gitsource.check_path, f"dir/{bad}")
+
     def test_refs_and_paths(self):
         for ref in ("HEAD", "main", "v1.0.0", "feature/x", "a" * 40):
             self.assertEqual(gitsource.check_ref(ref), ref)

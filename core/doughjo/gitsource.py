@@ -35,6 +35,8 @@ _HOST = r"(?:[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])"
 _AUTHORITY = re.compile(rf"(?:({_USER})@)?({_HOST})(:[0-9]{{1,5}})?")
 _SCP = re.compile(rf"({_USER})@({_HOST}):([^:-].*)")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# What a shell still acts on between quotes. A source string is passed back as an argument.
+SHELL_ACTIVE = frozenset("`$'\"\\")
 
 # Variables of the caller that say how to reach a server, not what Git works on.
 _KEPT_VARIABLES = (
@@ -86,6 +88,8 @@ def canonical(url: str) -> str:
         refuse("spaces, control characters and non-ASCII characters are not allowed")
     if url.startswith("-"):
         refuse("it starts with '-'")
+    if SHELL_ACTIVE.intersection(url):
+        refuse("quotes, '$', '`' and '\\' are not allowed")
     scheme, separator, rest = url.partition("://")
     if not separator:
         match = _SCP.fullmatch(url)
@@ -128,7 +132,7 @@ def check_ref(ref: str) -> str:
     """
     if (not isinstance(ref, str) or not ref or len(ref) > 255 or " " in ref
             or has_hidden_characters(ref) or ref[0] in "-+/" or ref.endswith("/")
-            or ".." in ref or any(char in ref for char in ":^~?*[\\@")):
+            or ".." in ref or SHELL_ACTIVE.intersection(ref) or any(char in ref for char in ":^~?*[@")):
         raise DoughjoError("invalid", f"not a branch, tag or commit: {ref!r}",
                            {"status": "invalid"})
     return ref
@@ -139,7 +143,7 @@ def check_path(path: str) -> str:
     refusal = DoughjoError("invalid", f"not a path inside a repository: {path!r}",
                            {"status": "invalid"})
     if (not isinstance(path, str) or len(path) > 1000 or path.startswith("/")
-            or has_hidden_characters(path) or "\\" in path or "@" in path):
+            or has_hidden_characters(path) or SHELL_ACTIVE.intersection(path) or "@" in path):
         raise refusal
     parts = [part for part in path.split("/") if part not in ("", ".")]
     if any(part == ".." or part.casefold() == ".git" for part in parts):

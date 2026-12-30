@@ -140,6 +140,7 @@ class DiscoveryTest(CatalogCase):
             entry("option", {"type": "git", "url": "https://example.org/r", "ref": "-x"}),
             entry("kind", {"type": "archive", "url": "https://example.org/r"}),
             entry("extra", {**relative, "hook": "x"}),
+            entry("quoted", {"type": "relative", "path": "$(id)"}),
             entry("Bad Id", relative), entry("no-title", relative, title="x"),
             entry("version", relative, version="1"), {"id": "bare"}, 7,
         ]

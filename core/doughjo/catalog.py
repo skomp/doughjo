@@ -243,7 +243,10 @@ def _location(source: dict, item: dict, commit) -> dict:
         if catalog["type"] != "file":
             raise DoughjoError("invalid", "only a catalogue file of yours may name a local path")
         _keys(source, ("path",))
-        return {"type": "local", "path": _absolute(source["path"])}
+        path = _absolute(source["path"])
+        if gitsource.SHELL_ACTIVE.intersection(path):
+            raise DoughjoError("invalid", f"quotes, '$', '`' and '\\' are not allowed: {path!r}")
+        return {"type": "local", "path": path}
     raise DoughjoError("invalid", "the source of a bundle has type relative, git or local")
 
 

@@ -56,7 +56,8 @@ whole catalogue `invalid`. At most 50 warnings are shown.
 | `local` | `path`, absolute | a directory on this machine; only in a catalogue of type `file`, for your own development |
 
 A `relative` path has no `..` and does not begin with `/`. A path inside a repository may not
-contain `\`, `@` or control characters.
+contain `@` or control characters. No URL, ref or path of an entry may contain `'`, `"`,
+`` ` ``, `$` or `\`: the source string is passed to a command, and these would act in a shell.
 
 - **URL:** `https://host/path`, `ssh://[user@]host[:port]/path` or `user@host:path`. Refused:
   `http`, `git`, `ext::` and other helpers, any password, a user name in an `https` URL, a query

@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+# A workspace made while trying the plugin out here holds personal records.
+.doughjo/

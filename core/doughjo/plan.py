@@ -758,3 +758,60 @@ def load_approved(ws: Workspace, plan_id: str, revision: int) -> dict:
         raise DoughjoError("not_approved",
                            f"revision {revision} of {plan_id!r} has not been approved")
     return plan
+
+
+# --- a plan while it is being run ------------------------------------------------------
+
+def check_now(ws: Workspace, plan: dict) -> list:
+    """The findings of an approved plan with the equipment the profile names now."""
+    equipment = workspaces.profile_get(ws)["data"].get("equipment", {})
+    return _checked_findings(plan, equipment, None)
+
+
+def _as_overrides(changes: list) -> dict:
+    overrides = {}
+    for change in changes:
+        step, field = overrides.setdefault(change["step_id"], {}), change["field"]
+        if field.startswith("settings."):
+            step.setdefault("settings", {})[field.removeprefix("settings.")] = change["to"]
+        else:
+            step[field] = change["to"]
+    return overrides
+
+
+CHANGEABLE = ("instruction", "duration_minutes")  # and settings.<key>
+
+
+def check_changes(plan: dict, changes) -> list:
+    """``changes`` if each is ``{"step_id", "field", "to"}`` as an override could make it."""
+    if not isinstance(changes, list) or not changes:
+        raise DoughjoError("invalid", "changes must be a list with at least one change")
+    seen = set()
+    for change in changes:
+        if not isinstance(change, dict) or set(change) != {"step_id", "field", "to"}:
+            raise DoughjoError("invalid", "a change is an object with step_id, field and to")
+        step_id, field = change["step_id"], change["field"]
+        if not isinstance(step_id, str) or not isinstance(field, str) or not (
+                field in CHANGEABLE or field.startswith("settings.")):
+            raise DoughjoError("invalid", "a change names a step or preparation in step_id, and "
+                               "its field is instruction, duration_minutes or settings.<key>")
+        if (step_id, field) in seen:
+            raise DoughjoError("invalid", f"{field} of {step_id!r} is changed twice")
+        seen.add((step_id, field))
+    workflow = {"steps": plan["steps"], "preparations": plan["preparations"], "formula": "none"}
+    faults = [f for f in bundle.check_recipe(
+        {**plan["recipe"], "step_overrides": _as_overrides(changes)}, workflow, {},
+        digest_required=True) if f["level"] == "error"]
+    if faults:
+        faults = _override_faults(faults, workflow)
+        raise DoughjoError("invalid", f"a change does not fit: {faults[0]['message']}", faults)
+    return changes
+
+
+def with_changes(plan: dict, changes: list) -> tuple:
+    """``(steps, preparations)`` of ``plan`` with ``changes`` made, later ones last."""
+    layers = [_as_overrides([change]) for change in changes]
+    steps = _resolve(plan["steps"], {}, layers)
+    for step in steps:
+        step["duration_minutes"] = _duration(step["duration_minutes"])
+    return steps, _resolve(plan["preparations"], {}, layers)

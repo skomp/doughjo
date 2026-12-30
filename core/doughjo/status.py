@@ -1,0 +1,297 @@
+"""What a run needs of a person now, in one language and small enough to read every time.
+
+Every time of day is given in the zone of the workspace, and every number of minutes comes
+with how it is known. What is not known is ``null`` with a reason, never a guess.
+"""
+
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from . import plan as plans, run as runs, state as states, timeutil
+from .deviation import equipment_now, rating_warnings
+from .errors import DoughjoError
+from .events import out_of_range, warning
+from .workspace import Workspace, is_unknown
+
+RECENT = 5  # observations shown
+MAX_NOTE = 300  # characters of a note shown; --full has all of it
+
+
+def _short(text: str) -> str:
+    return text if len(text) <= MAX_NOTE else text[:MAX_NOTE - 1] + "…"
+
+
+def _drop_empty(entry: dict) -> dict:
+    return {key: value for key, value in entry.items()
+            if not (value is None or value is False or value == [] or value == {})}
+
+
+class _View:
+    def __init__(self, run: runs.Run, now: datetime, language: str, zone):
+        self.run, self.now, self.language, self.zone = run, now, language, zone
+        self.plan, self.state = run.plan, run.state
+        steps, preparations = plans.with_changes(run.plan, run.state["changes"])
+        self.steps = {step["id"]: step for step in steps}
+        self.preparations = preparations
+        self.original = {i["id"]: i for i in (*run.plan["steps"], *run.plan["preparations"])}
+        self.active = run.unfinished
+        self.current = run.state["current"] if self.active else None
+        self.elapsed = states.elapsed(run.state, run.plan, now)
+
+    def said(self, value):
+        return plans._text(value, self.language)
+
+    def clock(self, value: datetime | None) -> str | None:
+        """A time of day here; in the offset it was given in if the zone is not known."""
+        if value is None:
+            return None
+        return (value if self.zone is None else value.astimezone(self.zone)).isoformat(
+            timespec="seconds")
+
+    def clock_of(self, moment: dict | None) -> str | None:
+        return self.clock(states.when(moment))
+
+    def after(self, moment: dict, minutes) -> datetime:
+        """``minutes`` of physical time later: a change of the clocks is no time."""
+        later = states.when(moment).astimezone(timezone.utc) + timedelta(minutes=minutes)
+        return later.astimezone(states.when(moment).tzinfo)
+
+    def named(self, ident: str | None) -> dict | None:
+        return ident and {"id": ident, "title": self.said(self.original[ident]["title"])}
+
+    def equipment(self, names: list) -> list:
+        declared = self.plan["equipment"]
+        return [self.said(declared.get(name, {}).get("title", name)) for name in names]
+
+    def value(self, ident: str, field: str):
+        """What the approved plan says there."""
+        if field.startswith("settings."):
+            return self.original[ident]["settings"].get(field.removeprefix("settings."))
+        value = self.original[ident].get(field)
+        return self.said(value) if field == "instruction" else value
+
+    def changes(self, changes: list) -> list:
+        return [{"step_id": c["step_id"], "field": c["field"],
+                 "from": self.value(c["step_id"], c["field"]),
+                 "to": self.said(c["to"]) if c["field"] == "instruction" else c["to"],
+                 **({"by": c["by"]} if "by" in c else {})} for c in changes]
+
+    def common(self, item: dict) -> dict:
+        """What steps and preparations share, with every approved or reported change made."""
+        changed = [c for c in self.state["changes"] if c["step_id"] == item["id"]]
+        return _drop_empty({
+            "instruction": self.said(item.get("instruction")),
+            "duration_minutes": item["duration_minutes"], "settings": item["settings"],
+            "equipment": self.equipment(item["equipment"]),
+            "optional_equipment": self.equipment(item["optional_equipment"]),
+            "changed": [{k: v for k, v in c.items() if k != "step_id"}
+                        for c in self.changes(changed)]})
+
+    # --- the current step and the next -------------------------------------------------
+
+    def current_step(self) -> dict | None:
+        if self.current is None:
+            return None
+        step = self.steps[self.current]
+        measurements = self.plan["measurements"]
+        shown = {
+            **self.named(self.current), **self.common(step),
+            "passive": step["passive"], "optional": step["optional"],
+            "readiness": [self.said(sign) for sign in step["readiness"]],
+            "check_in": self.said(step.get("check_in")),
+            "measurements": [{"kind": name, "title": self.said(measurements[name]["title"]),
+                              "unit": measurements[name]["unit"]}
+                             for name in step["measurements"]]}
+        if step["passive"] and step["duration_minutes"]:
+            shown.update(self.due(step["duration_minutes"]))
+        return shown
+
+    def due(self, duration: dict) -> dict:
+        start = states.began(self.state, self.plan, self.current)
+        if states.when(start) is None:
+            return {"earliest_due": None, "usual_due_range": None}
+
+        def at(key):
+            return self.clock(self.after(start, duration[key]))
+        return {"earliest_due": at("earliest"),
+                "usual_due_range": {"from": at("min"), "to": at("max")},
+                "due_precision": start["time_precision"]}
+
+    def next_step(self) -> dict | None:
+        ids = states.order(self.plan)
+        if self.current is None or self.current == ids[-1]:
+            return None
+        step = self.steps[ids[ids.index(self.current) + 1]]
+        return {**self.named(step["id"]), **_drop_empty({
+            "phase": self.phase_title(step), "passive": step["passive"],
+            "optional": step["optional"], "duration_minutes": step["duration_minutes"],
+            "equipment": self.equipment(step["equipment"])})}
+
+    def previous_step(self) -> dict | None:
+        ids = states.order(self.plan)
+        end = ids.index(self.state["current"]) if self.state["current"] else len(ids)
+        if end == 0:
+            return None
+        entry = self.state["steps"][ids[end - 1]]
+        return {**self.named(ids[end - 1]), "status": entry["status"],
+                "ended": self.clock_of(entry["ended"]),
+                "time_precision": entry["ended"]["time_precision"]}
+
+    def phase_title(self, step: dict) -> str:
+        return next(self.said(p["title"]) for p in self.plan["phases"]
+                    if p["id"] == step["phase"])
+
+    def phase(self) -> dict | None:
+        if self.current is None:
+            return None
+        step = self.steps[self.current]
+        return {"id": step["phase"], "title": self.phase_title(step)}
+
+    # --- preparations ------------------------------------------------------------------
+
+    def all_preparations(self) -> tuple:
+        """``(due now, outstanding, warnings)``."""
+        due, outstanding, warnings = [], [], []
+        if self.current is None:
+            return due, outstanding, warnings
+        ids = states.order(self.plan)
+        index = ids.index(self.current)
+        # Someone who reports being at a step does it with whatever it needed.
+        underway = index and self.state["steps"][ids[index - 1]].get("basis") == "reconciled"
+        for item in self.preparations:
+            entry = self.state["preparations"][item["id"]]
+            if entry["status"] == "done":
+                continue
+            served = item["before_step"]
+            if ids.index(served) <= index:
+                warnings.append(warning(
+                    "preparation_not_recorded", f"{self.said(item['title'])!r} was never "
+                    f"recorded as done, and {self.said(self.original[served]['title'])!r} is "
+                    f"{'under way' if served == self.current else 'over'}",
+                    preparation_id=item["id"], step=served, status=entry["status"]))
+            if ids.index(served) < index or (served == self.current and underway):
+                continue
+            shown = {**self.named(item["id"]), "before_step": self.named(served)}
+            if entry["status"] == "started":
+                outstanding.append({**shown, "status": "started",
+                                    **self.under_way(item, entry["started"])})
+                continue
+            waits = self.waits(item, ids)
+            if waits is None:
+                due.append({**shown, **self.common(item)})
+            else:
+                outstanding.append({**shown, "status": "not_started",
+                                    "duration_minutes": item["duration_minutes"], **waits})
+        return due, outstanding, warnings
+
+    def waits(self, item: dict, ids: list) -> dict | None:
+        """What an open preparation still waits for; ``None`` if it is due."""
+        start = item["start_at"]
+        if ids.index(start["step"]) > ids.index(self.current):
+            return {"starts_with": self.named(start["step"]),
+                    "offset_minutes": start["offset_minutes"]}
+        if states.is_over(self.state, start["step"]) or start["offset_minutes"] == 0:
+            return None
+        passed = self.elapsed["minutes"]
+        if passed is None:
+            return {"due_in_minutes": None, "reason": f"it is due {start['offset_minutes']} "
+                    f"minutes into this step, and {self.elapsed['reason']}"}
+        left = round(start["offset_minutes"] - passed, 2)
+        return {"due_in_minutes": left} if left > 0 else None
+
+    def under_way(self, item: dict, started: dict) -> dict:
+        passed = states.since(started, self.state, self.now)
+        shown = {"started": self.clock_of(started), "elapsed": passed,
+                 "duration_minutes": item["duration_minutes"], "ready_at_earliest": None}
+        if states.when(started) is not None:
+            shown["ready_at_earliest"] = self.clock(
+                self.after(started, item["duration_minutes"]))
+        if passed["minutes"] is not None:
+            shown["ready_in_minutes"] = max(
+                0, round(item["duration_minutes"] - passed["minutes"], 2))
+        return shown
+
+    # --- what was recorded -------------------------------------------------------------
+
+    def observations(self) -> list:
+        records = [r for r in self.run.records if r["type"] == "observation"][-RECENT:]
+        shown = []
+        for record in records:
+            data = record["data"]
+            entry = {"id": record["id"], "step_id": record["step_id"], **data,
+                     "occurred_at": self.clock_of(record),
+                     "time_precision": record["time_precision"],
+                     "recorded_at": self.clock(timeutil.parse(record["recorded_at"]))}
+            for key in ("note", "value", "kind"):
+                if isinstance(entry.get(key), str):
+                    entry[key] = _short(entry[key])
+            if out_of_range(self.plan, data):
+                entry["out_of_range"] = True
+            shown.append(entry)
+        return shown
+
+    def open_deviations(self) -> list:
+        return [{"id": ident, "reason": _short(entry["reason"]),
+                 "changes": self.changes(entry["changes"])}
+                for ident, entry in self.state["deviations"].items() if entry["status"] == "open"]
+
+
+def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> dict:
+    shown = _View(run, now, language, zone)
+    state, ids = run.state, states.order(run.plan)
+    due, outstanding, warnings = shown.all_preparations()
+    if run.unfinished:
+        warnings = (runs.torn_warnings(run) + warnings
+                    + rating_warnings(run.plan, state, equipment, language))
+        if states.is_behind(state, now):
+            warnings.append(warning(
+                "clock_behind", f"this computer's clock says {now.isoformat()}, which is before "
+                f"the last record, {state['last_recorded_at']}: ask what time it is",
+                now=now.isoformat(), last_recorded_at=state["last_recorded_at"]))
+    number = len(ids) if state["current"] is None else ids.index(state["current"]) + 1
+    return {
+        "run_id": run.id, "status": state["status"], "state_version": state["state_version"],
+        "plan": {"id": run.plan["id"], "revision": run.plan["revision"],
+                 "title": shown.said(run.plan["recipe"]["title"]),
+                 "ingredients": [{"name": shown.said(i["name"]), "mass_g": i["mass_g"],
+                                  **({"optional": True} if i["optional"] else {})}
+                                 for i in run.plan["recipe"]["ingredients"]],
+                 "pieces": run.plan["recipe"]["pieces"]},
+        "language": language, "now": shown.clock(now),
+        "started": {"at": shown.clock_of(state["started"]),
+                    "time_precision": state["started"]["time_precision"]},
+        "last_recorded_at": shown.clock(timeutil.parse(state["last_recorded_at"])),
+        "phase": shown.phase(), "step_number": number, "step_total": len(ids),
+        "previous_step": shown.previous_step(), "current_step": shown.current_step(),
+        "elapsed": {**shown.elapsed, "since": shown.clock(
+            timeutil.parse(shown.elapsed["since"]) if shown.elapsed["since"] else None)},
+        "next_step": shown.next_step(),
+        "can_finish": run.unfinished and state["current"] is None,
+        "preparations_due_now": due, "preparations_outstanding": outstanding,
+        "open_deviations": shown.open_deviations() if run.unfinished else [],
+        "recent_observations": shown.observations(), "warnings": warnings,
+    }
+
+
+def status(ws: Workspace, run_id: str | None = None, now: str | None = None,
+           language: str | None = None, full: bool = False) -> dict:
+    """The state of the run named, else of the unfinished one, else of the newest."""
+    run, damaged = runs.find(ws, run_id)
+    warnings = []
+    equipment, unreadable = equipment_now(ws, run.plan)
+    try:
+        language = plans.language_of(ws, language)
+    except DoughjoError as error:
+        if error.code == "invalid":
+            raise
+        language = ws.info["language"] if isinstance(ws.info["language"], str) else "en"
+    name = ws.info["timezone"]
+    zone = None if is_unknown(name) else ZoneInfo(name)
+    moment = timeutil.parse(now or ws.now())
+    shown = view(run, moment, language, zone, equipment)
+    warnings = unreadable + [warning(
+        "run_damaged", entry["problem"], run_id=entry["run_id"]) for entry in damaged]
+    shown["warnings"] += warnings
+    if full:
+        return {**shown, "state": run.state, "plan_in_full": run.plan, "events": run.records}
+    return shown

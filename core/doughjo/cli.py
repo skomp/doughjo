@@ -13,7 +13,8 @@ import sys
 import threading
 from pathlib import Path
 
-from . import bundle, calc, catalog, install, jsonio, plan, workspace
+from . import (bundle, calc, catalog, export, history, install, jsonio, plan, review, run,
+               status, workspace)
 from .errors import EXIT_STATUS, DoughjoError
 
 
@@ -28,12 +29,16 @@ class _Parser(argparse.ArgumentParser):
         raise DoughjoError("usage", f"{self.prog}: {message}")
 
 
+def _input_value(args):
+    """What ``--input`` gives, of whatever type."""
+    if args.input == "-":
+        return jsonio.decode(sys.stdin.buffer.read(jsonio.DEFAULT_MAX_BYTES + 1))
+    return jsonio.load(args.input)
+
+
 def _input_object(args) -> dict:
     """The object given by ``--input``, whatever its fields."""
-    if args.input == "-":
-        data = jsonio.decode(sys.stdin.buffer.read(jsonio.DEFAULT_MAX_BYTES + 1))
-    else:
-        data = jsonio.load(args.input)
+    data = _input_value(args)
     if not isinstance(data, dict):
         raise DoughjoError("invalid", "input must be a JSON object")
     return data
@@ -315,8 +320,167 @@ def _register_plan(subparsers):
     approved.add_argument("--revision", type=int, required=True, metavar="N")
 
 
+def _register_run(subparsers):
+    command = _group(subparsers, "run", "what happens while a plan is carried out")
+
+    def shown(opened, args, run_id, result=None):
+        """The status of a run, with what the command did and has to say."""
+        answer = status.status(opened, run_id, language=args.language, full=args.full)
+        result = dict(result or {})
+        answer["warnings"] = result.pop("warnings", []) + answer["warnings"]
+        return {**answer, **result}
+
+    def opened_for(args):
+        opened = _open(args)
+        if args.language is not None:
+            plan.language_of(opened, args.language)  # refused before anything is written
+        return opened
+
+    def given_by(args, **more) -> dict:
+        """The object of ``--input`` and the options that stand for fields of it."""
+        given = {} if args.input is None else _input_object(args)
+        options = {"occurred_at": args.at, "time_precision": args.precision,
+                   "minutes_ago": args.minutes_ago, **more}
+        for key, value in options.items():
+            if value is not None:
+                if key in given:
+                    raise DoughjoError("usage", f"{key} is given in --input and as an option")
+                given[key] = value
+        return given
+
+    def start(args):
+        opened = opened_for(args)
+        given = given_by(args, event_id=args.event_id)
+        other = sorted(set(given) - {"event_id", "occurred_at", "time_precision",
+                                     "minutes_ago"})
+        if other:
+            raise DoughjoError("invalid", f"unknown input field: {', '.join(other)}")
+        result = run.start(opened, args.plan, args.revision, **given)
+        return shown(opened, args, result["run_id"], result)
+
+    def record(args):
+        opened = opened_for(args)
+        result = run.append(opened, args.run, _input_value(args), args.expect_version)
+        return shown(opened, args, args.run, result)
+
+    def short_form(kind):
+        def handler(args):
+            opened = opened_for(args)
+            step = getattr(args, "step", None)
+            event = given_by(args, id=args.event_id, step_id=step, type=kind)
+            if kind == "abandoned":
+                result = run.abandon(opened, args.run, event, args.expect_version)
+                if result.get("damaged"):
+                    return result
+            else:
+                if kind == "step_completed":
+                    data = event.get("data", {})
+                    if isinstance(data, dict):  # if not, it is refused with the rest
+                        event["data"] = {"basis": args.basis, **data}
+                result = run.append(opened, args.run, event, args.expect_version)
+            return shown(opened, args, args.run, result)
+        return handler
+
+    def attach(args):
+        opened = opened_for(args)
+        given = {} if args.input is None else _input_object(args)
+        result = run.attach(opened, args.run, args.file, given, args.expect_version)
+        return shown(opened, args, args.run, result)
+
+    def answering(name, handler, summary, *, run_id=True, writes=True, timed=False):
+        parser = command(name, handler, summary)
+        if run_id:
+            parser.add_argument("run", metavar="RUN")
+        parser.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
+        parser.add_argument("--full", action="store_true", help="with the plan and every event")
+        if writes:
+            parser.add_argument("--expect-version", type=int, metavar="N",
+                                help="the state_version this is based on")
+        if timed:
+            parser.add_argument("--at", metavar="TIME", help="'now', or a time with its offset")
+            parser.add_argument("--precision", choices=("exact", "approximate"),
+                                help="needed with a time of --at")
+            parser.add_argument("--minutes-ago", type=float, metavar="N")
+            parser.add_argument("--event-id", metavar="ID", help="makes a repeat harmless")
+            parser.add_argument("--input", metavar="FILE",
+                                help="other fields of the event as JSON, or - for standard input")
+        return parser
+
+    begun = answering("start", start, "begin a run of an approved plan", run_id=False,
+                      writes=False, timed=True)
+    begun.add_argument("--plan", required=True, metavar="ID")
+    begun.add_argument("--revision", required=True, type=int, metavar="N")
+    answering("status", lambda args: shown(opened_for(args), args, args.run),
+              "where a run is and what is due", run_id=False, writes=False).add_argument(
+        "run", metavar="RUN", nargs="?", help="default: the one that is not finished")
+    answering("event", record, "record an event, or a list of them as one").add_argument(
+        "--input", required=True, metavar="FILE", help="JSON, or - for standard input")
+    advanced = answering("advance", short_form("step_completed"), "the current step is done",
+                         timed=True)
+    advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
+    advanced.add_argument("--basis", choices=("user_confirmed", "user_reported"),
+                          default="user_confirmed")
+    for name, kind, summary in (
+        ("pause", "paused", "pause the conversation; time goes on"),
+        ("resume", "resumed", "go on after a pause"),
+        ("finish", "finished", "every step is over"),
+        ("abandon", "abandoned", "give a run up, a damaged one too"),
+    ):
+        answering(name, short_form(kind), summary, timed=True)
+    attached = answering("attach", attach, "keep a picture with the run")
+    attached.add_argument("file", metavar="FILE", help="jpg, png, heic or webp")
+    attached.add_argument("--input", metavar="FILE", help='{"note": ..., "step_id": ...}')
+    command("rebuild", lambda args: run.rebuild(_open(args), args.run),
+            "write the snapshot of a run again").add_argument("run", metavar="RUN")
+
+
+def _register_review(subparsers):
+    command = _group(subparsers, "review", "what is thought of a run that is over")
+    command("save", lambda args: review.save(_open(args), args.run, _input_object(args)),
+            "keep a review", takes_input=True).add_argument("run", metavar="RUN")
+    show = command("show", lambda args: review.show(_open(args), args.run, args.number),
+                   "a review")
+    show.add_argument("run", metavar="RUN")
+    show.add_argument("--number", type=int, metavar="N", help="default: the newest")
+
+
+def _register_findings(subparsers):
+    command = _group(subparsers, "findings", "what several runs have shown")
+    command("add", lambda args: review.finding_add(_open(args), _input_object(args)),
+            "keep a finding, or with its id a new revision", takes_input=True)
+    command("list", lambda args: review.finding_list(_open(args), args.all),
+            "the newest revision of each").add_argument(
+        "--all", action="store_true", help="every revision")
+
+
+def _register_history(subparsers):
+    command = _group(subparsers, "history", "the runs so far")
+    command("list", lambda args: history.history_list(_open(args)), "every run")
+    compare = command("compare", lambda args: history.compare(_open(args), args.a, args.b),
+                      "what was different between two runs")
+    compare.add_argument("a", metavar="RUN_A")
+    compare.add_argument("b", metavar="RUN_B")
+
+
+def _register_export(subparsers):
+    command = _group(subparsers, "export", "records as Markdown and JSON in a new directory")
+    for kind, what in (("recipe", "recipes, their latest revisions"), ("run", "runs"),
+                       ("review", "the newest reviews of runs"), ("profile", "the profile")):
+        parser = command(kind, lambda args, kind=kind: export.export(
+            _open(args), kind, getattr(args, "ids", []), args.to,
+            getattr(args, "include_personal", False), args.language), what)
+        if kind != "profile":
+            parser.add_argument("ids", metavar="ID" if kind == "recipe" else "RUN", nargs="+")
+        parser.add_argument("--to", required=True, metavar="DIR", help="a directory to be made")
+        parser.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
+        if kind == "run":
+            parser.add_argument("--include-personal", action="store_true",
+                                help="with the profile, the pictures and all free notes")
+
+
 GROUPS = (_register_workspace, _register_profile, _register_calc, _register_catalog,
-          _register_bundle, _register_recipe, _register_plan)
+          _register_bundle, _register_recipe, _register_plan, _register_run,
+          _register_review, _register_findings, _register_history, _register_export)
 
 
 def _parser() -> _Parser:

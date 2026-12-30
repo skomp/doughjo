@@ -102,6 +102,8 @@ Workflow file:
 }
 ```
 
+- `equipment` is an optional map from name to `title` and `heated` (default true). An item with
+  `heated: false`, such as gloves, has no temperature check. Findings use the title.
 - `formula` is `bakers_percent` or `none`. `duration_minutes` may be absent; `earliest` is the
   shortest plausible time and defaults to `min`.
 - Steps run in list order. Their phases must appear in phase order. Every language map has `en`.
@@ -147,6 +149,7 @@ Bundle source types: `relative` (`path` from the catalogue's directory), `git` (
   workspace.json                 id, schema_version, language, timezone, selected_bundle
   lock
   profile.json                   revision, data
+  profile-history/<revision>.json  every earlier and current revision
   bundles/<id>/<version>-<digest12>/provenance.json
   bundles/<id>/<version>-<digest12>/content/...
   recipes/<bundle-id>/<recipe-id>/<revision>.json
@@ -172,7 +175,13 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 `changes`, `ingredients` (`id`, `name`, `role`, `mass_g`, `optional`), `pieces` (`count`,
 `target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
 (step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
-preparation's `duration_minutes` is one number, as in the workflow.
+preparation's `duration_minutes` is one number, as in the workflow, and its override may also set
+`start_at`. Optional `derived_from` (`id`, `revision`) names the recipe a personal one came from.
+
+A personal recipe id starts with `my-`, and a bundle may not ship such an id, so a bundle release
+never collides with a person's own work. A shipped recipe is known by bundle id, recipe id and
+revision; it is compared without bundle version and digest, and planned with the selected
+snapshot, which the plan records.
 An override's `settings` are merged key by key over the workflow's; its `instruction` and
 `duration_minutes` replace the original. The profile stores `data.equipment` as a map from
 equipment name to `{"available": true|false|unknown, "max_temperature_c": number|unknown, "note"}`,
@@ -192,6 +201,9 @@ are a language map or a plain string.
 | equipment is used and its rating or presence is unknown | warning |
 | equipment is recorded as unavailable | error |
 | a preparation cannot finish if each step ends at its `earliest` time | error |
+| the same, but a step that is not optional has no duration | warning |
+| an override makes a preparation shorter than the workflow says | warning |
+| an override adds a setting that the step does not have | warning |
 
 Approval names a plan id and revision and stores the digest of that plan. Any edit is a new,
 unapproved revision.
@@ -214,6 +226,7 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `paused`, `resumed` | the conversation; physical time keeps running |
 | `finished`, `abandoned` | terminal |
 
+- `run start` checks the plan against the current profile again; a new error stops it.
 - One unfinished run per workspace. Repeating `run start` for it returns the existing state.
 - A repeated event id with the same content succeeds without effect; other content is a `conflict`.
 - `--expect-version` differing from the state version is a `conflict`.

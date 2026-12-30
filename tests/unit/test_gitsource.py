@@ -527,7 +527,7 @@ class GitEnvironmentTest(GitCase):
         self.fake_ssh("echo 'fatal: https://me:hunter2@example.org/r?key=hunter3 broke' >&2; exit 1")
         error = self.assertCode("source_error", gitsource.fetch,
                                 "git@example.invalid:r", "HEAD", self.cache)
-        self.assertIn("https://example.org/r broke", error.message)
+        self.assertIn("https://[removed]@example.org/r?[removed] broke", error.message)
         self.assertNotIn("hunter", error.message + str(error.details))
 
     def test_the_wordings_of_a_refused_login(self):
@@ -653,30 +653,30 @@ class GitEnvironmentTest(GitCase):
     def test_nothing_of_a_credential_stays_however_long_the_word(self):
         long = "p" * 100_000
         for text, expected in (
-            (f"https://user:{long}@host/r", "https://host/r"),
-            (f"https://host/{long}?token=s3cret", f"https://host/{long}"),
-            (f"user:{long}@host:path", "host:path"),
-            (f"fatal: 'https://u:s3@h/r?k=v' x://y z@a:b", "fatal: 'https://h/r' x://y z@a:b"),
-            ("ssh://git@h/r ssh://git:pw@h/r SSH://git@h", "ssh://git@h/r ssh://h/r SSH://git@h"),
-            ("a://u@x://v@h/p", "a://h/p"),
+            (f"https://user:{long}@host/r", "https://[removed]@host/r"),
+            (f"https://host/{long}?token=s3cret", f"https://host/{long}?[removed]"),
+            (f"user:{long}@host:path", "[removed]@host:path"),
+            (f"fatal: 'https://u:s3@h/r?k=v' x://y z@a:b", "fatal: 'https://[removed]@h/r?[removed]' x://y z@a:b"),
+            ("ssh://git@h/r ssh://git:pw@h/r SSH://git@h", "ssh://git@h/r ssh://[removed]@h/r SSH://git@h"),
+            ("a://u@x://v@h/p", "a://[removed]@h/p"),
         ):
             with self.subTest(text=text[:40]):
                 self.assertEqual(gitsource.redact(text), expected)
 
     def test_a_credential_with_characters_that_end_a_url_stays_hidden(self):
         for text, expected in (
-            ("https://u:p/w@h/x", "https://h/x"),
-            ("https://me:s3c'ret@h/x", "https://h/x"),
-            ('https://me:s3c"ret@h/x', "https://h/x"),
-            ("https://me:s3c ret@h/x", "https://h/x"),
-            ("fatal: 'https://me:s3c ret@h/x' broke", "fatal: 'https://h/x' broke"),
-            ("https://me:a@s3c ret@h/x", "https://h/x"),
-            ("ssh://git:s3c/ret@h/x", "ssh://h/x"),
-            ("https://u:s3c?ret@h/x", "https://h/x"),
-            ("https://u:s3c://ret@h/x", "https://h/x"),
-            ("https://h?token=ab@cd", "https://h"),
-            ("https://h/p?k=a:b@c end", "https://h/p end"),
-            ("https://tokenS3c@h:443/x", "https://h:443/x"),
+            ("https://u:p/w@h/x", "https://[removed]@h/x"),
+            ("https://me:s3c'ret@h/x", "https://[removed]@h/x"),
+            ('https://me:s3c"ret@h/x', "https://[removed]@h/x"),
+            ("https://me:s3c ret@h/x", "https://[removed]@h/x"),
+            ("fatal: 'https://me:s3c ret@h/x' broke", "fatal: 'https://[removed]@h/x' broke"),
+            ("https://me:a@s3c ret@h/x", "https://[removed]@h/x"),
+            ("ssh://git:s3c/ret@h/x", "ssh://[removed]@h/x"),
+            ("https://u:s3c?ret@h/x", "https://[removed]@h/x"),
+            ("https://u:s3c://ret@h/x", "https://[removed]@h/x"),
+            ("https://h?token=ab@cd", "https://h?[removed]"),
+            ("https://h/p?k=a:b@c end", "https://h/p?[removed] end"),
+            ("https://tokenS3c@h:443/x", "https://[removed]@h:443/x"),
             ("https://h:443/x\nmail a@b", "https://h:443/x\nmail a@b"),
             ("git@host:path and https://h/r, git@host:o/r.git",
              "git@host:path and https://h/r, git@host:o/r.git"),
@@ -684,6 +684,19 @@ class GitEnvironmentTest(GitCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual(gitsource.redact(text), expected)
+
+    def test_what_was_cut_is_marked(self):
+        for text, expected in (
+            ("https://tok/en@h/x", "https://[removed]@h/x"),
+            ("fatal: 'https://tok/en@h/x/' broke", "fatal: 'https://[removed]@h/x/' broke"),
+            ("ssh://tok/en@h/x", "ssh://[removed]@h/x"),
+            ("ssh://git@h/x", "ssh://git@h/x"),
+            ("unable to access 'https://h/r.git/': no (ask admin@z)",
+             "unable to access 'https://[removed]@z)"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(gitsource.redact(text), expected)
+                self.assertEqual(gitsource.redact(expected), expected)
 
     def test_a_refused_url_that_may_hold_a_secret_is_not_echoed(self):
         for url in ("https://u:p/w@h/x", "https://me:s3c'ret@h/x", "https://me:s3c ret@h/x",

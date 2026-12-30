@@ -258,7 +258,9 @@ def _register_plan(subparsers):
         """A plan as one command answers with it: compact, or with --full the stored one."""
         language = plan.language_of(opened, args.language)
         if args.full:
-            return made if findings is None else {"plan": made, "findings": findings, **more}
+            if findings is None:
+                return {"plan": made, **more} if more else made
+            return {"plan": made, "findings": findings, **more}
         return {**plan.view(opened, made["id"], made["revision"], language, findings), **more}
 
     def create(args):
@@ -272,7 +274,10 @@ def _register_plan(subparsers):
 
     def get(args):
         opened = _open(args)
-        return shown(args, opened, plan.get(opened, args.id, args.revision)["plan"])
+        record = plan.get(opened, args.id, args.revision)
+        approval = record["approval"]
+        return shown(args, opened, record["plan"], approved=approval is not None,
+                     approval=approval)
 
     def validate(args):
         opened = _open(args)

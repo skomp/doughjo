@@ -75,6 +75,7 @@ _LINE_BREAKS = re.compile(r"([\r\n]+)")
 _SCHEME_CHARACTERS = frozenset(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+.-")
 _BEFORE_A_URL = frozenset("\"'(<[{=,")
+_CUT = "[removed]"  # stands for what was taken out, so that the rest is not read as whole
 
 
 def _urls(line: str) -> list:
@@ -99,14 +100,15 @@ def _without_query(text: str) -> str:
     end = _END_OF_WORD.search(text)
     end = end.start() if end else len(text)
     query = text.find("?", 0, end)
-    return text if query < 0 else text[:query] + text[end:]
+    return text if query < 0 or query + 1 == end else text[:query + 1] + _CUT + text[end:]
 
 
 def _redact_url(rest: str, scheme: str) -> str:
     """What follows "://", up to the next URL, without a login and a query.
 
-    A password may hold "/", quotes or spaces: if a ":" comes before a later "@", everything
-    up to the last "@" goes, also when that takes more than the URL.
+    Where an "@" is, what stands before it may be a secret, so it goes: up to the last "@" of
+    the word. A password may hold quotes or spaces: if a ":" comes before a later "@", all
+    up to the last "@" goes. Both may take more than the login, which the mark shows.
     """
     colon, query = rest.find(":"), rest.find("?")
     if query >= 0 and (colon < 0 or query < colon):
@@ -114,12 +116,14 @@ def _redact_url(rest: str, scheme: str) -> str:
         colon = rest.find(":")
     at = rest.rfind("@")
     if 0 <= colon < at:
-        rest = rest[at + 1:]
+        rest = _CUT + rest[at:]
     else:
-        end = _END_OF_AUTHORITY.search(rest)
-        userinfo, found, _ = rest[:end.start() if end else len(rest)].rpartition("@")
-        if found and scheme != "ssh":  # the account on an SSH server is not a secret
-            rest = rest[len(userinfo) + 1:]
+        word, authority = _END_OF_WORD.search(rest), _END_OF_AUTHORITY.search(rest)
+        at = rest.rfind("@", 0, word.start() if word else len(rest))
+        # The account on an SSH server is not a secret.
+        account = scheme == "ssh" and at < (authority.start() if authority else len(rest))
+        if at >= 0 and not account:
+            rest = _CUT + rest[at:]
     return _without_query(rest)
 
 
@@ -128,7 +132,7 @@ def _redact_scp(word: str) -> str:
     head = word.partition("/")[0]
     at, colon = head.rfind("@"), head.find(":")
     if 0 < colon < at and "@" not in head[:colon]:
-        return word[at + 1:]
+        return _CUT + word[at:]
     return word
 
 

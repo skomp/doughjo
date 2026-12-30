@@ -100,13 +100,26 @@ class TitleTest(unittest.TestCase):
         return plan.equipment_findings(steps, [], equipment, self.DECLARED, language)
 
     def test_what_is_not_heated_has_no_temperature_check(self):
-        for rating in (100, unknown("not_known")):
+        for rating in (250, unknown("not_known")):
             gloves = {"available": True, "max_temperature_c": rating}
             tray = {"available": True, "max_temperature_c": 250}
             self.assertEqual(self.findings({"gloves": gloves, "tray": tray}), [])
         result = self.findings({"tray": {"available": True, "max_temperature_c": 250}})
         self.assertEqual(found(result), [("warning", "equipment_unknown", ["a"])])
         self.assertNotIn("temperature", result[0]["message"])
+
+    def test_a_recorded_rating_is_said_for_what_is_not_heated(self):
+        gloves = {"available": True, "max_temperature_c": 100}
+        tray = {"available": True, "max_temperature_c": 250}
+        result = self.findings({"gloves": gloves, "tray": tray})
+        self.assertEqual(found(result), [("warning", "rating_below_unheated", ["a"])])
+        for text in ("100 °C", "220 °C", "oven gloves", "does not get that hot"):
+            self.assertIn(text, result[0]["message"])
+        for facts in ({"available": False, "max_temperature_c": 100},
+                      {"available": True, "max_temperature_c": 220},
+                      {"available": True, "max_temperature_c": unknown("not_known")}):
+            self.assertNotIn("rating_below_unheated", [
+                f["code"] for f in self.findings({"gloves": facts, "tray": tray})])
 
     def test_findings_use_the_title_in_the_language(self):
         equipment = {"gloves": {"available": False},
@@ -178,13 +191,60 @@ class ScheduleTest(unittest.TestCase):
         self.assertIn("220.0000001 °C",
                       plan.equipment_findings(steps, [], tray)[0]["message"])
 
+    def proposed(self, finding):
+        """The overrides that the hint prints, read out of the sentence."""
+        text = finding["message"]
+        return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
     def test_the_latest_start_that_would_do_is_named(self):
-        steps = [step("a", 10), step("b", 10), step("c", 10), step("bake", 1)]
-        late = plan.timing_findings(steps, [preparation("p", 15, "c", "bake")])
-        self.assertIn("'b'", late[0]["message"])
-        early = plan.timing_findings(steps, [preparation("p", 99, "a", "bake")])
-        self.assertNotIn("start_at", early[0]["message"])
-        self.assertIn("take longer", early[0]["message"])
+        steps = [step("a", 10), step("b", 10.5), step("c", 10), step("bake", 1)]
+        for needed, start in (
+            (15, {"step": "b", "offset_minutes": 5}),   # 30.5 - 15 is 15.5
+            (20.5, {"step": "b", "offset_minutes": 0}),
+            (30.5, {"step": "a", "offset_minutes": 0}),
+            (10.2, {"step": "b", "offset_minutes": 10}),
+        ):
+            with self.subTest(needed=needed):
+                late = plan.timing_findings(
+                    steps, [preparation("p", needed, "bake", "bake")])[0]
+                self.assertEqual(self.proposed(late),
+                                 {"step_overrides": {"p": {"start_at": start}}})
+                self.assertEqual(late["values"]["start_at"], start)
+                self.assertEqual(plan.timing_findings(
+                    steps, [{**preparation("p", needed, "bake", "bake"), "start_at": start}]), [])
+
+    def test_a_start_that_cannot_be_early_enough_is_not_proposed(self):
+        steps = [step("a", 10), step("bake", 1)]
+        late = plan.timing_findings(steps, [preparation("p", 99, "a", "bake")])[0]
+        self.assertNotIn("start_at", late["message"])
+        self.assertIn("take longer", late["message"])
+        self.assertIsNone(late["values"]["start_at"])
+
+    def test_findings_carry_their_values(self):
+        steps = [step("a", 10), step("bake", 1, equipment=["tray"], temperature=220)]
+        late = plan.timing_findings(steps, [preparation("p", 15, "a", "bake")])[0]
+        self.assertEqual(late["values"], {
+            "item": "p", "step": "bake", "minutes": 15, "available_minutes": 10,
+            "start_at": None})
+        for facts, code, values in (
+            ({"available": True, "max_temperature_c": 200}, "temperature_exceeds_rating",
+             {"item": "tray", "rating": 200, "temperature": 220}),
+            ({"available": True, "max_temperature_c": unknown("not_known")}, "rating_unknown",
+             {"item": "tray", "temperature": 220}),
+            ({"available": False}, "equipment_unavailable", {"item": "tray"}),
+            ({}, "equipment_unknown", {"item": "tray", "temperature": 220}),
+        ):
+            with self.subTest(code=code):
+                found_one = plan.equipment_findings(steps, [], {"tray": facts})[0]
+                self.assertEqual((found_one["code"], found_one["values"]), (code, values))
+
+    def test_an_unknown_rating_says_what_to_do(self):
+        tray = {"tray": {"available": True, "max_temperature_c": unknown("not_known")}}
+        steps = [step("a", equipment=["tray"], temperature=220)]
+        self.assertEqual(
+            plan.equipment_findings(steps, [], tray)[0]["message"],
+            "It is not known how hot 'tray' may get. Look at the manual or the label, and "
+            "record it.")
 
     def test_a_preparation_at_another_temperature_than_the_step_it_serves(self):
         steps = [step("shape", 30, ["knife"]), step("load", 1, ["box"], 200)]
@@ -271,7 +331,7 @@ class CreateTest(PlanCase):
         self.assertEqual(found(made["findings"]),
                          [("error", "preparation_too_late", ["heat-oven"])])
         message = made["findings"][0]["message"]
-        for text in ("26", "30", "start_at", "'prepare'"):
+        for text in ("26", "30", "start_at", '"prepare"'):
             self.assertIn(text, message)
         self.assertCode("illegal_transition", self.approve, made)
         moved = {"step_overrides": {"heat-oven": {
@@ -296,6 +356,52 @@ class CreateTest(PlanCase):
         self.assertEqual(found(self.approve(made)["findings"]), expected)
         longer = self.create({"step_overrides": {"heat-oven": {"duration_minutes": 31}}})
         self.assertEqual(longer["findings"], [])
+
+    def test_an_added_temperature_is_not_called_unchecked(self):
+        def bare(workflow):
+            del workflow["steps"][3]["settings"]["temperature_c"]
+        self.edit(BOIL, "workflows/main.json", bare)
+        self.selected()
+        self.kitchen()
+        for settings, said, unsaid in (
+            ({"temperature_c": 200}, "temperature_c", "Nothing checks"),
+            ({"temperature_c": 200, "steam": True}, "Nothing checks steam", "checks it"),
+            ({"steam": True}, "Nothing checks it", None),
+        ):
+            with self.subTest(settings=settings):
+                made = self.create({"step_overrides": {"bake": {"settings": settings}}})
+                message = next(f["message"] for f in made["findings"]
+                               if f["code"] == "setting_added")
+                self.assertIn(said, message)
+                if unsaid:
+                    self.assertNotIn(unsaid, message)
+
+    def test_the_printed_overrides_can_be_pasted_back(self):
+        def late(workflow):
+            workflow["preparations"][1]["start_at"]["step"] = "prove"
+        self.edit(BOIL, "workflows/main.json", late)
+        self.selected()
+        self.kitchen()
+        message = self.create()["findings"][0]["message"]
+        pasted = json.loads(message[message.index("{"):message.rindex("}") + 1])
+        self.assertEqual(self.create(pasted)["findings"], [])
+
+    def test_every_finding_carries_values(self):
+        self.tries = 0
+        for mass in (100.1, 94.9):
+            values = self.pieces(8, mass)[0]["values"]
+            self.assertEqual((values["minutes"] if "minutes" in values else None,
+                              values["pieces"], values["piece_mass_g"],
+                              values["ingredients_total_g"]), (None, 8, mass, 800))
+        made = self.create({"step_overrides": {
+            "heat-oven": {"duration_minutes": 26},
+            "bake": {"settings": {"steam": True, "temperature_c": 200}}}})
+        by_code = {f["code"]: f["values"] for f in made["findings"]}
+        self.assertEqual(by_code["preparation_shortened"],
+                         {"item": "heat-oven", "minutes": 26, "workflow_minutes": 30})
+        self.assertEqual(by_code["setting_added"], {"item": "bake", "settings": ["steam"]})
+        self.assertEqual(by_code["preparation_temperature_differs"], {
+            "item": "heat-oven", "temperature": 220, "step": "bake", "step_temperature": 200})
 
     def test_other_temperature_names_are_refused_in_overrides(self):
         error = self.assertCode("invalid", self.create, {"step_overrides": {
@@ -586,6 +692,28 @@ class ApproveTest(PlanCase):
         self.path(made).write_text(json.dumps(missing))
         self.assertCode("corrupt", self.approve, made)
 
+    def test_warnings_about_overrides_cannot_be_edited_away(self):
+        self.kitchen()
+        made = self.create({"step_overrides": {
+            "heat-oven": {"duration_minutes": 26},
+            "bake": {"settings": {"steam": True}}}})
+        expected = found(made["findings"])
+        self.assertEqual(len(expected), 2)
+        self.path(made).write_text(json.dumps({**made, "findings": []}))
+        self.assertEqual(found(plan.validate(self.ws, made["id"], 1)["findings"]), expected)
+        self.assertEqual(found(self.approve(made)["findings"]), expected)
+
+    def test_without_its_bundle_a_plan_cannot_be_approved_anew(self):
+        self.kitchen()
+        approved, open_one = self.create(), self.create()
+        self.approve(approved)
+        for path in (self.ws.root / "bundles").rglob("*"):
+            path.chmod(0o700)
+        shutil.rmtree(self.ws.root / "bundles")
+        self.assertEqual(self.approve(approved)["findings"], [])
+        self.assertEqual(plan.validate(self.ws, open_one["id"], 1)["findings"], [])
+        self.assertCode("not_found", self.approve, open_one)
+
     def test_validate_uses_the_profile_of_now(self):
         self.kitchen()
         made = self.create(IN_TIME)
@@ -618,7 +746,8 @@ class PlanCliTest(PlanCase):
         self.assertEqual(self.data("plan", "get", made["id"], "--revision", "1"), made)
         self.assertEqual(self.data("plan", "get", made["id"]), again)
         full = self.data("plan", "get", made["id"], "--revision", "1", "--full")
-        self.assertEqual(full, json.loads(self.path(made).read_text()))
+        self.assertEqual(full, {"plan": json.loads(self.path(made).read_text()),
+                                "approved": False, "approval": None})
         checked = self.data("plan", "validate", made["id"], "--revision", "1")
         self.assertEqual({**made, "profile_revision": 1}, checked)
         status, answer = self.run_cli("plan", "approve", made["id"], "--input", "-",
@@ -628,6 +757,8 @@ class PlanCliTest(PlanCase):
                              stdin={"statement": "ok"})
         view = self.data("plan", "get", made["id"], "--revision", "1")
         self.assertEqual((view["approved"], view["approval"]), (True, approved["approval"]))
+        full = self.data("plan", "get", made["id"], "--revision", "1", "--full")
+        self.assertEqual((full["approved"], full["approval"]), (True, approved["approval"]))
 
     def test_the_view_is_in_one_language(self):
         self.kitchen(bowl={"available": False})
@@ -643,6 +774,28 @@ class PlanCliTest(PlanCase):
         self.assertEqual(self.data("plan", "get", english["id"], "--language", "en"), english)
         status, answer = self.run_cli("plan", "get", english["id"], "--language", "German")
         self.assertEqual((status, answer["error"]["code"]), (2, "invalid"))
+
+    def test_the_language_of_the_workspace_comes_before_english(self):
+        other = self.tmp / "deutsch"
+        other.mkdir()
+        workspace.init(other, language="de")
+        ws = workspace.open(other)
+        self.assertEqual(plan.language_of(ws), "de")
+        self.assertEqual(plan.language_of(ws, "en"), "en")
+        workspace.profile_update(ws, {"language": "fr"})
+        self.assertEqual(plan.language_of(ws), "fr")
+        self.assertEqual(plan.language_of(self.ws), "en")
+
+    def test_the_view_shows_what_is_not_heated(self):
+        def gloves(workflow):
+            workflow["equipment"] = {"bowl": {"title": {"en": "bowl"}, "heated": False},
+                                     "tray": {"title": {"en": "tray"}}}
+        self.edit(BOIL, "workflows/main.json", gloves)
+        self.selected()
+        self.kitchen()
+        shown = self.data("plan", "create", "--recipe", "baseline")["equipment"]
+        self.assertIs(shown["bowl"]["heated"], False)
+        self.assertNotIn("heated", shown["tray"])
 
     def test_the_view_holds_what_is_needed_to_agree(self):
         self.kitchen()

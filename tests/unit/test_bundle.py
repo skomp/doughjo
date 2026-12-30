@@ -775,6 +775,38 @@ class WorkflowTest(Base):
             [(f["level"], f["path"]) for f in bundle.validate(self.root)],
             [("warning", f"{WORKFLOW}#/equipment/ladle")])
 
+    def test_no_wrong_shape_ends_in_a_fault_of_the_program(self):
+        def places(value, at=()):
+            if isinstance(value, dict):
+                items = value.items()
+            elif isinstance(value, list):
+                items = enumerate(value)
+            else:
+                return
+            for key, item in items:
+                yield (*at, key)
+                yield from places(item, (*at, key))
+
+        self.edit(WORKFLOW, lambda w: w.update(
+            equipment={"pot": {"title": {"en": "pot"}, "heated": False}}))
+        self.edit(RECIPE, lambda r: r.update(step_overrides={
+            "heat-water": {"start_at": {"step": "prepare", "offset_minutes": 1},
+                           "settings": {"temperature_c": 100}}}))
+        for name in (WORKFLOW, RECIPE):
+            path = self.root / name
+            original = path.read_text()
+            for place in places(json.loads(original)):
+                for wrong in (5, None, "x", [], {}, [5], [{}], [[]], {"x": []}):
+                    changed = json.loads(original)
+                    parent = changed
+                    for key in place[:-1]:
+                        parent = parent[key]
+                    parent[place[-1]] = wrong
+                    path.write_text(json.dumps(changed))
+                    with self.subTest(name=name, place=place, wrong=wrong):
+                        bundle.validate(self.root)
+            path.write_text(original)
+
     def test_temperatures_are_given_in_celsius_only(self):
         for name in ("temperature_f", "temperature", "temperature-c"):
             with self.subTest(name=name):

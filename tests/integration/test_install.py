@@ -189,6 +189,22 @@ class InstallTest(InstallCase):
             self.assertFalse(stale.exists())  # nobody holds this one
         self.assertTrue(other.is_dir())
 
+    def test_a_staging_directory_that_ends_while_it_is_cleaned(self):
+        self.published()
+        stale = self.root / "bundles" / f"{install._STAGING}ending"
+        stale.mkdir(parents=True)
+        lock = install._locked_directory
+
+        def ends(directory, how):
+            descriptor = lock(directory, how)
+            if how & fcntl.LOCK_NB:
+                shutil.rmtree(directory)  # as the installation that held it does
+            return descriptor
+
+        with mock.patch("doughjo.install._locked_directory", ends):
+            install.installed(self.root)
+        self.assertFalse(stale.exists())
+
     def test_two_installations_can_stage_at_once(self):
         self.published()
         with install._staging(self.root) as first:

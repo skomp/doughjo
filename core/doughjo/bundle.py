@@ -781,7 +781,8 @@ class _Reader:
             for item in workflow.get(key) if isinstance(workflow.get(key), list) else []:
                 for kind in ("equipment", "optional_equipment"):
                     names = item.get(kind) if isinstance(item, dict) else None
-                    used.update(n for n in names or [] if isinstance(n, str))
+                    if isinstance(names, list):
+                        used.update(n for n in names if isinstance(n, str))
         for equipment in declared:
             if equipment not in used and _NAME.fullmatch(equipment):
                 self.report.warning(_child(_child(name, "equipment"), equipment),

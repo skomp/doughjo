@@ -232,6 +232,9 @@ def profile_get(workspace: Workspace) -> dict:
 def profile_update(workspace: Workspace, patch, expect_revision: int | None = None) -> dict:
     """Apply a JSON merge patch (RFC 7396) as a new revision of the profile.
 
+    The new revision is numbered after the newest one kept, so that an older one may be copied
+    back by hand. The update has happened once ``profile.json`` is replaced.
+
     ``null`` is never stored: ``{"$remove": true}`` removes a key, and an unknown is stored in
     its explicit form, which takes the place of a value as a whole.
     """
@@ -250,12 +253,14 @@ def profile_update(workspace: Workspace, patch, expect_revision: int | None = No
         data = _merge(current["data"], patch)
         _check_profile(data)
         history = workspace.directory("profile-history")
+        newest = max([revision, *revisions(workspace, "profile-history")])
         if revision:  # there already, unless the update that wrote it was cut short
             jsonio.write_once(history / f"{revision}.json", current)
-        record = {"revision": revision + 1, "data": data}
-        # The profile first: a history ahead of it would stand in the way of the next update.
+        record = {"revision": newest + 1, "data": data}
         jsonio.write_atomic(workspace.root / "profile.json", record)
-        jsonio.write_once(history / f"{revision + 1}.json", record)
+        # Not a failure of the update: the next one writes what is missing here.
+        with contextlib.suppress(OSError, DoughjoError):
+            jsonio.write_once(history / f"{newest + 1}.json", record)
     return record
 
 

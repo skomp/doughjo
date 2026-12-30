@@ -214,7 +214,8 @@ there is an error; not known whether it is there is a warning. For those and the
 `optional_equipment`: a rating below the `settings.temperature_c` of a step or preparation that
 lists the name is an error. A rating that is not known is a warning, only for things listed where
 there is a temperature. There is one finding of a kind per thing, not one per step. Things declared
-`"heated": false` have no temperature check.
+`"heated": false` have no temperature check, so declare it only for what really stays cooler: if a
+person has recorded a rating below the temperature all the same, the plan warns.
 
 No piece of equipment is special: whatever produces the heat has a rating too, its highest setting.
 

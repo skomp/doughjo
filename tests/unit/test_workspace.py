@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import cli, install, workspace
+from doughjo import cli, install, jsonio, workspace
 from tests import ROOT
 from tests.unit.test_catalog import CatalogCase, entry
 
@@ -285,6 +285,43 @@ class ProfileTest(WorkspaceCase):
             error = self.assertCode("corrupt", call, self.ws, *args)
             self.assertIn("profile-history/2.json", error.message)
         self.assertFalse((self.ws.root / "profile.json").exists())
+
+    def test_a_restored_older_revision_is_numbered_after_the_newest(self):
+        for revision in range(3):
+            workspace.profile_update(self.ws, {"a": revision}, revision or None)
+        history = self.ws.root / "profile-history"
+        third = (history / "3.json").read_bytes()
+        (self.ws.root / "profile.json").write_bytes((history / "2.json").read_bytes())
+        record = workspace.profile_update(self.ws, {"b": 1}, 2)
+        self.assertEqual((record["revision"], record["data"]), (4, {"a": 1, "b": 1}))
+        self.assertEqual(workspace.profile_get(self.ws), record)
+        self.assertEqual((history / "3.json").read_bytes(), third)
+        self.assertEqual(sorted(p.name for p in history.iterdir()),
+                         ["1.json", "2.json", "3.json", "4.json"])
+        self.assertEqual(workspace.profile_update(self.ws, {"b": 2}, 4)["revision"], 5)
+
+    def test_a_refused_update_changes_nothing(self):
+        workspace.profile_update(self.ws, {"a": 1})
+        (self.ws.root / "profile.json").write_text('{"revision": 1, "data": {"a": 9}}')
+        before = files(self.ws.root)
+        self.assertCode("conflict", workspace.profile_update, self.ws, {"a": 2}, 1)
+        self.assertEqual(files(self.ws.root), before)
+
+    def test_an_update_whose_history_cannot_be_written_has_happened(self):
+        write_once = jsonio.write_once
+
+        def full(path, obj):
+            if path.name == "1.json":
+                raise OSError(28, "No space left on device")
+            write_once(path, obj)
+
+        with mock.patch("doughjo.jsonio.write_once", full):
+            record = workspace.profile_update(self.ws, {"a": 1})
+        self.assertEqual(workspace.profile_get(self.ws), record)
+        workspace.profile_update(self.ws, {"a": 2}, 1)
+        self.assertEqual(
+            sorted(p.name for p in (self.ws.root / "profile-history").iterdir()),
+            ["1.json", "2.json"])
 
     def test_a_history_that_lags_behind_is_completed(self):
         workspace.profile_update(self.ws, {"a": 1})

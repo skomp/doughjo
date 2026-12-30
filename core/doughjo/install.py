@@ -76,7 +76,9 @@ def _clean(root: Path) -> None:
             except (BlockingIOError, FileNotFoundError):
                 continue  # an installation is using it, or has just published it
             try:
-                shutil.rmtree(stale)
+                # Its installation may have ended between the opening and the locking.
+                with contextlib.suppress(FileNotFoundError):
+                    shutil.rmtree(stale)
             finally:
                 os.close(held)
 

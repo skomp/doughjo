@@ -30,24 +30,39 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 def _workspace(root) -> Path:
     root = Path(root)
+    if root.is_symlink():  # the directories above it may be
+        raise DoughjoError("invalid", f"the workspace directory {root} may not be a symlink")
     if not root.is_dir():
         raise DoughjoError("not_found", f"there is no Doughjo workspace: {root} does not exist")
     return root
 
 
+def _lock_file(bundles: Path):
+    """The lock of the staging directories, never opened through a link."""
+    path = bundles / _LOCK
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW
+        return os.fdopen(os.open(path, flags, 0o644), "ab")
+    except OSError as error:
+        raise DoughjoError("invalid", f"cannot use the lock {path}: {error.strerror}") from None
+
+
 def _clean(root: Path) -> None:
     """Remove the staging directories of installations that did not end, if none is running."""
     bundles = paths.contained(root, "bundles")
-    stale = [*bundles.glob(f"{_STAGING}*")]
-    if not stale:
+    if not any(bundles.glob(f"{_STAGING}*")):
         return
-    with open(bundles / _LOCK, "ab") as lock:
+    with _lock_file(bundles) as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
-        for directory in stale:
-            shutil.rmtree(directory)
+        # Listed now: one seen before the lock may have been finished since.
+        for stale in [*bundles.glob(f"{_STAGING}*")]:
+            if stale.is_symlink() or not stale.is_dir():
+                stale.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(stale)
 
 
 @contextlib.contextmanager
@@ -56,7 +71,7 @@ def _staging(root: Path):
     bundles = paths.contained(root, "bundles")
     bundles.mkdir(exist_ok=True)
     _clean(root)
-    with open(bundles / _LOCK, "ab") as lock:
+    with _lock_file(bundles) as lock:
         fcntl.flock(lock, fcntl.LOCK_SH)
         directory = Path(tempfile.mkdtemp(prefix=_STAGING, dir=bundles))
         try:
@@ -111,13 +126,12 @@ def _materialise(location: dict, destination: Path) -> tuple:
     if location["type"] == "git":
         url = gitsource.canonical(location["url"])
         cache = gitsource.cache_path(url)
-        commit = location.get("commit")
-        if commit is None:
-            commit = gitsource.fetch(url, location["ref"], cache)
-        elif not gitsource.has_commit(cache, commit):
-            gitsource.fetch(url, commit, cache)
         limits = gitsource.Limits(bundle.MAX_FILES, bundle.MAX_BYTES)
-        gitsource.export(cache, commit, location["path"], destination, limits)
+
+        def export(commit):
+            gitsource.export(cache, commit, location["path"], destination, limits)
+
+        commit, _ = gitsource.use(url, location["ref"], cache, export, location.get("commit"))
     else:
         if "within" in location:
             source = paths.contained(location["within"], location["relative"])
@@ -218,19 +232,36 @@ def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
     return loaded
 
 
+def _existing(root: Path, key: list, target: Path) -> dict:
+    """The provenance of a snapshot that is already there, after checking its files."""
+    try:
+        load(root, *key)
+        return _read_provenance(target)
+    except DoughjoError as error:
+        raise DoughjoError(
+            "corrupt", f"{error.message}; delete the directory {target} and install again"
+        ) from None
+
+
 def _publish(root: Path, staging: Path, record: dict) -> tuple:
     """Rename the staged snapshot into place; ``(provenance, whether it was there already)``."""
     key = [record["bundle"][name] for name in ("id", "version", "digest")]
     target = _snapshot(root, *key)
     if target.exists():
-        load(root, *key)
-        return _read_provenance(target), True
+        return _existing(root, key, target), True
     jsonio.write_atomic(staging / _PROVENANCE, record)
     _seal(staging)
-    if not target.parent.is_dir():
-        target.parent.mkdir(exist_ok=True)
-        _sync(target.parent.parent)
-    os.rename(staging, target)
+    try:
+        if not target.parent.is_dir():
+            target.parent.mkdir(exist_ok=True)
+            _sync(target.parent.parent)
+        os.rename(staging, target)
+    except BaseException as error:
+        if isinstance(error, OSError) and target.is_dir():  # another installation was first
+            return _existing(root, key, target), True
+        with contextlib.suppress(OSError):  # only if it is empty
+            target.parent.rmdir()
+        raise
     _sync(target.parent)
     return record, False
 
@@ -283,6 +314,10 @@ def resolve(bundle_id: str, catalog_id: str | None = None) -> dict:
                 "warnings": _version_warnings(loaded, entry)}
 
 
+def _elsewhere(kept: dict) -> str:
+    return f"these files were installed before, from {kept['source']}"
+
+
 def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source) -> dict:
     """Install the bundle of a catalogue entry whose source the user agreed to."""
     root = _workspace(root)
@@ -295,7 +330,7 @@ def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source
         record = _provenance(entry["catalog"], loaded, entry["location"], commit)
         kept, reused = _publish(root, staging, record)
     if kept["source"] != record["source"]:
-        warnings.append(f"these files were installed before, from {kept['source']}")
+        warnings.append(_elsewhere(kept))
     return {**kept, "reused": reused, "warnings": warnings}
 
 
@@ -361,6 +396,7 @@ def update(root, bundle_id: str, *, trust_source) -> dict:
     location = _recorded_location(record)
     _require_trust(trust_source, record["source"], location)
     old = load(root, *(record["bundle"][name] for name in ("id", "version", "digest")))
+    warnings = []
     with _staging(root) as staging:
         new, commit = _materialise(location, staging / "content")
         _check_id(new, bundle_id)
@@ -370,4 +406,6 @@ def update(root, bundle_id: str, *, trust_source) -> dict:
         else:
             entry = _provenance(record["catalog"], new, location, commit)
             provenance = _publish(root, staging, entry)[0]
-    return {**result, "provenance": provenance}
+            if provenance["source"] != entry["source"]:
+                warnings.append(_elsewhere(provenance))
+    return {**result, "provenance": provenance, "warnings": warnings}

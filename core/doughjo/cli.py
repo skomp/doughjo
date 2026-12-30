@@ -6,8 +6,11 @@ a function of the parsed arguments that returns the ``data`` of the answer.
 """
 
 import argparse
+import contextlib
 import os
+import signal
 import sys
+import threading
 from pathlib import Path
 
 from . import bundle, calc, catalog, install, jsonio
@@ -184,19 +187,57 @@ def _emit(answer) -> None:
     sys.stdout.buffer.flush()
 
 
+_STOPPING = (signal.SIGTERM, signal.SIGHUP)
+
+
+class _Stopped(BaseException):
+    """A signal to end, raised so that what is running is cleaned up on the way out."""
+
+
+def _ignore_stopping() -> None:
+    """A second signal must not cut the clean-up or the answer short."""
+    if threading.current_thread() is threading.main_thread():
+        for number in _STOPPING:
+            signal.signal(number, signal.SIG_IGN)
+
+
+def _stop(number, frame):
+    _ignore_stopping()
+    raise _Stopped(signal.Signals(number).name)
+
+
+@contextlib.contextmanager
+def _stoppable():
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    previous = {number: signal.signal(number, _stop) for number in _STOPPING}
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
 def _fail(code, message, details=None) -> int:
+    _ignore_stopping()
     _emit({"ok": False, "error": {"code": code, "message": message, "details": details}})
     return EXIT_STATUS[code]
 
 
 def main(argv: list[str]) -> int:
-    try:
-        args = _parser().parse_args(argv)
-        _emit({"ok": True, "data": args.handler(args)})
-    except SystemExit as stop:  # --help has printed its text
-        return stop.code
-    except DoughjoError as error:
-        return _fail(error.code, error.message, error.details)
-    except Exception as error:
-        return _fail("internal", f"unexpected fault: {type(error).__name__}: {error}")
-    return 0
+    with _stoppable():
+        try:
+            args = _parser().parse_args(argv)
+            data = args.handler(args)
+            _ignore_stopping()
+            _emit({"ok": True, "data": data})
+        except SystemExit as stop:  # --help has printed its text
+            return stop.code
+        except DoughjoError as error:
+            return _fail(error.code, error.message, error.details)
+        except _Stopped as stop:
+            return _fail("internal", f"stopped by {stop}; nothing was left half done")
+        except Exception as error:
+            return _fail("internal", f"unexpected fault: {type(error).__name__}: {error}")
+        return 0

@@ -329,6 +329,51 @@ class HostileInputTest(Base):
                     [f"{WORKFLOW}#/steps"])
 
 
+class HiddenCharacterTest(Base):
+    """Characters that disguise what a person reads: controls, direction marks, tags."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_in_the_text_of_json_files(self):
+        rtl = chr(0x202e)
+        self.edit(WORKFLOW, lambda w: w["steps"][0]["title"].update(en=f"a{rtl}b"))
+        self.assertFindings((f"{WORKFLOW}#/steps/0/title/en", "hidden"))
+        self.edit(WORKFLOW, lambda w: w["steps"][0]["title"].update(
+            en=f"a{chr(0xa0)}b{chr(0x200d)}\n"))
+        self.assertFindings()
+        self.edit(RECIPE, lambda r: r.update(goal=f"a{chr(0x9b)}"))
+        self.assertFindings((f"{RECIPE}#/goal", "hidden"))
+
+    def test_in_a_key(self):
+        rtl = chr(0x202e)
+        self.edit(WORKFLOW, lambda w: w.update({f"x{rtl}": 1}))
+        found = bundle.validate(self.root)
+        self.assertNotIn(rtl, str(found))
+        self.assertIn("hidden", str(found))
+
+    def test_in_a_text_file(self):
+        self.write("instructions.md", f"{chr(0xfeff)}Line\r\n\tmore\n")
+        self.assertFindings()
+        self.write("instructions.md", f"Be kind.{chr(0xe0041)}")
+        self.assertFindings(("instructions.md", "hidden"))
+
+    def test_in_a_file_name(self):
+        rtl = chr(0x202e)
+        self.write(f"knowledge/a{rtl}b.md", "x")
+        found = bundle.validate(self.root)
+        self.assertNotIn(rtl, str(found))
+        self.assertIn("hidden", str(found))
+
+    def test_in_a_recipe_of_a_workspace(self):
+        loaded = bundle.load(self.root)
+        recipe = {**loaded.recipes[0], "goal": chr(0x202e)}
+        found = bundle.check_recipe(recipe, loaded.workflow, loaded.recipe_schema,
+                                    digest_required=False)
+        self.assertEqual([f["path"] for f in found], ["recipe#/goal"])
+
+
 class DirectoryArgumentTest(Base):
     def assertCodes(self, path, *codes):
         for call in (bundle.validate, bundle.load, bundle.tree_digest):

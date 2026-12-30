@@ -5,11 +5,32 @@ import json
 import math
 import os
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from .errors import DoughjoError
 
 DEFAULT_MAX_BYTES = 4 * 1024 * 1024
+# Invisible characters that writing needs: both joiners and the soft hyphen.
+_WRITTEN = (chr(0x200C), chr(0x200D), chr(0xAD))
+# Controls, format characters such as direction marks and tags, lone surrogates and the
+# line and paragraph separators.
+_HIDDEN = ("Cc", "Cf", "Cs", "Zl", "Zp")
+
+
+def _is_hidden(char: str) -> bool:
+    return unicodedata.category(char) in _HIDDEN and char not in _WRITTEN
+
+
+def has_hidden(text: str, allowed: str = "") -> bool:
+    """Whether a character of ``text``, other than ``allowed``, would disguise what is shown."""
+    return any(_is_hidden(char) and char not in allowed for char in text)
+
+
+def visible(text: str, allowed: str = "") -> str:
+    """``text`` with such characters written out as escapes."""
+    return "".join(f"\\u{ord(char):04x}" if _is_hidden(char) and char not in allowed else char
+                   for char in text)
 
 
 def load(path, max_bytes: int = DEFAULT_MAX_BYTES):
@@ -78,7 +99,7 @@ def _unique_keys(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"duplicate key: {key!r}")
+            raise ValueError(f"duplicate key: {key!r:.80}")
         result[key] = value
     return result
 

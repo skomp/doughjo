@@ -1,4 +1,5 @@
 import json
+import multiprocessing
 import os
 import re
 import shutil
@@ -176,6 +177,99 @@ class DiscoveryTest(CatalogCase):
     def test_one_id_twice_in_one_catalogue_makes_it_invalid(self):
         self.configure(("one", self.file_catalog("one", entry(), entry())))
         self.assertEqual(self.statuses(catalog.discover()), {"one": "invalid"})
+
+
+class RobustnessTest(CatalogCase):
+    def two_sources(self):
+        repo = self.repo("cat", {"catalog.json": document(entry("remote"))})
+        self.configure(("git", self.git_source(repo)),
+                       ("files", self.file_catalog("f", entry("here"))))
+        return Path(os.environ["XDG_CACHE_HOME"])
+
+    def assertGitFailedAlone(self):
+        found = catalog.discover()
+        self.assertEqual(self.statuses(found), {"git": "unavailable", "files": "fresh"})
+        self.assertEqual([b["id"] for b in found["bundles"]], ["here"])
+        self.assertTrue(found["sources"][0]["failure"]["message"])
+
+    def test_a_cache_that_cannot_be_written(self):
+        cache = self.two_sources()
+        cache.mkdir(parents=True)
+        cache.chmod(0o500)
+        self.addCleanup(cache.chmod, 0o700)
+        self.assertGitFailedAlone()
+
+    def test_a_file_where_a_cache_directory_belongs(self):
+        cache = self.two_sources() / "doughjo"
+        cache.mkdir(parents=True)
+        for name in ("git", "catalogs"):
+            with self.subTest(name=name):
+                shutil.rmtree(cache / name, ignore_errors=True)
+                (cache / name).write_text("x")
+                self.assertGitFailedAlone()
+                (cache / name).unlink()
+        shutil.rmtree(cache / "catalogs", ignore_errors=True)
+        (cache / "catalogs").write_text("x")
+        catalog.remove("git")
+
+    def test_hidden_characters_in_what_is_shown_skip_the_entry(self):
+        rtl, csi, tag = chr(0x202e), chr(0x9b), chr(0xe0041)
+        relative = {"type": "relative", "path": "x"}
+        faulty = [
+            entry("a", relative, title={"en": f"x{rtl}y"}),
+            entry("b", relative, title={"en": "x", "de": f"{csi}2J"}),
+            entry("c", relative, title={"en": "two\nlines"}),
+            entry("d", relative, description=f"x{tag}"),
+            entry("e", relative, description={"en": "x\ty"}),
+            entry("f", relative, subjects=["ok", f"{rtl}"]),
+            entry("g", relative, title={"en": "x", f"d{rtl}": "y"}),
+        ]
+        joined = chr(0x200d)
+        good = entry("good", title={"en": f"a{chr(0xa0)}b {joined}"},
+                     description={"en": "two\nlines"})
+        self.configure(("one", self.file_catalog("one", *faulty, good)))
+        found = catalog.discover()
+        self.assertEqual([b["id"] for b in found["bundles"]], ["good"])
+        warnings = found["sources"][0]["warnings"]
+        self.assertEqual(len(warnings), len(faulty), warnings)
+        for char in (rtl, csi, tag):
+            self.assertNotIn(char, str(found))
+
+    def test_a_huge_value_makes_no_huge_message(self):
+        for body in (json.dumps({"catalog_version": "v" * 900_000, "bundles": []}),
+                     '{"%s": 1, "%s": 2}' % ("k" * 400_000, "k" * 400_000)):
+            repo = self.repo(f"r{len(body)}", {"catalog.json": body})
+            for source in (self.git_source(repo),
+                           {"type": "file", "path": str(repo / "catalog.json")}):
+                with self.subTest(source=source["type"], size=len(body)):
+                    self.configure(("one", source))
+                    found = catalog.discover()
+                    self.assertEqual(self.statuses(found), {"one": "invalid"})
+                    self.assertLess(len(json.dumps(found)), 2000)
+
+    def test_two_adds_at_once_keep_both(self):
+        read = catalog._configured
+
+        def slow():
+            found = read()
+            time.sleep(0.5)
+            return found
+
+        fork = multiprocessing.get_context("fork")
+        with mock.patch("doughjo.catalog._configured", slow):
+            workers = [fork.Process(target=catalog.add, args=(name, {"type": "bundled"}))
+                       for name in ("one", "two")]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(30)
+        self.assertEqual({c["id"] for c in catalog.list()["catalogs"]},
+                         {"one", "two", "builtin"})
+
+    def test_a_conflict_is_reported_with_the_catalogue_named(self):
+        self.configure(("one", self.file_catalog("one", entry())),
+                       ("two", self.file_catalog("two", entry())))
+        self.assertTrue(catalog.find("boil-and-bake", "two")["conflict"])
 
 
 class GuideTest(CatalogCase):

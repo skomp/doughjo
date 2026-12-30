@@ -1,6 +1,8 @@
+import fcntl
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -8,8 +10,24 @@ from pathlib import Path
 from unittest import mock
 
 from doughjo import errors, gitsource
+from tests import CORE
 
 LIMITS = gitsource.Limits(max_files=50, max_bytes=10_000)
+
+
+def alive(pid):
+    try:
+        return "State:\tZ" not in Path(f"/proc/{pid}/status").read_text()
+    except (FileNotFoundError, ProcessLookupError):  # it may go while being looked at
+        return False
+
+
+def wait_for(condition, seconds=20):
+    until = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > until:
+            raise AssertionError("gave up waiting")
+        time.sleep(0.02)
 
 
 class GitCase(unittest.TestCase):
@@ -127,7 +145,7 @@ class CanonicalTest(GitCase):
         for given, expected in (("", "."), (".", "."), ("a/b/", "a/b"), ("./a", "a")):
             self.assertEqual(gitsource.check_path(given), expected)
         for path in ("..", "a/../b", "/a", "a\\b", "a\nb", "a@b", ".git", "a/.GIT/b",
-                     "a‮b", None):
+                     "a\u202eb", None):
             with self.subTest(path=path):
                 self.assertCode("invalid", gitsource.check_path, path)
 
@@ -242,6 +260,20 @@ class FetchExportTest(GitCase):
         self.crafted(repo, self.tree(repo, ("40000", "Dir", one), ("40000", "dir", two)))
         self.refuses(repo, "case")
 
+    def test_names_that_are_too_long(self):
+        for number, (needle, names) in enumerate((
+                ("255", ["n" * 300]), ("255", ["\u00e4" * 128]),
+                ("path", ["d" * 100, "e" * 100, "f" * 100]))):
+            with self.subTest(names=[len(n) for n in names]):
+                repo = self.repo(f"long{number}", {})
+                oid = self.git(repo, "hash-object", "-w", "--stdin", input=b"x")
+                mode = "100644"
+                for name in reversed(names):
+                    oid, mode = self.tree(repo, (mode, name, oid)), "40000"
+                self.crafted(repo, oid)
+                shutil.rmtree(self.cache, ignore_errors=True)
+                self.refuses(repo, needle)
+
     def test_limits_are_checked_before_content_is_read(self):
         many = self.repo("many", {f"f{n}.txt": "" for n in range(51)})
         big = self.repo("big", {"a.txt": "x" * 6000, "b.txt": "y" * 6000})
@@ -261,6 +293,68 @@ class FetchExportTest(GitCase):
         started = time.monotonic()
         self.refuses(repo, "files")
         self.assertLess(time.monotonic() - started, 30)
+
+
+class DamagedCacheTest(GitCase):
+    def setUp(self):
+        super().setUp()
+        self.cache = self.tmp / "cache.git"
+        self.source = self.repo("r", {"a.txt": "one", "d/b.txt": "two"})
+
+    def read(self, **kwargs):
+        def files(commit):
+            destination = Path(tempfile.mkdtemp(dir=self.tmp)) / "out"
+            gitsource.export(self.cache, commit, ".", destination, LIMITS)
+            return (destination / "a.txt").read_text()
+        return gitsource.use(self.url(self.source), "HEAD", self.cache, files, **kwargs)
+
+    def remove_object(self, spec):
+        """Unpack the cache and delete one object of it."""
+        oid = self.git(self.source, "rev-parse", spec)
+        for pack in (self.cache / "objects" / "pack").glob("*.pack"):
+            moved = self.tmp / pack.name
+            pack.rename(moved)
+            for other in pack.parent.glob(pack.stem + ".*"):
+                other.unlink()
+            self.git(self.cache, "unpack-objects", "-q", input=moved.read_bytes())
+            moved.unlink()
+        (self.cache / "objects" / oid[:2] / oid[2:]).unlink()
+
+    def test_a_missing_or_broken_object_is_fetched_again(self):
+        commit = self.git(self.source, "rev-parse", "HEAD")
+        for spec in ("HEAD:a.txt", "HEAD:d", "HEAD^{tree}", "HEAD"):
+            for pinned in (None, commit):
+                with self.subTest(spec=spec, pinned=bool(pinned)):
+                    shutil.rmtree(self.cache, ignore_errors=True)
+                    gitsource.fetch(self.url(self.source), "HEAD", self.cache)
+                    self.remove_object(spec)
+                    self.assertEqual(self.read(commit=pinned), (commit, "one"))
+                    self.assertEqual(
+                        gitsource.fetch(self.url(self.source), "HEAD", self.cache), commit)
+
+    def test_a_cache_that_is_no_repository_any_more_is_replaced(self):
+        gitsource.fetch(self.url(self.source), "HEAD", self.cache)
+        (self.cache / "config").write_text("[[[")
+        self.assertEqual(self.read()[1], "one")
+
+    def test_the_old_cache_stays_until_a_new_one_has_been_fetched(self):
+        commit = gitsource.fetch(self.url(self.source), "HEAD", self.cache)
+        self.remove_object("HEAD:a.txt")
+        self.source.rename(self.tmp / "unreachable")
+        error = self.assertCode("source_error", gitsource.fetch,
+                                self.url(self.source), "HEAD", self.cache)
+        self.assertEqual(error.details["status"], "unavailable")
+        self.assertTrue(gitsource.has_commit(self.cache, commit))
+        self.assertEqual(list(self.tmp.glob("cache.git.old*")), [])
+
+    def test_what_is_wrong_is_said_when_fetching_again_does_not_help(self):
+        def broken(commit):
+            raise errors.DoughjoError("corrupt", "object 1234 is unreadable")
+        with mock.patch("doughjo.gitsource.fetch", wraps=gitsource.fetch) as fetch:
+            error = self.assertCode("corrupt", gitsource.use, self.url(self.source), "HEAD",
+                                    self.cache, broken)
+        self.assertIn("object 1234", error.message)
+        self.assertIn("again", error.message)
 
 
 class GitEnvironmentTest(GitCase):
@@ -368,6 +462,96 @@ class GitEnvironmentTest(GitCase):
         self.assertIn("https://example.org/r broke", error.message)
         self.assertNotIn("hunter", error.message + str(error.details))
 
+    def test_the_wordings_of_a_refused_login(self):
+        for text in (
+                "fatal: unable to get password from user",
+                "fatal: unable to get username from user",
+                "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+                "fatal: could not read Password for 'https://u@github.com': No such device",
+                "fatal: Authentication failed for 'https://github.com/a/b.git/'",
+                "error: RPC failed; HTTP 401 curl 22 The requested URL returned error: 401",
+                "fatal: unable to access 'https://e/r/': The requested URL returned error: 403",
+                "error: RPC failed; HTTP 403 curl 22",
+                "git@github.com: Permission denied (publickey).",
+                "Host key verification failed.",
+                "Received disconnect: Too many authentication failures"):
+            with self.subTest(text=text):
+                self.assertEqual(gitsource._classify(text), "auth_failed")
+        self.assertEqual(gitsource._classify("Could not resolve host: e"), "unavailable")
+
+    def test_a_refused_login_says_what_is_needed(self):
+        self.fake_ssh("echo 'fatal: unable to get password from user' >&2; exit 128")
+        error = self.assertCode("source_error", gitsource.fetch,
+                                "git@example.invalid:r", "HEAD", self.cache)
+        self.assertEqual(error.details["status"], "auth_failed")
+        for needle in ("private", "login"):
+            self.assertIn(needle, error.message)
+
+    def test_control_and_direction_characters_of_a_server_are_not_passed_on(self):
+        self.fake_ssh("printf 'evil\\342\\200\\256txt\\302\\233\\033[2J\\n' >&2; exit 1")
+        error = self.assertCode("source_error", gitsource.fetch,
+                                "git@example.invalid:r", "HEAD", self.cache)
+        self.assertIn("evil\\u202etxt\\u009b\\u001b[2J", error.message)
+        for char in (0x202e, 0x9b, 0x1b):
+            self.assertNotIn(chr(char), error.message)
+
+    def test_ssh_never_forwards(self):
+        log = self.fake_ssh("exit 255")
+        self.assertCode("source_error", gitsource.fetch,
+                        "git@example.invalid:r", "HEAD", self.cache)
+        for needle in ("-o ForwardAgent=no", "-o ClearAllForwardings=yes"):
+            self.assertIn(needle, log.read_text())
+
+    def serve(self, repo, before):
+        """An SSH URL that serves ``repo`` through a fake ssh, which first runs ``before``."""
+        self.fake_ssh(f'{before}\nexec git-upload-pack "{repo}"')
+        return "git@example.invalid:r"
+
+    def test_a_child_that_ssh_leaves_behind_neither_delays_nor_blocks(self):
+        repo = self.repo("r", {"f.txt": "x"})
+        pid = self.tmp / "left.pid"
+        url = self.serve(repo, f'sleep 30 & echo $! >> "{pid}"')  # holds stderr and the lock
+        self.addCleanup(lambda: [os.kill(int(p), 9) for p in pid.read_text().split()
+                                 if alive(int(p))])
+        started = time.monotonic()
+        with mock.patch("doughjo.gitsource.TIMEOUT", 20):
+            for _ in range(2):
+                gitsource.fetch(url, "HEAD", self.cache)
+        self.assertLess(time.monotonic() - started, 15)
+
+    def test_the_cache_stays_locked_while_git_lives(self):
+        log = self.tmp / "git.pid"
+        self.fake_ssh(f'echo $$ > "{log}"; exec sleep 30')
+        child = subprocess.Popen(
+            [sys.executable, "-c", "import sys; from doughjo import gitsource; "
+             "gitsource.fetch('git@example.invalid:r', 'HEAD', sys.argv[1])", str(self.cache)],
+            env={**os.environ, "PYTHONPATH": str(CORE)}, stderr=subprocess.DEVNULL)
+        wait_for(lambda: log.exists() and log.read_text())
+        child.kill()  # nothing of doughjo can clean up now
+        child.wait()
+        sleeper = int(log.read_text())
+        self.addCleanup(lambda: alive(sleeper) and os.kill(sleeper, 9))
+        with open(f"{self.cache}.lock", "ab") as lock:
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with mock.patch("doughjo.gitsource.TIMEOUT", 0.2):
+            error = self.assertCode("source_error", gitsource.fetch,
+                                    "git@example.invalid:r", "HEAD", self.cache)
+        self.assertIn("in use", error.message)
+
+    def test_sha256(self):
+        with self.config.open("a") as handle:
+            handle.write("[init]\n\tdefaultObjectFormat = sha256\n")
+        usual = self.tmp / "repos" / "sha1"
+        self.git(self.tmp, "init", "--quiet", "--object-format=sha1", str(usual))
+        commit = self.commit(usual, {"f.txt": "x"})
+        self.assertEqual(gitsource.fetch(self.url(usual), "HEAD", self.cache), commit)
+        other = self.repo("sha256", {"f.txt": "x"})
+        self.assertEqual(len(self.git(other, "rev-parse", "HEAD")), 64)
+        error = self.assertCode("invalid", gitsource.fetch, self.url(other), "HEAD",
+                                self.tmp / "other.git")
+        self.assertIn("SHA-256", error.message)
+
     def test_long_hostile_text_is_redacted_quickly(self):
         for text in ("a" * 65_000, "://" * 20_000, "x://a?" * 10_000, "a:" * 30_000):
             started = time.monotonic()
@@ -384,12 +568,7 @@ class GitEnvironmentTest(GitCase):
         self.assertEqual(error.details["status"], "timeout")
         self.assertLess(time.monotonic() - started, 15)
         sleeper = int(pid.read_text())
-        for _ in range(100):
-            status = Path(f"/proc/{sleeper}/status")
-            if not status.exists() or "State:\tZ" in status.read_text():
-                return
-            time.sleep(0.05)
-        self.fail("the grandchild of git is still running")
+        wait_for(lambda: not alive(sleeper), 5)
 
 
 if __name__ == "__main__":

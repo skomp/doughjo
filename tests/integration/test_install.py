@@ -1,17 +1,22 @@
 import contextlib
+import fcntl
 import io
 import json
+import multiprocessing
 import os
 import shutil
+import signal
 import stat
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import catalog, cli, install
+from doughjo import catalog, cli, gitsource, install
 from tests import ROOT
 from tests.unit.test_catalog import CatalogCase, document, entry
+from tests.unit.test_gitsource import alive, wait_for
 
 FIXTURE = ROOT / "tests" / "fixtures" / "bundles" / "boil-and-bake"
 ID = "boil-and-bake"
@@ -234,6 +239,111 @@ class InstallTest(InstallCase):
         self.assertCode("not_found", install.check_update, self.root, ID)
 
 
+def _install_at_once(barrier, root, source, results):
+    seal = install._seal
+
+    def meet(directory):
+        seal(directory)
+        barrier.wait(30)  # both have seen that there is no snapshot yet
+
+    with mock.patch("doughjo.install._seal", meet):
+        try:
+            results.put(install.install(root, ID, trust_source=source)["reused"])
+        except BaseException as error:
+            results.put(repr(error))
+
+
+class WorkspaceFaultTest(InstallCase):
+    def test_two_installers_at_once(self):
+        _, source = self.published()
+        fork = multiprocessing.get_context("fork")
+        barrier, results = fork.Barrier(2), fork.Queue()
+        workers = [fork.Process(target=_install_at_once,
+                                args=(barrier, self.root, source, results)) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        answers = [results.get(timeout=60) for _ in workers]
+        for worker in workers:
+            worker.join(30)
+        self.assertEqual(sorted(answers, key=str), [False, True])
+        self.assertEqual(len(self.snapshots()), 1)
+        self.assertEqual(list(self.root.glob("bundles/.staging-*")), [])
+
+    def test_stale_staging_is_listed_under_the_lock(self):
+        stale = self.root / "bundles" / ".staging-gone"
+        stale.mkdir(parents=True)
+        flock = fcntl.flock
+
+        def finish_meanwhile(handle, how):
+            flock(handle, how)
+            shutil.rmtree(stale, ignore_errors=True)  # as another install would have done
+
+        with mock.patch("fcntl.flock", finish_meanwhile):
+            self.assertEqual(install.installed(self.root), [])
+
+    def test_staging_names_that_are_no_directories(self):
+        _, source = self.published()
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "kept").write_text("x")
+        bundles = self.root / "bundles"
+        bundles.mkdir()
+        os.symlink(outside, bundles / ".staging-link")
+        os.symlink(self.tmp / "nowhere", bundles / ".staging-dangling")
+        (bundles / ".staging-file").write_text("x")
+        self.assertEqual(install.installed(self.root), [])
+        self.assertEqual(list(bundles.glob(".staging-*")), [])
+        self.assertEqual((outside / "kept").read_text(), "x")
+        (bundles / ".staging-file").write_text("x")
+        self.install(source)
+
+    def test_links_in_the_place_of_the_workspace_are_refused(self):
+        _, source = self.published()
+        real = self.tmp / "real"
+        self.root.rename(real)
+        os.symlink(real, self.root)
+        for call in (lambda: self.install(source), lambda: install.installed(self.root),
+                     lambda: install.check_update(self.root, ID)):
+            self.assertCode("invalid", call)
+        self.assertEqual(list(real.iterdir()), [])
+        self.root.unlink()
+        # The directory above may be a link.
+        real.rename(self.root)
+        os.symlink(self.root.parent, self.tmp / "way")
+        self.root = self.tmp / "way" / ".doughjo"
+        (self.root / "bundles").mkdir()
+        os.symlink(self.tmp / "made", self.root / "bundles" / ".lock")
+        self.assertCode("invalid", self.install, source)
+        self.assertFalse((self.tmp / "made").exists())
+        (self.root / "bundles" / ".lock").unlink()
+        self.install(source)
+
+    def test_a_failed_rename_leaves_no_empty_directory(self):
+        _, source = self.published()
+        with mock.patch("os.rename", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(OSError):
+                self.install(source)
+        self.assertFalse((self.root / "bundles" / ID).exists())
+
+    def test_a_damaged_snapshot_names_the_directory_to_delete(self):
+        _, source = self.published()
+        self.install(source)
+        snapshot = self.root / "bundles" / ID / self.snapshots()[0]
+        target = snapshot / "content" / "instructions.md"
+        target.chmod(0o644)
+        target.write_text("changed")
+        error = self.assertCode("corrupt", self.install, source)
+        self.assertIn(f"delete the directory {snapshot}", error.message)
+        self.assertTrue(snapshot.is_dir())
+
+    def test_a_damaged_cache_does_not_stop_an_install(self):
+        repo, source = self.published()
+        cache = gitsource.cache_path(self.url(repo))
+        shutil.rmtree(cache / "objects")
+        self.assertEqual(self.install(source)["commit"], self.git(repo, "rev-parse", "HEAD"))
+        self.assertEqual(self.statuses(catalog.refresh()), {"mine": "fresh"})
+
+
 class UpdateTest(InstallCase):
     def change(self, repo):
         recipe = json.loads((repo / ID / "recipes" / "baseline.json").read_text())
@@ -293,6 +403,20 @@ class UpdateTest(InstallCase):
             install.load(self.root, ID, record["bundle"]["version"], record["bundle"]["digest"])
         self.assertTrue(install.check_update(self.root, ID)["up_to_date"])
 
+    def test_update_says_when_the_files_came_from_elsewhere(self):
+        repo, source = self.published()
+        other = self.tmp / "copy" / ID
+        shutil.copytree(FIXTURE, other)
+        (other / "instructions.md").write_text("Newer.")
+        self.configure(("local", self.file_catalog("c", entry(source={
+            "type": "local", "path": str(other)}))))
+        self.install(f"local:{other}")
+        self.configure(("mine", self.git_source(repo)))
+        self.install(source)
+        self.commit(repo, {f"{ID}/instructions.md": "Newer."})
+        done = install.update(self.root, ID, trust_source=source)
+        self.assertIn(f"local:{other}", done["warnings"][0])
+
     def test_an_update_to_another_bundle_is_invalid(self):
         repo, source = self.published()
         self.install(source)
@@ -337,6 +461,28 @@ class CliTest(InstallCase):
         self.assertEqual(self.run_cli("bundle", "check-update", ID)[1]["data"]["up_to_date"], True)
         self.assertEqual(self.run_cli("bundle", "update", ID, "--trust-source", source)[0], 0)
         self.assertEqual(self.run_cli("catalog", "remove", "mine")[0], 0)
+
+    def test_a_signal_ends_git_and_is_answered_in_json(self):
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=number.name):
+                log = self.tmp / f"{number.name}.pid"
+                fake = self.script(self.tmp / number.name / "ssh",
+                                   f'echo $$ > "{log}"; exec sleep 30\n')
+                self.configure(("mine", {"type": "git", "url": "git@example.invalid:r"}))
+                process = subprocess.Popen(
+                    [str(ROOT / "bin" / "doughjo"), "catalog", "refresh"],
+                    env={**os.environ, "GIT_SSH_COMMAND": str(fake)}, stdout=subprocess.PIPE)
+                wait_for(lambda: log.exists() and log.read_text())
+                process.send_signal(number)
+                out, _ = process.communicate(timeout=20)
+                sleeper = int(log.read_text())
+                self.addCleanup(lambda pid=sleeper: alive(pid) and os.kill(pid, 9))
+                self.assertNotEqual(process.returncode, 0)
+                self.assertGreater(process.returncode, 0)
+                answer = json.loads(out)
+                self.assertFalse(answer["ok"])
+                self.assertIn(number.name, answer["error"]["message"])
+                wait_for(lambda: not alive(sleeper), 5)
 
     def test_without_a_workspace(self):
         self.root.rmdir()

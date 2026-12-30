@@ -91,6 +91,7 @@ def check_recipe(recipe, workflow: dict, recipe_schema: dict, *, digest_required
     """
     report = _Report()
     if _supported(report, recipe, "recipe"):
+        _check_hidden(report, recipe, "recipe")
         _check_recipe(report, recipe, "recipe", set(_declared(workflow["steps"])),
                       set(_declared(workflow["preparations"])),
                       workflow["formula"], recipe_schema, digest_required)
@@ -162,7 +163,7 @@ class _Report:
 
 def _printable(name: str) -> str:
     """A file name as text that can be written out, whatever bytes it is made of."""
-    return os.fsencode(name).decode("utf-8", "backslashreplace")
+    return jsonio.visible(os.fsencode(name).decode("utf-8", "backslashreplace"))
 
 
 def _read_tree(root: Path, report):
@@ -223,8 +224,10 @@ def _read_tree(root: Path, report):
 
 
 def _file_problem(name: str, mode: int) -> str | None:
-    if _printable(name) != name:
+    if os.fsencode(name).decode("utf-8", "backslashreplace") != name:
         return "the file name is not UTF-8"
+    if jsonio.has_hidden(name):
+        return "the file name has hidden characters (control or text direction)"
     if stat.S_ISLNK(mode):
         return "is a symlink"
     if not stat.S_ISREG(mode):
@@ -239,8 +242,26 @@ def _file_problem(name: str, mode: int) -> str | None:
 # --- checkers --------------------------------------------------------------------------
 
 def _child(at: str, key) -> str:
-    token = str(key).replace("~", "~0").replace("/", "~1")
+    token = jsonio.visible(str(key)).replace("~", "~0").replace("/", "~1")
     return f"{at}/{token}" if "#" in at else f"{at}#/{token}"
+
+
+def _check_hidden(report, value, at):
+    """No text or key of a JSON value may hold characters that disguise what is shown."""
+    problem = "hidden characters (control or text direction)"
+    pending = [(value, at)]
+    while pending:
+        value, at = pending.pop()
+        if isinstance(value, str):
+            if jsonio.has_hidden(value, "\n\t"):
+                report.error(at, f"has {problem}")
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if jsonio.has_hidden(key):
+                    report.error(_child(at, key), f"the key has {problem}")
+                pending.append((item, _child(at, key)))
+        elif isinstance(value, list):
+            pending += [(item, _child(at, index)) for index, item in enumerate(value)]
 
 
 def _shown(value) -> str:
@@ -533,16 +554,22 @@ class _Reader:
     def json(self, name: str) -> tuple | None:
         """``(value,)``, so that a file holding ``null`` differs from an unreadable one."""
         try:
-            return (jsonio.decode(self.files[name], source=name),)
+            value = jsonio.decode(self.files[name], source=name)
         except DoughjoError as error:
             self.report.error(name, error.message)
             return None
+        _check_hidden(self.report, value, name)
+        return (value,)
 
     def text(self, name: str):
         try:
-            self.files[name].decode("utf-8")
+            content = self.files[name].decode("utf-8")
         except UnicodeDecodeError:
             self.report.error(name, "is not UTF-8")
+            return
+        # A byte order mark at the start is how some editors save a file.
+        if jsonio.has_hidden(content.removeprefix(chr(0xFEFF)), "\n\r\t"):
+            self.report.error(name, "has hidden characters (control or text direction)")
 
     def schema(self, name: str | None) -> dict | None:
         parsed = None if name is None else self.json(name)

@@ -8,6 +8,8 @@ with the ``commit`` of the catalogue for a bundle beside it, or ``{"type": "loca
 with the ``within`` and ``relative`` parts for a bundle beside a catalogue file.
 """
 
+import contextlib
+import fcntl
 import os
 import posixpath
 from datetime import datetime, timezone
@@ -22,6 +24,7 @@ VERSION = 1
 MAX_BYTES = 1024 * 1024
 MAX_WARNINGS = 50
 MAX_WARNING = 300
+MAX_FAILURE = 3000  # a failure message quotes what an author or a server wrote
 BUILTIN = Path(__file__).resolve().parents[2] / "catalogs" / "builtin.json"
 
 
@@ -108,6 +111,16 @@ def _store(catalogs) -> None:
     jsonio.write_atomic(config_path(), {"catalogs_version": VERSION, "catalogs": catalogs})
 
 
+@contextlib.contextmanager
+def _changing():
+    """Held while the configuration is read, changed and written back."""
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name("catalogs.lock"), "ab") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def list() -> dict:
     catalogs, stored = _configured()
     return {"catalogs": catalogs, "configured": stored}
@@ -115,29 +128,32 @@ def list() -> dict:
 
 def add(catalog_id: str, source: dict) -> dict:
     """Check and store a catalogue, then refresh it. A failed refresh keeps the entry."""
-    catalogs, _ = _configured()
     paths.check_id(catalog_id, "a catalogue id")
-    if any(item["id"] == catalog_id for item in catalogs):
-        raise DoughjoError("conflict", f"there is already a catalogue {catalog_id!r}")
     if isinstance(source, dict) and source.get("type") == "file":
         if isinstance(source.get("path"), str) and source["path"]:
             source = {**source, "path": os.path.abspath(os.path.expanduser(source["path"]))}
-    item = {"id": catalog_id, "source": _catalog_source(source)}
-    # The user's own catalogues come before the built-in one.
-    at = next((index for index, other in enumerate(catalogs)
-               if other["source"]["type"] == "bundled"), len(catalogs))
-    catalogs.insert(at, item)
-    _store(catalogs)
+    with _changing():
+        catalogs, _ = _configured()
+        if any(item["id"] == catalog_id for item in catalogs):
+            raise DoughjoError("conflict", f"there is already a catalogue {catalog_id!r}")
+        item = {"id": catalog_id, "source": _catalog_source(source)}
+        # The user's own catalogues come before the built-in one.
+        at = next((index for index, other in enumerate(catalogs)
+                   if other["source"]["type"] == "bundled"), len(catalogs))
+        catalogs.insert(at, item)
+        _store(catalogs)
     return {"catalog": item, "status": _answer(item, offline=False)[0]}
 
 
 def remove(catalog_id: str) -> dict:
-    catalogs, _ = _configured()
-    kept = [item for item in catalogs if item["id"] != catalog_id]
-    if len(kept) == len(catalogs):
-        raise DoughjoError("not_found", f"there is no catalogue {catalog_id!r}")
-    _store(kept)
-    _cache_file(catalog_id).unlink(missing_ok=True)
+    with _changing():
+        catalogs, _ = _configured()
+        kept = [item for item in catalogs if item["id"] != catalog_id]
+        if len(kept) == len(catalogs):
+            raise DoughjoError("not_found", f"there is no catalogue {catalog_id!r}")
+        _store(kept)
+    with contextlib.suppress(OSError):  # a cache that cannot be reached is not read either
+        _cache_file(catalog_id).unlink(missing_ok=True)
     return {"removed": catalog_id, "catalogs": kept}
 
 
@@ -163,8 +179,9 @@ def _fetch_git(item: dict) -> dict:
     source = item["source"]
     try:
         cache = gitsource.cache_path(source["url"])
-        commit = gitsource.fetch(source["url"], source["ref"], cache)
-        body = gitsource.read_file(cache, commit, source["path"], MAX_BYTES)
+        commit, body = gitsource.use(
+            source["url"], source["ref"], cache,
+            lambda commit: gitsource.read_file(cache, commit, source["path"], MAX_BYTES))
         # Only a usable catalogue replaces the cached one. Its text is kept as it came: written
         # out again, a deeply nested value would grow far beyond the limit.
         _parse(jsonio.decode(body, MAX_BYTES, "the catalogue"), item, commit)
@@ -174,10 +191,21 @@ def _fetch_git(item: dict) -> dict:
         kind = (error.details or {}).get("status", "invalid")
         # What the author now publishes is unusable: serving the old list would hide that.
         kept = {} if kind == "invalid" else _cached(item)
-        record = {**kept, "source": source,
-                  "failure": {"kind": kind, "message": error.message}}
-    jsonio.write_atomic(_cache_file(item["id"]), record)
+        record = {**kept, "source": source, "failure": _failure(kind, error.message)}
+    except OSError as error:
+        record = {**_cached(item), "source": source,
+                  "failure": _failure("unavailable", f"cannot read the repository: {error}")}
+    try:
+        jsonio.write_atomic(_cache_file(item["id"]), record)
+    except (OSError, DoughjoError) as error:
+        # Only what is cached can be installed from, so only that is listed.
+        record = {**_cached(item), "source": source,
+                  "failure": _failure("unavailable", f"cannot write the cache: {error}")}
     return record
+
+
+def _failure(kind: str, message: str) -> dict:
+    return {"kind": kind, "message": message[:MAX_FAILURE]}
 
 
 def _answer(item: dict, offline: bool) -> tuple:
@@ -207,7 +235,7 @@ def _answer(item: dict, offline: bool) -> tuple:
             usable = True
         except DoughjoError as error:
             kind = "unavailable" if error.code == "not_found" else "invalid"
-            report["failure"] = {"kind": kind, "message": error.message}
+            report["failure"] = _failure(kind, error.message)
     if report["failure"]:
         kind = report["failure"]["kind"]
         if usable:
@@ -221,6 +249,23 @@ _ENTRY_REQUIRED = {"id": bundle._id, "title": bundle._language_map, "version": b
                    "source": bundle._mapping}
 _ENTRY_OPTIONAL = {"description": bundle._text_or_map,
                    "subjects": bundle._list_of(bundle._string)}
+# What is shown beside the source a user is asked to trust, and what it may hold that is
+# invisible: a description may have lines.
+_DISPLAYED = (("title", ""), ("description", "\n"), ("subjects", ""))
+
+
+def _disguised(entry: dict, where: str) -> list:
+    """Problems with characters that would disguise what an entry shows."""
+    problems = []
+    for key, allowed in _DISPLAYED:
+        value = entry.get(key, [])
+        if isinstance(value, str):
+            texts = [value]
+        else:
+            texts = [*value.values()] if isinstance(value, dict) else value
+        if any(jsonio.has_hidden(text, allowed) for text in texts):
+            problems.append(f"{where}/{key}: has hidden characters (control or text direction)")
+    return problems
 
 
 def _location(source: dict, item: dict, commit) -> dict:
@@ -259,7 +304,7 @@ def _parse(document, item: dict, commit) -> tuple:
         refuse("is not a JSON object")
     version = document.get("catalog_version")
     if type(version) is not int or version != VERSION:
-        refuse(f"has catalog_version {version!r}; this version of doughjo reads {VERSION}")
+        refuse(f"has catalog_version {version!r:.80}; this version of doughjo reads {VERSION}")
     listed = document.get("bundles")
     if not isinstance(listed, type([])):
         refuse("has no list 'bundles'")
@@ -275,6 +320,7 @@ def _parse(document, item: dict, commit) -> tuple:
                          for key in raw if key not in known]
         bundle._fields(report, known, where, _ENTRY_REQUIRED, _ENTRY_OPTIONAL)
         problems = [f"{f['path']}: {f['message']}" for f in report.sorted()]
+        problems = problems or _disguised(known, where)
         if not problems:
             try:
                 location = _location(known["source"], item, commit)
@@ -340,8 +386,16 @@ def status() -> dict:
 
 
 def find(bundle_id: str, catalog_id: str | None = None) -> dict:
-    """The one entry for ``bundle_id``, from what is on disk."""
-    records, reports = _collect(True, catalog_id)
+    """The one entry for ``bundle_id``, from what is on disk.
+
+    All catalogues are read, so that ``conflict`` is true even when ``catalog_id`` names one.
+    """
+    records, reports = _collect(True)
+    if catalog_id is not None:
+        reports = [report for report in reports if report["id"] == catalog_id]
+        if not reports:
+            raise DoughjoError("not_found", f"there is no catalogue {catalog_id!r}")
+        records = [record for record in records if record["catalog"] == catalog_id]
     found = [record for record in records if record["id"] == bundle_id]
     if not found:
         unheard = [r for r in reports if r["failure"]]

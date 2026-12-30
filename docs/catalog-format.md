@@ -42,6 +42,10 @@ agrees to exactly that.
 | `description` | text or language map | no | what helps someone choose |
 | `subjects` | list of texts | no | topics |
 
+`title`, `description` and `subjects` may not hold control characters or characters that change
+the direction of text or cannot be seen; a `description` may have line breaks. No-break spaces,
+joiners and soft hyphens are fine.
+
 An entry with a fault is skipped with a warning and the others are still listed. A key that is
 not in this table is ignored with a warning. Two entries with one `id` in one file, a file that
 is not a JSON object with `catalog_version` 1 and a list `bundles`, or a file over 1 MiB make the
@@ -66,13 +70,18 @@ contain `@` or control characters. No URL, ref or path of an entry may contain `
 - **Ref:** a branch, a tag or a full commit hash. It may not contain whitespace, `..`, `:`, `^`,
   `~`, `?`, `*`, `[`, `\` or `@`, nor start with `-`, `+` or `/`, nor end with `/`.
 
+Repositories with SHA-256 object names are not supported. SSH runs without agent or port
+forwarding. If the local cache of a repository turns out damaged, it is thrown away and fetched
+again.
+
 A private repository works like a public one: Doughjo runs `git` with your SSH keys and
 credential helpers. It never asks for a password; a repository that needs one you have not
 stored reports `auth_failed`.
 
 A bundle in a repository is read straight from Git, never checked out. Every entry below its
 directory must be a plain file: a symlink, a submodule, an executable file, or two names that
-differ only in case refuse the whole bundle. The rules of the
+differ only in case refuse the whole bundle, as do a path of more than 255 characters and a name
+of more than 255 bytes. The rules of the
 [bundle format](bundle-format.md) apply to what is read.
 
 ## The source string
@@ -113,6 +122,8 @@ a tie-breaker: when two entries have one `id`, both show `conflict`, and `--cata
 one is meant.
 
 ## Installing and updating
+
+The workspace directory `.doughjo` may not be a symlink; the directory it is in may be one.
 
 ```sh
 doughjo bundle inspect ID [--catalog C]     # the entry and its source string; fetches nothing

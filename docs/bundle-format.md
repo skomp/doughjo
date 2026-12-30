@@ -27,7 +27,11 @@ harmless. Test what you publish, and say in the text what is untested.
   `LICENSE.md`, `LICENSE.txt`, `NOTICE`, `.gitignore` and `.gitattributes` are also allowed, with
   no warning. A `.git` directory or file at the top is ignored.
 - No symlinks, no executable files, no other special files. File names must be UTF-8.
-- All text is UTF-8.
+- All text is UTF-8. Neither a text or key in a JSON file, nor a Markdown or text file the
+  manifest names, nor a file name may hold control characters or characters that change the
+  direction of text or cannot be seen. Line breaks and tabs are fine inside texts and files (a
+  file may also use `\r\n` and start with a byte order mark), and so are no-break spaces,
+  joiners and soft hyphens.
 - At most 2000 files and directories together, 20 MiB in all, and 4 MiB per JSON file.
 - JSON is strict UTF-8: no comments, no `NaN` or `Infinity`, no key twice in one object.
   A number too large for a 64-bit float (such as `1e999`, or `1` with 400 zeros) is refused.

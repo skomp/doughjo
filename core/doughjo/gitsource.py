@@ -8,12 +8,14 @@ trying again. ``details["status"]`` is ``auth_failed``, ``unavailable``, ``timeo
 ``invalid``.
 """
 
+import contextlib
 import fcntl
 import hashlib
 import os
 import re
 import selectors
 import shlex
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -22,6 +24,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import bundle, jsonio
 from .errors import DoughjoError
 
 TIMEOUT = 60
@@ -29,6 +32,7 @@ CONNECT_TIMEOUT = 15
 MAX_URL = 2000
 MAX_OUTPUT = 8 * 1024 * 1024  # a listing; ends a tree that expands without end
 _MAX_ERROR_OUTPUT = 64 * 1024
+MAX_NAME_BYTES = 255  # of one part of a path, as file systems limit it
 
 _USER = r"[A-Za-z0-9_][A-Za-z0-9._-]*"
 _HOST = r"(?:[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])"
@@ -43,6 +47,10 @@ _KEPT_VARIABLES = (
     "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_EXEC_PATH",
     "GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH",
     "GIT_SSL_CERT", "GIT_SSL_KEY",
+)
+_SSH_OPTIONS = (
+    "BatchMode=yes", f"ConnectTimeout={CONNECT_TIMEOUT}", "ForwardAgent=no",
+    "ClearAllForwardings=yes",
 )
 _OPTIONS = (
     "core.hooksPath=/dev/null", "core.fsmonitor=false", "core.askPass=", "gc.auto=0",
@@ -125,6 +133,11 @@ def has_hidden_characters(text: str) -> bool:
     return any(char != " " and unicodedata.category(char)[0] in "CZ" for char in text)
 
 
+def _named(value) -> str:
+    """A refused value in a message; an author may have made it huge."""
+    return f"{value!r:.80}"
+
+
 def check_ref(ref: str) -> str:
     """``HEAD``, a branch, a tag or a full commit hash.
 
@@ -133,14 +146,14 @@ def check_ref(ref: str) -> str:
     if (not isinstance(ref, str) or not ref or len(ref) > 255 or " " in ref
             or has_hidden_characters(ref) or ref[0] in "-+/" or ref.endswith("/")
             or ".." in ref or SHELL_ACTIVE.intersection(ref) or any(char in ref for char in ":^~?*[@")):
-        raise DoughjoError("invalid", f"not a branch, tag or commit: {ref!r}",
+        raise DoughjoError("invalid", f"not a branch, tag or commit: {_named(ref)}",
                            {"status": "invalid"})
     return ref
 
 
 def check_path(path: str) -> str:
     """A directory or file inside a repository, ``.`` for its root."""
-    refusal = DoughjoError("invalid", f"not a path inside a repository: {path!r}",
+    refusal = DoughjoError("invalid", f"not a path inside a repository: {_named(path)}",
                            {"status": "invalid"})
     if (not isinstance(path, str) or len(path) > 1000 or path.startswith("/")
             or has_hidden_characters(path) or SHELL_ACTIVE.intersection(path) or "@" in path):
@@ -188,7 +201,7 @@ def _ssh_command(env: dict) -> str:
         command = os.fsdecode(configured.stdout).strip()
     if not command:
         command = shlex.quote(env["GIT_SSH"]) if env.get("GIT_SSH") else "ssh"
-    return f"{command} -o BatchMode=yes -o ConnectTimeout={CONNECT_TIMEOUT}"
+    return " ".join([command, *(f"-o {option}" for option in _SSH_OPTIONS)])
 
 
 class _Failed(Exception):
@@ -198,8 +211,13 @@ class _Failed(Exception):
         self.message = message
 
 
-def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT) -> bytes:
-    """The output of one Git command; ``_Failed`` if it does not succeed in time."""
+def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT,
+         held: int | None = None) -> bytes:
+    """The output of one Git command; ``_Failed`` if it does not succeed in time.
+
+    ``held`` is the descriptor of a lock that Git inherits, so that the lock lasts as long as
+    Git does even if this process is killed.
+    """
     argv = ["git"]
     for option in _OPTIONS:
         argv += ["-c", option]
@@ -216,16 +234,22 @@ def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT) -> bytes:
         # A session of its own: no terminal to ask at, and one group to kill.
         process = subprocess.Popen(
             argv + list(args), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env=env, cwd="/", start_new_session=True)
+            env=env, cwd="/", start_new_session=True,
+            pass_fds=() if held is None else (held,))
         try:
             with selectors.DefaultSelector() as selector:
                 selector.register(process.stdout, selectors.EVENT_READ, out)
                 selector.register(process.stderr, selectors.EVENT_READ, errors)
+                exited = None
                 while selector.get_map():
                     left = deadline - time.monotonic()
                     if left <= 0:
                         raise subprocess.TimeoutExpired(argv, TIMEOUT)
-                    for key, _ in selector.select(left):
+                    # Asked before reading: what Git wrote before it ended is then there.
+                    if exited is None and process.poll() is not None:
+                        exited = time.monotonic()
+                    events = selector.select(min(left, 0.05))
+                    for key, _ in events:
                         chunk = os.read(key.fd, 65536)
                         if not chunk:
                             selector.unregister(key.fileobj)
@@ -233,6 +257,9 @@ def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT) -> bytes:
                     if len(out) > max_output:
                         raise _Failed("invalid", "too many files or too much data to read")
                     del errors[:-_MAX_ERROR_OUTPUT]
+                    # A child that Git or SSH left behind may hold the pipes open for ever.
+                    if exited is not None and (not events or time.monotonic() - exited > 1):
+                        break
             process.wait(timeout=max(0, deadline - time.monotonic()))
         except BaseException as error:
             try:
@@ -247,20 +274,28 @@ def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT) -> bytes:
             process.stdout.close()
             process.stderr.close()
     if process.returncode:
-        text = redact(errors.decode("utf-8", "replace")).strip()
+        text = redact(errors.decode("utf-8", "replace")).replace("\r", "\n")
+        text = jsonio.visible(text, "\n\t").strip()
         raise _Failed(_classify(text), text[-2000:] or f"git exited with {process.returncode}")
     return bytes(out)
 
 
+# What Git, SSH and HTTP servers say when a login is missing or refused. Git is told never to
+# ask, so it reports that it could not.
+_LOGIN_FAILURES = (
+    "authentication failed", "could not read username", "could not read password",
+    "unable to get password from user", "unable to get username from user",
+    "terminal prompts disabled", "permission denied (", "host key verification failed",
+    "too many authentication failures", "returned error: 401", "returned error: 403",
+    "http 401", "http 403", "access denied", "invalid username or password",
+)
+
+
 def _classify(text: str) -> str:
     lowered = text.lower()
-    if any(sign in lowered for sign in (
-            "authentication failed", "could not read username", "could not read password",
-            "terminal prompts disabled", "permission denied (", "host key verification failed",
-            "returned error: 401", "returned error: 403", "access denied",
-            "invalid username or password")):
+    if any(sign in lowered for sign in _LOGIN_FAILURES):
         return "auth_failed"
-    if "transport" in lowered and "not allowed" in lowered:
+    if "transport" in lowered and "not allowed" in lowered or "mismatched algorithms" in lowered:
         return "invalid"
     return "unavailable"
 
@@ -271,34 +306,133 @@ def _error(failure: _Failed, what: str) -> DoughjoError:
     if "repository" in lowered and "not found" in lowered:
         message += ("\nEither the repository does not exist or you have no access to it: "
                     "a host such as GitHub gives this answer for both.")
+    elif failure.status == "auth_failed":
+        message += ("\nThe repository may be private. Git needs a working login for that host "
+                    "(an SSH key or a credential helper); try the same address with git.")
+    elif "mismatched algorithms" in lowered:
+        message = "the repository uses SHA-256 object names, which doughjo does not support"
     code = "invalid" if failure.status == "invalid" else "source_error"
     return DoughjoError(code, f"{what}: {message}", {"status": failure.status})
 
 
 # --- fetching and reading --------------------------------------------------------------
 
-def fetch(url: str, ref: str, cache_dir) -> str:
-    """Bring ``ref`` of ``url`` into the bare repository ``cache_dir``; the commit it is."""
+@contextlib.contextmanager
+def _locked(cache: Path):
+    """The lock of one cache repository; yields its descriptor, to be passed on to Git."""
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with open(f"{cache}.lock", "ab") as lock:
+        deadline = time.monotonic() + 3 * TIMEOUT  # as long as one fetch may take
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise _Failed("unavailable", "the cache is in use by another run of doughjo "
+                                  "or by a program that one left running") from None
+                time.sleep(0.05)
+        try:
+            yield lock.fileno()
+        finally:
+            # Said outright: a helper that Git left running still has the descriptor.
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _damaged(cache: Path, held: int | None = None) -> bool:
+    """Whether the cache itself is at fault: an object is missing or broken."""
+    if not cache.is_dir():
+        return False
+    try:
+        _git(f"--git-dir={cache}", "fsck", "--no-dangling", "--no-progress", held=held)
+    except _Failed as failure:
+        return failure.status != "timeout"
+    return False
+
+
+def _fetch_into(url: str, ref: str, cache: Path, held: int) -> str:
+    # The cache is ours alone while locked, so a lock of Git is left from a killed run.
+    for stale in cache.rglob("*.lock"):
+        stale.unlink(missing_ok=True)
+    local = f"refs/doughjo/{hashlib.sha256(ref.encode()).hexdigest()[:32]}"
+    # The format is stated: the user's configuration may prefer another for new repositories.
+    _git("init", "--quiet", "--bare", "--template=", "--object-format=sha1", "--", str(cache),
+         held=held)
+    _git(f"--git-dir={cache}", "fetch", "--quiet", "--no-tags", "--depth=1", "--force",
+         "--no-recurse-submodules", "--", url, f"+{ref}:{local}", held=held)
+    return _git(f"--git-dir={cache}", "rev-parse", "--verify", f"{local}^{{commit}}",
+                held=held).decode().strip()
+
+
+def _fetch_anew(url: str, ref: str, cache: Path, held: int) -> str:
+    """Fetch into an empty cache; the old one is given up only if that succeeds."""
+    old = cache.with_name(f"{cache.name}.old")
+    shutil.rmtree(old, ignore_errors=True)
+    if cache.is_dir():
+        cache.rename(old)
+    try:
+        commit = _fetch_into(url, ref, cache, held)
+    except BaseException:
+        if old.is_dir():
+            shutil.rmtree(cache, ignore_errors=True)
+            old.rename(cache)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    return commit
+
+
+def fetch(url: str, ref: str, cache_dir, *, afresh: bool = False) -> str:
+    """Bring ``ref`` of ``url`` into the bare repository ``cache_dir``; the commit it is.
+
+    A cache that turns out damaged is discarded and fetched once more; ``afresh`` discards it
+    to begin with.
+    """
     url, ref, cache = canonical(url), check_ref(ref), Path(cache_dir)
     what = f"cannot fetch {ref} of {url}"
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    local = f"refs/doughjo/{hashlib.sha256(ref.encode()).hexdigest()[:32]}"
-    with open(f"{cache}.lock", "ab") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        # The cache is ours alone while locked, so a lock of Git is left from a killed run.
-        for stale in cache.rglob("*.lock"):
-            stale.unlink(missing_ok=True)
-        try:
-            _git("init", "--quiet", "--bare", "--template=", "--", str(cache))
-            _git(f"--git-dir={cache}", "fetch", "--quiet", "--no-tags", "--depth=1", "--force",
-                 "--no-recurse-submodules", "--", url, f"+{ref}:{local}")
-            commit = _git(f"--git-dir={cache}", "rev-parse", "--verify",
-                          f"{local}^{{commit}}").decode().strip()
-        except _Failed as failure:
-            raise _error(failure, what) from None
+    try:
+        with _locked(cache) as held:
+            if afresh:
+                commit = _fetch_anew(url, ref, cache, held)
+            else:
+                try:
+                    commit = _fetch_into(url, ref, cache, held)
+                except _Failed as failure:
+                    if failure.status == "timeout" or not _damaged(cache, held):
+                        raise
+                    commit = _fetch_anew(url, ref, cache, held)
+    except _Failed as failure:
+        raise _error(failure, what) from None
+    except OSError as error:
+        raise _error(_Failed("unavailable", f"cannot use the cache: {error}"), what) from None
     if _COMMIT.fullmatch(ref) and commit != ref:
         raise DoughjoError("invalid", f"{what}: it is not that commit", {"status": "invalid"})
     return commit
+
+
+def use(url: str, ref: str, cache_dir, read, commit: str | None = None) -> tuple:
+    """``(commit, read(commit))`` out of the cache of ``url``.
+
+    ``ref`` is fetched unless a ``commit`` is asked for, which is fetched only if the cache
+    lacks it. If reading shows the cache to be damaged, it is fetched anew and read once more.
+    """
+    cache, pinned = Path(cache_dir), commit
+    if pinned is None:
+        commit = fetch(url, ref, cache)
+    elif not has_commit(cache, pinned):
+        fetch(url, pinned, cache)
+    try:
+        return commit, read(commit)
+    except DoughjoError as error:
+        if error.code != "corrupt" and not _damaged(cache):
+            raise
+    commit = fetch(url, pinned or ref, cache, afresh=True)
+    try:
+        return commit, read(commit)
+    except DoughjoError as error:
+        if error.code != "corrupt":
+            raise
+        raise DoughjoError("corrupt", "the repository is still unreadable after fetching it "
+                           f"again: {error.message}") from None
 
 
 def has_commit(cache_dir, commit: str) -> bool:
@@ -307,6 +441,13 @@ def has_commit(cache_dir, commit: str) -> bool:
     except _Failed:
         return False
     return True
+
+
+def _size(text) -> int:
+    try:
+        return int(text)
+    except ValueError:  # "BAD": the object is missing or broken
+        raise DoughjoError("corrupt", "the cache lacks an object or holds a broken one") from None
 
 
 def _listing(cache_dir, commit: str, directory: str) -> list:
@@ -335,7 +476,7 @@ def _listing(cache_dir, commit: str, directory: str) -> list:
         facts, _, path = record.partition(b"\t")
         mode, kind, oid, size = facts.split()
         entries.append((mode.decode(), kind.decode(), oid.decode(),
-                        None if size == b"-" else int(size), path))
+                        None if size == b"-" else _size(size), path))
     return entries
 
 
@@ -379,6 +520,10 @@ def _checked_files(entries: list, limits: Limits) -> list:
         if (any(part in ("", ".", "..") or part.casefold() == ".git" for part in parts)
                 or "\\" in path or has_hidden_characters(path)):
             refuse(path, "has a path that is not allowed")
+        if len(path) > bundle.MAX_PATH:
+            refuse(f"{path[:60]}...", f"has a path of more than {bundle.MAX_PATH} characters")
+        if any(len(part.encode()) > MAX_NAME_BYTES for part in parts):
+            refuse(f"{path[:60]}...", f"has a name of more than {MAX_NAME_BYTES} bytes")
         for length in range(1, len(parts) + 1):
             name = "/".join(parts[:length])
             is_file = length == len(parts)
@@ -434,8 +579,8 @@ def read_file(cache_dir, commit: str, path: str, max_bytes: int) -> bytes:
         if mode != "100644":
             raise DoughjoError("invalid", f"{path!r} {_MODES.get(mode, 'is not a plain file')}",
                                {"status": "invalid"})
-        if int(size) > max_bytes:
+        if _size(size) > max_bytes:
             raise DoughjoError("invalid", f"{path!r} is larger than {max_bytes} bytes",
                                {"status": "invalid"})
-        return _read_blobs(cache_dir, {oid: int(size)})[oid]
+        return _read_blobs(cache_dir, {oid: _size(size)})[oid]
     raise DoughjoError("invalid", f"there is no file {path!r} at {commit}", {"status": "invalid"})

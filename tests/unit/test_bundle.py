@@ -1,0 +1,579 @@
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from doughjo import bundle, cli, errors
+from tests import ROOT
+
+FIXTURES = ROOT / "tests" / "fixtures" / "bundles"
+MANIFEST = "bundle.json"
+WORKFLOW = "workflows/main.json"
+RECIPE = "recipes/baseline.json"
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tmp = Path(temp.name)
+
+    def copy(self, name="boil-and-bake"):
+        self.root = self.tmp / name
+        shutil.copytree(FIXTURES / name, self.root)
+        return self.root
+
+    def read(self, name):
+        return json.loads((self.root / name).read_text(encoding="utf-8"))
+
+    def write(self, name, value):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(value, bytes):
+            path.write_bytes(value)
+        else:
+            path.write_text(value if isinstance(value, str) else json.dumps(value),
+                            encoding="utf-8")
+
+    def edit(self, name, change):
+        value = self.read(name)
+        change(value)
+        self.write(name, value)
+
+    def assertFindings(self, *expected, level="error"):
+        """Exactly these findings, each a (path, part of the message) pair, in this order."""
+        found = bundle.validate(self.root)
+        self.assertEqual([(f["level"], f["path"]) for f in found],
+                         [(level, path) for path, _ in expected], found)
+        for finding, (_, needle) in zip(found, expected):
+            self.assertIn(needle, finding["message"])
+
+
+class FixtureTest(Base):
+    def test_both_fixtures_have_no_findings(self):
+        for name in ("boil-and-bake", "no-bake"):
+            with self.subTest(name=name):
+                self.assertEqual(bundle.validate(FIXTURES / name), [])
+
+    def test_load(self):
+        loaded = bundle.load(FIXTURES / "boil-and-bake")
+        self.assertEqual(loaded.manifest["id"], "boil-and-bake")
+        self.assertEqual([s["id"] for s in loaded.workflow["steps"]],
+                         ["prepare", "prove", "boil", "bake", "cool"])
+        self.assertEqual([r["id"] for r in loaded.recipes], ["baseline"])
+        self.assertEqual(loaded.recipe_schema["required"], ["boil_seconds"])
+        self.assertEqual(loaded.evaluation_schema["required"], ["chew"])
+        self.assertEqual(len(loaded.profile_questions["questions"]), 3)
+        self.assertEqual(loaded.digest, bundle.tree_digest(FIXTURES / "boil-and-bake"))
+        self.assertEqual(loaded.root, (FIXTURES / "boil-and-bake").resolve())
+
+    def test_load_without_profile_questions(self):
+        loaded = bundle.load(FIXTURES / "no-bake")
+        self.assertIsNone(loaded.profile_questions)
+        self.assertEqual(loaded.workflow["formula"], "none")
+
+    def test_load_raises_with_every_finding(self):
+        self.copy()
+        self.edit(MANIFEST, lambda m: m.update(version="1", id="No"))
+        with self.assertRaises(errors.DoughjoError) as caught:
+            bundle.load(self.root)
+        self.assertEqual(caught.exception.code, "invalid")
+        self.assertEqual(caught.exception.details, bundle.validate(self.root))
+        self.assertEqual([f["path"] for f in caught.exception.details],
+                         ["bundle.json#/id", "bundle.json#/version"])
+
+    def test_a_path_that_is_no_directory(self):
+        for call in (bundle.validate, bundle.load, bundle.tree_digest):
+            for path in (self.tmp / "absent", FIXTURES / "no-bake" / MANIFEST):
+                with self.subTest(call=call.__name__, path=path):
+                    with self.assertRaises(errors.DoughjoError) as caught:
+                        call(path)
+                    self.assertEqual(caught.exception.code, "not_found")
+
+
+class ManifestTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def test_missing_en(self):
+        self.edit(MANIFEST, lambda m: m.update(name={"de": "Nur deutsch"}))
+        self.assertFindings(("bundle.json#/name", "'en'"))
+
+    def test_text_that_must_be_a_language_map(self):
+        self.edit(MANIFEST, lambda m: m.update(name="plain"))
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(instruction="plain"))
+        self.edit(WORKFLOW, lambda w: w["steps"][1].update(title={"en": " "}))
+        self.assertFindings(("bundle.json#/name", "language map"),
+                            (f"{WORKFLOW}#/steps/0/instruction", "language map"),
+                            (f"{WORKFLOW}#/steps/1/title/en", "text"))
+
+    def test_missing_file(self):
+        self.edit(MANIFEST, lambda m: m.update(knowledge=["knowledge/basics.md",
+                                                          "knowledge/gone.md"]))
+        self.assertFindings(("bundle.json#/knowledge/1", "no such file"))
+
+    def test_escape_from_the_bundle(self):
+        (self.tmp / "outside.md").write_text("x", encoding="utf-8")
+        for ref in ("../outside.md", str(self.tmp / "outside.md")):
+            with self.subTest(ref=ref):
+                self.edit(MANIFEST, lambda m: m.update(coach_instructions=ref))
+                found = bundle.validate(self.root)
+                self.assertEqual([f["path"] for f in found if f["level"] == "error"],
+                                 ["bundle.json#/coach_instructions"])
+                self.assertIn("plain relative path", found[0]["message"])
+
+    def test_wrong_file_type_for_a_key(self):
+        self.edit(MANIFEST, lambda m: m.update(coach_instructions="schemas/recipe.json",
+                                               knowledge=["knowledge/basics.md",
+                                                          "instructions.md"]))
+        self.assertFindings(("bundle.json#/coach_instructions", ".md or .txt"))
+
+    def test_text_that_is_not_utf8(self):
+        self.write("knowledge/basics.md", b"\xfc")
+        self.assertFindings(("knowledge/basics.md", "UTF-8"))
+
+    def test_json_that_cannot_be_parsed(self):
+        self.write("schemas/recipe.json", "{")
+        self.assertFindings(("schemas/recipe.json", "not valid JSON"))
+
+    def test_missing_manifest(self):
+        (self.root / MANIFEST).unlink()
+        self.assertFindings((MANIFEST, "missing"))
+
+    def test_missing_and_unknown_keys(self):
+        def change(manifest):
+            manifest["knowlege"] = manifest.pop("knowledge")
+            manifest["extra"] = 1
+        self.edit(MANIFEST, change)
+        found = [(f["path"], f["message"]) for f in bundle.validate(self.root)
+                 if f["level"] == "error"]
+        self.assertEqual([path for path, _ in found],
+                         ["bundle.json#/extra", "bundle.json#/knowledge",
+                          "bundle.json#/knowlege"])
+        self.assertNotIn("did you mean", found[0][1])
+        self.assertIn("required", found[1][1])
+        self.assertIn("did you mean 'knowledge'", found[2][1])
+
+    def test_identifier_and_version(self):
+        for version in ("1", "1.2", "v1.2.3", "01.2.3", "1.2.3 ", 1):
+            with self.subTest(version=version):
+                self.edit(MANIFEST, lambda m: m.update(version=version))
+                self.edit(RECIPE, lambda r: r["bundle"].update(version=version))
+                self.assertIn("bundle.json#/version",
+                              [f["path"] for f in bundle.validate(self.root)])
+        self.edit(MANIFEST, lambda m: m.update(version="1.2.3-rc.1+build.5"))
+        self.edit(RECIPE, lambda r: r["bundle"].update(version="1.2.3-rc.1+build.5"))
+        self.assertFindings()
+
+    def test_unsupported_schema_version(self):
+        for version in (2, "1", True, 1.0):
+            with self.subTest(version=version):
+                self.edit(MANIFEST, lambda m: m.update(schema_version=version, added_later=1))
+                self.assertFindings(("bundle.json#/schema_version", "unsupported"))
+
+    def test_unsupported_schema_version_of_other_files(self):
+        self.edit(WORKFLOW, lambda w: w.update(schema_version=2, added_later=1))
+        self.edit(RECIPE, lambda r: r.update(schema_version=2, added_later=1))
+        self.edit("profile-questions.json", lambda q: q.update(schema_version=2))
+        self.assertFindings(("profile-questions.json#/schema_version", "unsupported"),
+                            (f"{RECIPE}#/schema_version", "unsupported"),
+                            (f"{WORKFLOW}#/schema_version", "unsupported"))
+
+    def test_a_schema_outside_the_subset(self):
+        self.write("schemas/evaluation.json", {"oneOf": []})
+        self.assertFindings(("schemas/evaluation.json", "oneOf"))
+
+    def test_profile_questions(self):
+        def change(value):
+            questions = value["questions"]
+            del questions[2]["options"]
+            questions[1]["options"] = [{"id": "a", "title": {"en": "A"}}]
+            questions[0]["kind"] = "date"
+            questions.append(dict(questions[1], options=[], kind="choice"))
+        self.edit("profile-questions.json", change)
+        at = "profile-questions.json#/questions"
+        self.assertFindings((f"{at}/0/kind", "one of"), (f"{at}/1/options", "only"),
+                            (f"{at}/2/options", "needs"), (f"{at}/3/id", "used twice"),
+                            (f"{at}/3/options", "empty"))
+
+
+class TreeTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def assertNeverOpened(self, name):
+        real = os.open
+
+        def guarded(path, *args, **kwargs):
+            self.assertNotEqual(Path(path).name, name)
+            return real(path, *args, **kwargs)
+
+        return mock.patch("os.open", guarded)
+
+    def test_symlinked_file(self):
+        (self.root / "knowledge/link.md").symlink_to(self.root / "instructions.md")
+        with self.assertNeverOpened("link.md"):
+            self.assertFindings(("knowledge/link.md", "symlink"))
+
+    def test_symlinked_directory(self):
+        shutil.move(self.root / "knowledge", self.tmp / "elsewhere")
+        (self.root / "knowledge").symlink_to(self.tmp / "elsewhere")
+        self.assertFindings(("bundle.json#/knowledge/0", "symlink"), ("knowledge", "symlink"))
+
+    def test_executable_file(self):
+        (self.root / "instructions.md").chmod(0o744)
+        with self.assertNeverOpened("instructions.md"):
+            self.assertFindings(("instructions.md", "executable"))
+
+    def test_disallowed_extension(self):
+        for name in ("tests/run.py", "LICENSE", "photo.JPG", ".gitignore"):
+            self.write(name, "x")
+        self.assertFindings((".gitignore", "not allowed"), ("LICENSE", "not allowed"),
+                            ("photo.JPG", "not allowed"), ("tests/run.py", "not allowed"))
+
+    def test_special_file(self):
+        os.mkfifo(self.root / "pipe.md")
+        with self.assertNeverOpened("pipe.md"):
+            self.assertFindings(("pipe.md", "not a regular file"))
+
+    def test_name_that_is_not_utf8(self):
+        with open(os.path.join(os.fsencode(self.root), b"\xfc.md"), "wb"):
+            pass
+        found = bundle.validate(self.root)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("UTF-8", found[0]["message"])
+        json.dumps(found).encode("utf-8")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_what_cannot_be_read_is_a_finding(self):
+        for name, mode in (("knowledge", 0o600), ("knowledge", 0), ("instructions.md", 0)):
+            with self.subTest(name=name, mode=mode):
+                shutil.rmtree(self.root)
+                self.copy()
+                before = (self.root / name).stat().st_mode
+                (self.root / name).chmod(mode)
+                try:
+                    found = bundle.validate(self.root)
+                finally:
+                    (self.root / name).chmod(before)
+                self.assertIn("cannot be read", " ".join(f["message"] for f in found))
+
+    def test_too_many_files(self):
+        with mock.patch.object(bundle, "MAX_FILES", 3), self.assertNeverOpened(MANIFEST):
+            self.assertFindings((".", "more than 3 files"))
+
+    def test_too_many_bytes(self):
+        size = sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file())
+        with mock.patch.object(bundle, "MAX_BYTES", size):
+            self.assertFindings()
+        with mock.patch.object(bundle, "MAX_BYTES", size - 1), self.assertNeverOpened(MANIFEST):
+            self.assertFindings((".", "larger than"))
+
+    def test_the_limits(self):
+        self.assertEqual((bundle.MAX_FILES, bundle.MAX_BYTES), (2000, 20 * 1024 * 1024))
+
+    def test_unused_files_are_warnings(self):
+        self.write("knowledge/forgotten.md", "x")
+        for name in ("examples/old.md", "tests/case.json"):
+            self.write(name, "x")
+        self.assertFindings(("knowledge/forgotten.md", "not named"), level="warning")
+        self.assertEqual(bundle.load(self.root).manifest["id"], "boil-and-bake")
+
+    def test_a_git_directory_at_the_top_is_not_part_of_the_bundle(self):
+        before = bundle.tree_digest(self.root)
+        self.write(".git/hooks/pre-commit", "x")
+        (self.root / ".git/hooks/pre-commit").chmod(0o755)
+        self.assertFindings()
+        self.assertEqual(bundle.tree_digest(self.root), before)
+
+
+class DigestTest(Base):
+    def test_form(self):
+        self.root = self.tmp
+        self.write("b.md", "two")
+        self.write("a/c.md", "one")
+        self.write("a-b.md", "three")
+        records = b"".join(
+            name + b"\0" + hashlib.sha256(body).hexdigest().encode("ascii") + b"\n"
+            for name, body in ((b"a-b.md", b"three"), (b"a/c.md", b"one"), (b"b.md", b"two")))
+        self.assertEqual(bundle.tree_digest(self.root), hashlib.sha256(records).hexdigest())
+
+    def test_changes_with_content_and_name_but_not_with_time(self):
+        self.copy()
+        first = bundle.tree_digest(self.root)
+        os.utime(self.root / "instructions.md", (0, 0))
+        self.assertEqual(bundle.tree_digest(self.root), first)
+        (self.root / "knowledge/basics.md").rename(self.root / "knowledge/other.md")
+        renamed = bundle.tree_digest(self.root)
+        self.assertNotEqual(renamed, first)
+        self.write("knowledge/other.md", "changed")
+        self.assertNotEqual(bundle.tree_digest(self.root), renamed)
+
+    def test_refuses_a_tree_it_cannot_vouch_for(self):
+        self.copy()
+        (self.root / "link.md").symlink_to("instructions.md")
+        with self.assertRaises(errors.DoughjoError) as caught:
+            bundle.tree_digest(self.root)
+        self.assertEqual(caught.exception.code, "invalid")
+        self.assertEqual(caught.exception.details[0]["path"], "link.md")
+
+
+class WorkflowTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def assertStep(self, index, change, key, needle):
+        self.edit(WORKFLOW, lambda w: change(w["steps"][index]))
+        self.assertFindings((f"{WORKFLOW}#/steps/{index}/{key}", needle))
+
+    def test_unknown_phase(self):
+        self.assertStep(2, lambda s: s.update(phase="frying"), "phase", "no phase 'frying'")
+
+    def test_phase_order(self):
+        self.assertStep(2, lambda s: s.update(phase="preparing"), "phase", "before")
+
+    def test_duplicate_step_id(self):
+        self.edit(WORKFLOW, lambda w: w["steps"].insert(1, dict(w["steps"][0])))
+        self.assertFindings((f"{WORKFLOW}#/steps/1/id", "used twice"))
+
+    def test_step_and_preparation_share_their_ids(self):
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(id="boil"))
+        self.assertFindings((f"{WORKFLOW}#/preparations/0/id", "used twice"))
+
+    def test_preparation_after_its_step(self):
+        at = f"{WORKFLOW}#/preparations/0/start_at"
+        for start in ({"step": "bake", "offset_minutes": 0},
+                      {"step": "boil", "offset_minutes": 1}):
+            with self.subTest(start=start):
+                self.edit(WORKFLOW, lambda w: w["preparations"][0].update(start_at=start))
+                self.assertFindings((at, "after the step"))
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(
+            start_at={"step": "boil", "offset_minutes": 0}))
+        self.assertFindings()
+
+    def test_preparation_naming_unknown_steps(self):
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(
+            before_step="fry", start_at={"step": "heat-oven", "offset_minutes": -1}))
+        at = f"{WORKFLOW}#/preparations/0"
+        self.assertFindings((f"{at}/before_step", "no step 'fry'"),
+                            (f"{at}/start_at/offset_minutes", "at least 0"),
+                            (f"{at}/start_at/step", "no step 'heat-oven'"))
+
+    def test_duration_order(self):
+        for duration in ({"min": 5, "max": 4}, {"min": 5, "max": 9, "earliest": 6},
+                         {"min": -1, "max": 4}, {"min": 1, "max": 4, "earliest": -1}):
+            with self.subTest(duration=duration):
+                self.edit(WORKFLOW, lambda w: w["steps"][0].update(duration_minutes=duration))
+                found = bundle.validate(self.root)
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0]["path"].startswith(
+                    f"{WORKFLOW}#/steps/0/duration_minutes"), found)
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(
+            duration_minutes={"min": 0, "max": 0, "earliest": 0}))
+        self.assertFindings()
+
+    def test_undefined_measurement_and_operation(self):
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(operation="fry",
+                                                           measurements=["colour"]))
+        at = f"{WORKFLOW}#/steps/0"
+        self.assertFindings((f"{at}/measurements/0", "no measurement 'colour'"),
+                            (f"{at}/operation", "no operation 'fry'"))
+
+    def test_unknown_key_is_suggested(self):
+        self.assertStep(0, lambda s: s.update(pasive=True), "pasive", "did you mean 'passive'")
+
+    def test_value_types(self):
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(
+            passive=1, equipment="bowl", settings={"temperature_c": "hot"}))
+        at = f"{WORKFLOW}#/steps/0"
+        self.assertFindings((f"{at}/equipment", "list"), (f"{at}/passive", "true or false"),
+                            (f"{at}/settings/temperature_c", "number"))
+
+    def test_measurement_limits_and_formula(self):
+        self.edit(WORKFLOW, lambda w: w["measurements"]["mass"].update(maximum=-1))
+        self.edit(WORKFLOW, lambda w: w.update(formula="ratio"))
+        self.assertFindings((f"{WORKFLOW}#/formula", "one of"),
+                            (f"{WORKFLOW}#/measurements/mass", "minimum"))
+
+    def test_empty_lists(self):
+        self.edit(WORKFLOW, lambda w: w.update(steps=[], preparations=[], phases=[]))
+        self.assertFindings((f"{WORKFLOW}#/phases", "empty"), (f"{WORKFLOW}#/steps", "empty"))
+
+
+class RecipeTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def assertRecipe(self, change, *expected):
+        self.edit(RECIPE, change)
+        self.assertFindings(*((f"{RECIPE}#{pointer}", needle) for pointer, needle in expected))
+
+    def test_unknown_step(self):
+        self.assertRecipe(lambda r: r.update(step_overrides={"fry": {}}),
+                          ("/step_overrides/fry", "no step 'fry'"))
+
+    def test_step_override(self):
+        good = {"instruction": {"en": "x"}, "duration_minutes": {"min": 1, "max": 2},
+                "settings": {"temperature_c": 200}}
+        self.assertRecipe(lambda r: r.update(step_overrides={"bake": good}))
+        self.assertRecipe(
+            lambda r: r.update(step_overrides={"bake": {"title": {"en": "x"}}}),
+            ("/step_overrides/bake/title", "unknown key"))
+
+    def test_formula_against_the_bundle_schema(self):
+        self.assertRecipe(lambda r: r.update(formula={"boil_seconds": 5, "oil": 1}),
+                          ("/formula/boil_seconds", "at least 10"),
+                          ("/formula/oil", "not allowed"))
+
+    def test_bundle_reference(self):
+        self.assertRecipe(
+            lambda r: r["bundle"].update(id="other", version="9.9.9", digest="0" * 64),
+            ("/bundle/digest", "leave it out"), ("/bundle/id", "boil-and-bake"),
+            ("/bundle/version", "0.1.0"))
+
+    def test_plain_strings_are_allowed_where_people_write(self):
+        def change(recipe):
+            recipe.update(title="Meins", goal="Knusprig", hypothesis="Mehr Wasser")
+            recipe["ingredients"][0]["name"] = "Mehl"
+        self.assertRecipe(change)
+        self.assertRecipe(lambda r: r.update(title="", changes=["x"]),
+                          ("/changes/0", "language map"), ("/title", "text"))
+
+    def test_envelope_values(self):
+        def change(recipe):
+            recipe.update(revision=0, status="done", pieces={"count": 0, "target_mass_g": 0},
+                          surprise=1)
+            recipe["ingredients"][0].update(mass_g=-1, optional="no", gram=1)
+        self.assertRecipe(
+            change,
+            ("/ingredients/0/gram", "unknown key"), ("/ingredients/0/mass_g", "at least 0"),
+            ("/ingredients/0/optional", "true or false"), ("/pieces/count", "at least 1"),
+            ("/pieces/target_mass_g", "greater than 0"), ("/revision", "at least 1"),
+            ("/status", "one of"), ("/surprise", "unknown key"))
+
+    def test_parent_revision(self):
+        self.assertRecipe(lambda r: r.update(revision=2, parent_revision=1))
+        self.assertRecipe(lambda r: r.update(parent_revision=2),
+                          ("/parent_revision", "earlier"))
+
+    def test_duplicate_ingredient(self):
+        self.assertRecipe(lambda r: r["ingredients"][1].update(id="flour"),
+                          ("/ingredients/1/id", "used twice"))
+
+    def test_a_percentage_formula_needs_flour(self):
+        self.assertRecipe(lambda r: r["ingredients"][0].update(role="meal"),
+                          ("/ingredients", "'flour'"))
+
+    def test_two_recipes_with_one_identity(self):
+        self.write("recipes/copy.json", self.read(RECIPE))
+        self.edit(MANIFEST, lambda m: m.update(baseline_recipes=[RECIPE, "recipes/copy.json"]))
+        self.assertFindings(("recipes/copy.json#/id", "used twice"))
+
+
+class AllFaultsTest(Base):
+    def test_every_fault_is_reported_in_one_run_sorted_by_path(self):
+        self.copy()
+        self.edit(MANIFEST, lambda m: m.update(name={}))
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(phase="x"))
+        self.edit(RECIPE, lambda r: r.update(formula={}))
+        self.write("schemas/evaluation.json", "[")
+        self.write("run.sh", "x")
+        self.write("extra.md", "x")
+        paths = ["bundle.json#/name", "extra.md", f"{RECIPE}#/formula/boil_seconds", "run.sh",
+                 "schemas/evaluation.json", f"{WORKFLOW}#/steps/0/phase"]
+        self.assertEqual([f["path"] for f in bundle.validate(self.root)], paths)
+
+    def test_no_value_of_any_type_makes_validate_raise(self):
+        junk = (None, True, -1, 10**400, "../a\0b", "x" * 300, [None], {"x": []})
+
+        def places(value, trail=()):
+            yield trail
+            items = value.items() if isinstance(value, dict) else (
+                enumerate(value) if isinstance(value, list) else ())
+            for key, item in items:
+                yield from places(item, trail + (key,))
+
+        self.copy()
+        for name in sorted(p.relative_to(self.root).as_posix()
+                           for p in self.root.rglob("*.json")):
+            original = (self.root / name).read_text(encoding="utf-8")
+            for trail in places(json.loads(original)):
+                for bad in junk:
+                    value = json.loads(original)
+                    if trail:
+                        parent = value
+                        for key in trail[:-1]:
+                            parent = parent[key]
+                        parent[trail[-1]] = bad
+                    else:
+                        value = bad
+                    self.write(name, value)
+                    try:
+                        found = bundle.validate(self.root)
+                        json.dumps(found, ensure_ascii=False).encode("utf-8")
+                    except Exception as error:
+                        self.fail(f"{name} {trail} = {str(bad)[:20]!r}: {error!r}")
+            self.write(name, original)
+
+
+class CliTest(Base):
+    def call(self, path):
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="utf-8")
+        with mock.patch("sys.stdout", out):
+            status = cli.main(["bundle", "validate", str(path)])
+            out.flush()
+        return status, json.loads(raw.getvalue())
+
+    def test_valid(self):
+        status, out = self.call(FIXTURES / "no-bake")
+        self.assertEqual(status, 0, out)
+        self.assertEqual(out["data"], {
+            "id": "no-bake", "version": "0.1.0", "findings": [],
+            "digest": bundle.tree_digest(FIXTURES / "no-bake")})
+
+    def test_warnings_still_succeed(self):
+        self.copy()
+        self.write("forgotten.md", "x")
+        status, out = self.call(self.root)
+        self.assertEqual(status, 0, out)
+        self.assertEqual([f["level"] for f in out["data"]["findings"]], ["warning"])
+
+    def test_errors_exit_2_with_the_findings(self):
+        self.copy()
+        self.write("forgotten.md", "x")
+        self.write("run.sh", "x")
+        status, out = self.call(self.root)
+        self.assertEqual((status, out["error"]["code"]), (2, "invalid"))
+        self.assertEqual(out["error"]["details"], bundle.validate(self.root))
+        self.assertIn("1 error", out["error"]["message"])
+
+    def test_no_such_directory(self):
+        status, out = self.call(self.tmp / "absent")
+        self.assertEqual((status, out["error"]["code"]), (3, "not_found"))
+
+
+class GuideTest(Base):
+    def test_the_worked_bundle_in_the_guide_is_valid(self):
+        guide = (ROOT / "docs" / "bundle-format.md").read_text(encoding="utf-8")
+        files = re.findall(r"^<!-- file: (\S+) -->\n```\w*\n(.*?)^```$", guide, re.M | re.S)
+        self.assertIn(MANIFEST, [name for name, _ in files])
+        self.root = self.tmp
+        for name, body in files:
+            self.write(name, body)
+        self.assertEqual(bundle.validate(self.root), [])
+        self.assertEqual(len(bundle.load(self.root).recipes), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

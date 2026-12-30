@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "id": "no-bake",
+  "title": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+  },
+  "formula": "none",
+  "operations": {
+    "mix": {
+      "title": {
+        "en": "Mix"
+      }
+    },
+    "set": {
+      "title": {
+        "en": "Set"
+      }
+    },
+    "serve": {
+      "title": {
+        "en": "Serve"
+      }
+    }
+  },
+  "measurements": {},
+  "phases": [
+    {
+      "id": "mixing",
+      "title": {
+        "en": "Mixing"
+      }
+    },
+    {
+      "id": "setting",
+      "title": {
+        "en": "Setting"
+      }
+    },
+    {
+      "id": "serving",
+      "title": {
+        "en": "Serving"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "mix",
+      "phase": "mixing",
+      "operation": "mix",
+      "title": {
+        "en": "Mix"
+      },
+      "instruction": {
+        "en": "Stir together."
+      },
+      "duration_minutes": {
+        "min": 5,
+        "max": 10
+      }
+    },
+    {
+      "id": "set",
+      "phase": "setting",
+      "operation": "set",
+      "title": {
+        "en": "Set"
+      },
+      "instruction": {
+        "en": "Chill until firm."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 120,
+        "max": 240,
+        "earliest": 90
+      },
+      "equipment": [
+        "fridge"
+      ]
+    },
+    {
+      "id": "serve",
+      "phase": "serving",
+      "operation": "serve",
+      "title": {
+        "en": "Serve"
+      },
+      "instruction": {
+        "en": "Cut and serve."
+      }
+    }
+  ],
+  "preparations": []
+}

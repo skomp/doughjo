@@ -1,0 +1,308 @@
+# Writing a Doughjo bundle, `schema_version` 1
+
+A bundle is a directory that teaches Doughjo one product. It holds JSON files and Markdown text,
+no code. You can write one in any Git repository, as the whole repository or a folder in it.
+
+Check it with:
+
+```sh
+doughjo bundle validate PATH
+```
+
+`PATH` is the directory that holds `bundle.json`. The answer is one JSON object. Exit status `0`
+means there is no error: `data` has `id`, `version`, `digest` and `findings`, where only warnings
+can remain. Exit status `2` means there are errors, listed in `error.details`. Exit status `3`
+means `PATH` is not a directory. One run reports every fault it can reach; fix them and run again.
+
+**A valid bundle is not a proven one.** Validation checks structure and references. It does not
+show that a recipe works, that times and temperatures are right or safe, or that the prose is
+harmless. Test what you publish, and say in the text what is untested.
+
+## Rules for all files
+
+- Allowed files: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`, with lowercase extensions.
+  Anything else is an error, including `LICENSE`, `.gitignore` and `.DS_Store`. Name a licence
+  `LICENSE.md`. A `.git` directory at the top of the bundle is ignored.
+- No symlinks, no executable files, no other special files. File names must be UTF-8.
+- All text is UTF-8.
+- At most 2000 files and 20 MiB in all, and 4 MiB per JSON file.
+- JSON is strict UTF-8: no comments, no `NaN` or `Infinity`, no key twice in one object.
+- A path in `bundle.json` is relative to the bundle, uses `/`, and may not contain `..`.
+- A file that `bundle.json` does not name gives a warning, so that you notice a forgotten one.
+  `README.md` at the top and everything under `examples/` and `tests/` are exempt.
+- In `bundle.json`, the workflow, a recipe and the questions file, an unknown key is an error.
+
+## Words used below
+
+| Type | Meaning |
+|---|---|
+| id | 1 to 64 of `a-z`, `0-9`, `-`, not starting with `-` |
+| name | like an id, and `_` is allowed (not first) |
+| text | a string that is not empty or blank |
+| language map | an object from language code (`de`, `pt-BR`) to text, with `en`: `{"en": "Mix", "de": "Mischen"}` |
+| text or map | a language map, or a plain string for text in one language |
+| number | a JSON number; `true` is not one |
+| whole number | a number without a decimal point |
+
+Ids identify things of one kind; a name is what you refer to something by, such as a measurement
+or a piece of equipment.
+
+## `bundle.json`
+
+| Key | Type | Required | What it affects |
+|---|---|---|---|
+| `id` | id | yes | identifies the bundle; recipes, plans and runs refer to it |
+| `version` | semantic version (`1.2.3`, at most 64 characters) | yes | identifies a release; raise it when anything changes |
+| `schema_version` | the number `1` | yes | the version of this format |
+| `name` | language map | yes | what people see |
+| `recipe_schema` | path to `.json` | yes | checks the `formula` object of every recipe |
+| `workflow` | path to `.json` | yes | the steps of a run |
+| `baseline_recipes` | list of paths to `.json`, at least one | yes | the recipes people start from |
+| `knowledge` | list of paths to `.md` or `.txt`, may be empty | yes | what the coach reads to explain things |
+| `evaluation_schema` | path to `.json` | yes | checks the `evaluation` object of a review |
+| `coach_instructions` | path to `.md` or `.txt` | yes | how the coach guides this product |
+| `profile_questions` | path to `.json` | no | what to ask a person about themselves and their kitchen |
+
+Instructions and knowledge are teaching material. They cannot relax the rules on approval, saved
+records, safety or evidence.
+
+## Workflow
+
+All keys of the top level are required. `operations`, `measurements` and `preparations` may be
+empty (`{}`, `[]`).
+
+| Key | Type | What it affects |
+|---|---|---|
+| `schema_version` | `1` | format version |
+| `id` | id | identifies the workflow |
+| `title` | language map | what people see |
+| `formula` | `"bakers_percent"` or `"none"` | with `bakers_percent`, ingredient roles `flour` and `water` give flour and water mass, and every recipe needs flour |
+| `operations` | object: name → `{"title": language map}` | the kinds of action a step can be |
+| `measurements` | object: name → definition | what can be measured and recorded |
+| `phases` | list of `{"id": id, "title": language map}`, at least one | groups the steps; the list order is the order of work |
+| `steps` | list of steps, at least one | done in list order |
+| `preparations` | list of preparations | things to start early enough for a later step |
+
+A **measurement definition** has `title` (language map, required), `unit` (text, required; for
+example `C`, `g`, `mm`, `points`), and optionally `minimum` and `maximum` (numbers) for
+plausible values.
+
+### Steps
+
+| Key | Type | Required | What it affects |
+|---|---|---|---|
+| `id` | id, unique among steps and preparations | yes | recipes and run records refer to it |
+| `phase` | id of a phase | yes | grouping; a step may not be in an earlier phase than a step before it |
+| `operation` | name defined in `operations` | yes | the kind of action |
+| `title` | language map | yes | what people see |
+| `instruction` | language map | yes | what to do |
+| `passive` | `true` or `false` (default `false`) | no | the person waits and has nothing to do |
+| `optional` | `true` or `false` (default `false`) | no | may be skipped without a reason |
+| `duration_minutes` | duration | no | the schedule; leave it out if you cannot say |
+| `readiness` | list of language maps | no | signs that show the step is done; better than a clock |
+| `check_in` | language map | no | the question to ask at this step |
+| `equipment` | list of names | no | what is needed; checked against what the person has |
+| `settings` | object | no | settings of the equipment |
+| `measurements` | list of names defined in `measurements` | no | what to record at this step |
+
+A **duration** is `{"min": 30, "max": 60, "earliest": 25}`: `min` and `max` are required and give
+the usual range, `earliest` (default: `min`) is the shortest plausible time. All are numbers of at
+least 0, with `earliest` <= `min` <= `max`.
+
+**Settings** map names to a number, a text, `true` or `false`. Use `temperature_c` (a number, in
+°C) for a temperature: it is compared with the rating of each piece of equipment the step or
+preparation lists, and a temperature above a rating blocks the plan.
+
+Use one name per piece of equipment throughout the bundle.
+
+### Preparations
+
+| Key | Type | Required | What it affects |
+|---|---|---|---|
+| `id` | id, unique among steps and preparations | yes | run records refer to it |
+| `title` | language map | yes | what people see |
+| `duration_minutes` | number greater than 0 | yes | how long it takes |
+| `start_at` | `{"step": id of a step, "offset_minutes": number of at least 0}`, both required | yes | start it this long after that step begins |
+| `before_step` | id of a step | yes | it must be finished when this step begins |
+| `equipment` | list of names | no | as for steps |
+| `settings` | object | no | as for steps |
+
+`start_at` may not be after the beginning of `before_step`: name an earlier step, or the same step
+with offset `0`. Planning also checks that the preparation can finish when the steps in between end
+at their `earliest` times, so choose a start early enough for that.
+
+## Recipes
+
+One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
+Two recipes may not share both `id` and `revision`.
+
+| Key | Type | What it affects |
+|---|---|---|
+| `schema_version` | `1` | format version |
+| `id` | id | identifies the recipe |
+| `revision` | whole number of at least 1 | each change to a recipe is a new revision; start with `1` |
+| `parent_revision` | earlier revision number, or `null` | where this revision came from |
+| `bundle` | `{"id": ..., "version": ...}` | must equal those of `bundle.json`; no `digest`, which is added when the recipe is copied into a workspace |
+| `title`, `goal` | text or map | what people see; what the recipe aims at |
+| `status` | `"hypothesis"`, `"tested"` or `"historical"` | how much to trust it; use `hypothesis` unless you have results |
+| `hypothesis` | text or map, or `null` | what this recipe is expected to show |
+| `changes` | list of language maps | what differs from the parent revision, and why |
+| `ingredients` | list, at least one | see below |
+| `pieces` | `{"count": whole number of at least 1, "target_mass_g": number greater than 0}` or `null` | shaping; planning compares it with the total ingredient mass |
+| `formula` | object | your product's own numbers, checked by `recipe_schema` |
+| `step_overrides` | object: step id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of a workflow step for this recipe |
+| `sources` | list of texts | where the recipe and its claims come from |
+
+Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
+(name), `mass_g` (number of at least 0, in grams) and `optional` (`true` or `false`).
+
+`formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
+ingredient masses are read, the recipe's object holds further values that you define.
+
+## Profile questions
+
+```json
+{"schema_version": 1, "questions": [
+  {"id": "heat-source", "question": {"en": "What do you cook on?"}, "kind": "choice",
+   "options": [{"id": "gas", "title": {"en": "Gas"}}], "why": {"en": "Gas reacts faster."}}
+]}
+```
+
+Both top keys are required. A question has `id` (id, unique), `question` (language map) and `kind`
+(`"text"`, `"number"` or `"choice"`), all required. `options` is required for `choice` and not
+allowed otherwise: a list, not empty, of `{"id": id, "title": language map}` with unique ids.
+`why` (language map, optional) tells the person why you ask.
+
+## Schemas
+
+`recipe_schema` and `evaluation_schema` are written in a small part of JSON Schema:
+
+`type` (also a list of types), `properties`, `required`, `additionalProperties` (`true`, `false`
+or a schema), `items`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `minLength`,
+`minItems`, `pattern`, and `$ref` to `#/$defs/<name>`. `$defs` is allowed at the top of the file.
+`title`, `description` and `$schema` are allowed and do nothing. Any other keyword is an error.
+
+`integer` means a whole number (`1.0` is not one). A `$` at the very end of a `pattern` means the
+end of the text; keep patterns simple.
+
+`recipe_schema` describes only the recipe's `formula` object, and `evaluation_schema` only the
+`evaluation` object of a review, not the whole file.
+
+## A minimal bundle
+
+Seven files. Copy them, then change them. A test of Doughjo checks that they validate.
+
+<!-- file: bundle.json -->
+```json
+{
+  "id": "flatbread",
+  "version": "0.1.0",
+  "schema_version": 1,
+  "name": {"en": "Flatbread", "de": "Fladenbrot"},
+  "recipe_schema": "schemas/recipe.json",
+  "workflow": "workflows/pan.json",
+  "baseline_recipes": ["recipes/baseline.json"],
+  "knowledge": ["knowledge/heat.md"],
+  "evaluation_schema": "schemas/evaluation.json",
+  "coach_instructions": "instructions.md"
+}
+```
+
+<!-- file: workflows/pan.json -->
+```json
+{
+  "schema_version": 1,
+  "id": "pan",
+  "title": {"en": "Flatbread in a pan"},
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {"title": {"en": "Mix"}},
+    "rest": {"title": {"en": "Rest"}},
+    "cook": {"title": {"en": "Cook"}}
+  },
+  "measurements": {
+    "cook_seconds": {"title": {"en": "Cooking time per side"}, "unit": "s", "minimum": 0}
+  },
+  "phases": [
+    {"id": "dough", "title": {"en": "Dough"}},
+    {"id": "cooking", "title": {"en": "Cooking"}}
+  ],
+  "steps": [
+    {"id": "mix", "phase": "dough", "operation": "mix", "title": {"en": "Mix"},
+     "instruction": {"en": "Mix everything until no dry flour is left."},
+     "duration_minutes": {"min": 5, "max": 10}, "equipment": ["bowl"]},
+    {"id": "rest", "phase": "dough", "operation": "rest", "title": {"en": "Rest"},
+     "instruction": {"en": "Cover the dough and leave it."}, "passive": true,
+     "duration_minutes": {"min": 20, "max": 40, "earliest": 15},
+     "readiness": [{"en": "It stretches without tearing at once."}],
+     "check_in": {"en": "Does it stretch easily?"}},
+    {"id": "cook", "phase": "cooking", "operation": "cook", "title": {"en": "Cook"},
+     "instruction": {"en": "Roll thin and cook on both sides in the hot pan."},
+     "equipment": ["pan"], "settings": {"temperature_c": 220},
+     "measurements": ["cook_seconds"]}
+  ],
+  "preparations": [
+    {"id": "heat-pan", "title": {"en": "Heat the pan"}, "duration_minutes": 5,
+     "start_at": {"step": "rest", "offset_minutes": 0}, "before_step": "cook",
+     "equipment": ["pan"], "settings": {"temperature_c": 220}}
+  ]
+}
+```
+
+<!-- file: schemas/recipe.json -->
+```json
+{
+  "title": "Values of a flatbread recipe",
+  "type": "object",
+  "required": ["thickness_mm"],
+  "additionalProperties": false,
+  "properties": {"thickness_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 10}}
+}
+```
+
+<!-- file: schemas/evaluation.json -->
+```json
+{
+  "title": "What to judge after cooking",
+  "type": "object",
+  "properties": {
+    "softness": {"type": "integer", "minimum": 1, "maximum": 5},
+    "notes": {"type": "string"}
+  }
+}
+```
+
+<!-- file: recipes/baseline.json -->
+```json
+{
+  "schema_version": 1,
+  "id": "baseline",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {"id": "flatbread", "version": "0.1.0"},
+  "title": {"en": "Plain flatbread"},
+  "goal": {"en": "Soft, foldable rounds."},
+  "status": "hypothesis",
+  "hypothesis": {"en": "A short rest is enough to roll it thin."},
+  "changes": [],
+  "ingredients": [
+    {"id": "flour", "name": {"en": "Wheat flour"}, "role": "flour", "mass_g": 300, "optional": false},
+    {"id": "water", "name": {"en": "Water"}, "role": "water", "mass_g": 180, "optional": false},
+    {"id": "salt", "name": {"en": "Salt"}, "role": "salt", "mass_g": 6, "optional": false}
+  ],
+  "pieces": {"count": 6, "target_mass_g": 80},
+  "formula": {"thickness_mm": 2},
+  "step_overrides": {},
+  "sources": ["Untested example from the Doughjo authoring guide."]
+}
+```
+
+<!-- file: instructions.md -->
+```markdown
+Ask one question at a time. Warn that the pan and the steam are hot.
+```
+
+<!-- file: knowledge/heat.md -->
+```markdown
+A pan that is too cool dries the bread before it browns. This is a rule of thumb.
+```

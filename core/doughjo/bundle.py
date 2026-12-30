@@ -1,0 +1,717 @@
+"""Load and validate a bundle directory. The format is described in docs/bundle-format.md.
+
+A finding is ``{"level": "error" | "warning", "path", "message"}``, where ``path`` is a file
+of the bundle, with ``#/a/pointer`` for a value inside a JSON file.
+
+Every file is checked by ``lstat`` before any is opened, and read once: the bytes that are
+parsed are the bytes the digest covers. A checker takes ``(report, value, at)``, reports
+what is wrong with ``value`` and returns whether it may be used.
+"""
+
+import difflib
+import hashlib
+import math
+import os
+import re
+import stat
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+from . import jsonio, paths, schema
+from .errors import DoughjoError
+
+SCHEMA_VERSION = 1
+MAX_FILES = 2000
+MAX_BYTES = 20 * 1024 * 1024
+MANIFEST = "bundle.json"
+ALLOWED_SUFFIXES = (".json", ".md", ".txt", ".svg", ".png", ".jpg")
+_TEXT_SUFFIXES = (".md", ".txt")
+FORMULAS = ("bakers_percent", "none")
+STATUSES = ("hypothesis", "tested", "historical")
+QUESTION_KINDS = ("text", "number", "choice")
+
+_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{1,8})*")
+_NUMERIC = r"(0|[1-9][0-9]*)"
+_SEMVER = re.compile(
+    rf"{_NUMERIC}\.{_NUMERIC}\.{_NUMERIC}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?")
+
+
+@dataclass(frozen=True)
+class Bundle:
+    """A bundle without errors. Its JSON values are as written: no defaults are filled in."""
+
+    manifest: dict
+    workflow: dict
+    recipes: list
+    recipe_schema: dict
+    evaluation_schema: dict
+    profile_questions: dict | None
+    digest: str
+    root: Path
+
+
+def load(path) -> Bundle:
+    loaded, findings = examine(path)
+    if loaded is None:
+        raise refusal(findings)
+    return loaded
+
+
+def validate(path) -> list[dict]:
+    """Every finding that one run can reach, sorted by path."""
+    return examine(path)[1]
+
+
+def refusal(findings: list[dict]) -> DoughjoError:
+    errors = sum(finding["level"] == "error" for finding in findings)
+    return DoughjoError("invalid", f"the bundle has {errors} error(s)", findings)
+
+
+def tree_digest(path) -> str:
+    """SHA-256 over ``relative-path NUL sha256(content) LF`` records, sorted by path."""
+    report = _Report()
+    files, _ = _read_tree(_directory(path), report)
+    if report.failed:
+        raise refusal(report.sorted())
+    return _digest(files)
+
+
+def examine(path) -> tuple[Bundle | None, list[dict]]:
+    """The bundle, or ``None`` if a finding is an error, together with all findings."""
+    root = _directory(path)
+    report = _Report()
+    files, unusable = _read_tree(root, report)
+    loaded = None
+    if files is not None:
+        loaded = _Reader(root, files, unusable, report).bundle()
+    return (None if report.failed else loaded), report.sorted()
+
+
+def _directory(path) -> Path:
+    root = Path(path)
+    if not root.is_dir():
+        raise DoughjoError("not_found", f"no such bundle directory: {path}")
+    return root.resolve()
+
+
+def _digest(files: dict[str, bytes]) -> str:
+    records = hashlib.sha256()
+    for name in sorted(files):  # code point order is UTF-8 byte order
+        content = hashlib.sha256(files[name]).hexdigest()
+        records.update(f"{name}\0{content}\n".encode("utf-8"))
+    return records.hexdigest()
+
+
+class _Report:
+    def __init__(self):
+        self.findings = []
+        self.failed = False
+
+    def error(self, at, message):
+        self.failed = True
+        self.findings.append({"level": "error", "path": at, "message": message})
+
+    def warning(self, at, message):
+        self.findings.append({"level": "warning", "path": at, "message": message})
+
+    def sorted(self):
+        return sorted(self.findings, key=lambda f: (f["path"], f["message"]))
+
+
+def _printable(name: str) -> str:
+    """A file name as text that can be written out, whatever bytes it is made of."""
+    return os.fsencode(name).decode("utf-8", "backslashreplace")
+
+
+def _read_tree(root: Path, report):
+    """``{relative path: content}`` of the usable files, and the paths of the others.
+
+    Both are ``None`` when the bundle is over a limit; then nothing has been opened.
+    A ``.git`` directory at the top belongs to the repository, not to the bundle.
+    """
+    usable, unusable = [], set()
+    count = total = 0
+    pending = [""]
+    while pending:
+        prefix = pending.pop()
+        try:
+            with os.scandir(root / prefix) as scan:
+                entries = sorted(scan, key=lambda entry: entry.name)
+        except OSError as error:
+            report.error(_printable(prefix) or ".", f"cannot be read: {error.strerror}")
+            continue
+        for entry in entries:
+            if not prefix and entry.name == ".git":
+                continue
+            name = prefix + entry.name
+            try:
+                info = entry.stat(follow_symlinks=False)
+            except OSError as error:
+                report.error(_printable(name), f"cannot be read: {error.strerror}")
+                unusable.add(name)
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                pending.append(name + "/")
+                continue
+            count += 1
+            if count > MAX_FILES:
+                report.error(".", f"the bundle has more than {MAX_FILES} files")
+                return None, None
+            if stat.S_ISREG(info.st_mode):
+                total += info.st_size
+            problem = _file_problem(name, info.st_mode)
+            if problem:
+                unusable.add(name)
+                report.error(_printable(name), problem)
+            else:
+                usable.append(name)
+    if total > MAX_BYTES:
+        report.error(".", f"the bundle is larger than {MAX_BYTES} bytes")
+        return None, None
+    files = {}
+    for name in usable:
+        try:
+            handle = os.open(root / name, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(handle, "rb") as stream:
+                files[name] = stream.read(MAX_BYTES + 1)
+        except OSError as error:
+            unusable.add(name)
+            report.error(name, f"cannot be read: {error.strerror}")
+    return files, unusable
+
+
+def _file_problem(name: str, mode: int) -> str | None:
+    if _printable(name) != name:
+        return "the file name is not UTF-8"
+    if stat.S_ISLNK(mode):
+        return "is a symlink"
+    if not stat.S_ISREG(mode):
+        return "is not a regular file"
+    if mode & 0o111:
+        return "is executable"
+    if PurePosixPath(name).suffix not in ALLOWED_SUFFIXES:
+        return f"this file type is not allowed; allowed are {' '.join(ALLOWED_SUFFIXES)}"
+    return None
+
+
+# --- checkers --------------------------------------------------------------------------
+
+def _child(at: str, key) -> str:
+    token = str(key).replace("~", "~0").replace("/", "~1")
+    return f"{at}/{token}" if "#" in at else f"{at}#/{token}"
+
+
+def _shown(value) -> str:
+    text = repr(value)
+    return text if len(text) <= 60 else text[:60] + "..."
+
+
+def _rule(holds, message):
+    def check(report, value, at):
+        if holds(value):
+            return True
+        report.error(at, message)
+        return False
+    return check
+
+
+def _is_number(value) -> bool:
+    if isinstance(value, bool):
+        return False
+    return isinstance(value, int) or (isinstance(value, float) and math.isfinite(value))
+
+
+def _is_text(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_id(value) -> bool:
+    try:
+        paths.check_id(value, "id")
+    except DoughjoError:
+        return False
+    return True
+
+
+_string = _rule(_is_text, "must be a non-empty text")
+_boolean = _rule(lambda v: isinstance(v, bool), "must be true or false")
+_mapping = _rule(lambda v: isinstance(v, dict), "must be an object")
+_number = _rule(_is_number, "must be a number")
+_not_negative = _rule(lambda v: _is_number(v) and v >= 0, "must be a number of at least 0")
+_positive = _rule(lambda v: _is_number(v) and v > 0, "must be a number greater than 0")
+_counting = _rule(lambda v: type(v) is int and v >= 1, "must be a whole number of at least 1")
+_id = _rule(_is_id, "must be an id: 1 to 64 of a-z, 0-9 and '-', not starting with '-'")
+_name = _rule(lambda v: isinstance(v, str) and bool(_NAME.fullmatch(v)),
+              "must be a name: 1 to 64 of a-z, 0-9, '_' and '-', starting with a-z or 0-9")
+_version = _rule(lambda v: isinstance(v, str) and len(v) <= 64 and bool(_SEMVER.fullmatch(v)),
+                 "must be a semantic version such as 1.0.0, at most 64 characters")
+
+
+def _one_of(*options):
+    return _rule(lambda v: any(type(v) is type(o) and v == o for o in options),
+                 f"must be one of {', '.join(map(str, options))}")
+
+
+def _or_null(check):
+    return lambda report, value, at: value is None or check(report, value, at)
+
+
+def _list_of(check, non_empty=False):
+    def check_list(report, value, at):
+        if not isinstance(value, list):
+            report.error(at, "must be a list")
+            return False
+        if non_empty and not value:
+            report.error(at, "must not be empty")
+            return False
+        results = [check(report, item, _child(at, index)) for index, item in enumerate(value)]
+        return all(results)
+    return check_list
+
+
+def _map_of(check):
+    """An object whose keys are names."""
+    def check_map(report, value, at):
+        if not _mapping(report, value, at):
+            return False
+        results = []
+        for key, item in value.items():
+            here = _child(at, key)
+            results.append(_name(report, key, here) and check(report, item, here))
+        return all(results)
+    return check_map
+
+
+def _fields(report, value, at, required: dict, optional: dict | None = None) -> dict:
+    """Check an object key by key; returns the entries that passed."""
+    if not _mapping(report, value, at):
+        return {}
+    known = {**required, **(optional or {})}
+    good = {}
+    for key, item in value.items():
+        if key not in known:
+            close = difflib.get_close_matches(key, known, n=1)
+            hint = f"; did you mean {close[0]!r}?" if close else ""
+            report.error(_child(at, key), f"unknown key{hint}")
+        elif known[key](report, item, _child(at, key)):
+            good[key] = item
+    for key in required:
+        if key not in value:
+            report.error(_child(at, key), "required key is missing")
+    return good
+
+
+def _object(required: dict, optional: dict | None = None):
+    def check(report, value, at):
+        before = len(report.findings)
+        _fields(report, value, at, required, optional)
+        return len(report.findings) == before
+    return check
+
+
+def _language_map(report, value, at):
+    if not isinstance(value, dict):
+        report.error(at, 'must be a language map such as {"en": "..."}')
+        return False
+    good = True
+    if "en" not in value:
+        report.error(at, "a language map needs 'en'")
+        good = False
+    for code, text in value.items():
+        if not _LANGUAGE.fullmatch(code):
+            report.error(_child(at, code), "is not a language code such as 'en' or 'de'")
+            good = False
+        elif not _string(report, text, _child(at, code)):
+            good = False
+    return good
+
+
+def _text_or_map(report, value, at):
+    """Text that people also write themselves, in their own single language."""
+    check = _language_map if isinstance(value, dict) else _string
+    return check(report, value, at)
+
+
+def _settings(report, value, at):
+    scalar = _rule(lambda v: isinstance(v, bool) or _is_number(v) or _is_text(v),
+                   "must be a number, a non-empty text, true or false")
+    if not _map_of(scalar)(report, value, at):
+        return False
+    if "temperature_c" in value:
+        return _number(report, value["temperature_c"], _child(at, "temperature_c"))
+    return True
+
+
+def _duration(report, value, at):
+    before = len(report.findings)
+    good = _fields(report, value, at, {"min": _not_negative, "max": _not_negative},
+                   {"earliest": _not_negative})
+    if len(report.findings) > before:
+        return False
+    low, high = good["min"], good["max"]
+    if low > high:
+        report.error(at, "min must not be greater than max")
+    elif good.get("earliest", low) > low:
+        report.error(at, "earliest must not be greater than min")
+    return len(report.findings) == before
+
+
+def _supported(report, value, at) -> bool:
+    """Whether the keys of a file can be read at all: a later version may mean other things."""
+    if not isinstance(value, dict) or "schema_version" not in value:
+        return True
+    version = value["schema_version"]
+    if type(version) is int and version == SCHEMA_VERSION:
+        return True
+    report.error(_child(at, "schema_version"),
+                 f"unsupported schema_version {_shown(version)}; "
+                 f"this version of doughjo reads {SCHEMA_VERSION}")
+    return False
+
+
+def _declared(items, key="id") -> list[str]:
+    """The ids a list declares, including those of entries that are faulty otherwise."""
+    if not isinstance(items, list):
+        return []
+    return [item[key] for item in items
+            if isinstance(item, dict) and isinstance(item.get(key), str)]
+
+
+def _unique(report, ident, at, seen: set):
+    if ident in seen:
+        report.error(at, f"{ident!r} is used twice")
+    seen.add(ident)
+
+
+# --- the files of a bundle -------------------------------------------------------------
+
+class _Reader:
+    """Reads the manifest and what it names, out of the bytes already read."""
+
+    def __init__(self, root, files, unusable, report):
+        self.root = root
+        self.files = files
+        self.unusable = unusable
+        self.report = report
+        self.named = {MANIFEST}
+
+    def bundle(self) -> Bundle | None:
+        report = self.report
+        if MANIFEST not in self.files:
+            if MANIFEST not in self.unusable:
+                report.error(MANIFEST, "is missing")
+            return None
+        parsed = self.versioned(MANIFEST)
+        if parsed is None:
+            return None
+        manifest = parsed[0]
+        good = _fields(report, manifest, MANIFEST, {
+            "id": _id, "version": _version, "schema_version": _one_of(SCHEMA_VERSION),
+            "name": _language_map, "recipe_schema": _string, "workflow": _string,
+            "baseline_recipes": _list_of(_string, non_empty=True),
+            "knowledge": _list_of(_string), "evaluation_schema": _string,
+            "coach_instructions": _string,
+        }, {"profile_questions": _string})
+
+        def named_by(key):
+            if key not in good:
+                return None
+            return self.file(good[key], _child(MANIFEST, key), (".json",))
+
+        def listed_by(key, suffixes):
+            at = _child(MANIFEST, key)
+            names = [self.file(ref, _child(at, index), suffixes)
+                     for index, ref in enumerate(good.get(key, []))]
+            return [name for name in names if name is not None]
+
+        workflow_file = named_by("workflow")
+        workflow, step_ids, formula = self.workflow(workflow_file)
+        recipe_schema = self.schema(named_by("recipe_schema"))
+        evaluation_schema = self.schema(named_by("evaluation_schema"))
+        questions = self.profile_questions(named_by("profile_questions"))
+
+        recipes, seen = [], set()
+        for name in listed_by("baseline_recipes", (".json",)):
+            recipe = self.recipe(name, good, step_ids, formula, recipe_schema, seen)
+            recipes.append(recipe)
+
+        texts = listed_by("knowledge", _TEXT_SUFFIXES)
+        if "coach_instructions" in good:
+            texts.append(self.file(good["coach_instructions"],
+                                   _child(MANIFEST, "coach_instructions"), _TEXT_SUFFIXES))
+        for name in texts:
+            if name is not None:
+                self.text(name)
+
+        self.warn_about_unnamed_files()
+        if report.failed:
+            return None
+        return Bundle(manifest, workflow, recipes, recipe_schema, evaluation_schema,
+                      questions, _digest(self.files), self.root)
+
+    def file(self, ref: str, at: str, suffixes) -> str | None:
+        """The name under which the file ``ref`` was read, or ``None`` with a finding."""
+        try:
+            target = paths.contained(self.root, ref)
+        except DoughjoError as error:
+            self.report.error(at, error.message)
+            return None
+        name = target.relative_to(self.root).as_posix()
+        if name in self.unusable:  # reported already
+            return None
+        if name not in self.files:
+            self.report.error(at, f"no such file in the bundle: {_shown(ref)}")
+        elif PurePosixPath(name).suffix not in suffixes:
+            self.report.error(at, f"must name a {' or '.join(suffixes)} file")
+        else:
+            self.named.add(name)
+            return name
+        return None
+
+    def json(self, name: str) -> tuple | None:
+        """``(value,)``, so that a file holding ``null`` differs from an unreadable one."""
+        try:
+            return (jsonio.decode(self.files[name], source=name),)
+        except DoughjoError as error:
+            self.report.error(name, error.message)
+            return None
+
+    def text(self, name: str):
+        try:
+            self.files[name].decode("utf-8")
+        except UnicodeDecodeError:
+            self.report.error(name, "is not UTF-8")
+
+    def schema(self, name: str | None) -> dict | None:
+        parsed = None if name is None else self.json(name)
+        if parsed is None:
+            return None
+        try:
+            schema.check_schema(parsed[0])
+        except DoughjoError as error:
+            self.report.error(name, error.message)
+            return None
+        return parsed[0]
+
+    def versioned(self, name: str | None) -> tuple | None:
+        parsed = None if name is None else self.json(name)
+        if parsed is None or not _supported(self.report, parsed[0], name):
+            return None
+        return parsed
+
+    def profile_questions(self, name: str | None) -> dict | None:
+        parsed = self.versioned(name)
+        if parsed is None:
+            return None
+        report = self.report
+        option = _object({"id": _id, "title": _language_map})
+        seen = set()
+
+        def question(report, value, at):
+            good = _fields(report, value, at,
+                           {"id": _id, "question": _language_map,
+                            "kind": _one_of(*QUESTION_KINDS)},
+                           {"options": _list_of(option, non_empty=True), "why": _language_map})
+            if "id" in good:
+                _unique(report, good["id"], _child(at, "id"), seen)
+            if "kind" in good:
+                if good["kind"] == "choice" and "options" not in value:
+                    report.error(_child(at, "options"), "a choice question needs options")
+                elif good["kind"] != "choice" and "options" in value:
+                    report.error(_child(at, "options"), "only a choice question has options")
+            ids = set()
+            for index, ident in enumerate(_declared(good.get("options"))):
+                _unique(report, ident, _child(_child(_child(at, "options"), index), "id"), ids)
+            return True
+
+        _fields(report, parsed[0], name,
+                {"schema_version": _one_of(SCHEMA_VERSION), "questions": _list_of(question)})
+        return parsed[0]
+
+    def workflow(self, name: str | None):
+        """The workflow, its step ids in order and its formula; ``None`` for what is unknown."""
+        parsed = self.versioned(name)
+        if parsed is None:
+            return None, None, None
+        report, workflow = self.report, parsed[0]
+        raw = workflow if isinstance(workflow, dict) else {}
+        operations = raw.get("operations")
+        measurements = raw.get("measurements")
+        phase_ids = _declared(raw.get("phases"))
+        step_ids = _declared(raw.get("steps"))
+        used_ids, seen_phases = set(), set()
+        latest = 0  # the furthest phase any step has reached
+
+        def defined(kind, table):
+            def check(report, value, at):
+                if not _name(report, value, at):
+                    return False
+                if isinstance(table, dict) and value not in table:
+                    report.error(at, f"there is no {kind} {value!r} in {kind}s")
+                    return False
+                return True
+            return check
+
+        def a_step(report, value, at):
+            if not _id(report, value, at):
+                return False
+            if value not in step_ids:
+                report.error(at, f"there is no step {value!r} in steps")
+                return False
+            return True
+
+        def measurement(report, value, at):
+            good = _fields(report, value, at, {"title": _language_map, "unit": _string},
+                           {"minimum": _number, "maximum": _number})
+            if "minimum" in good and "maximum" in good and good["minimum"] > good["maximum"]:
+                report.error(at, "minimum must not be greater than maximum")
+            return True
+
+        def phase(report, value, at):
+            good = _fields(report, value, at, {"id": _id, "title": _language_map})
+            if "id" in good:
+                _unique(report, good["id"], _child(at, "id"), seen_phases)
+            return True
+
+        def step(report, value, at):
+            nonlocal latest
+            good = _fields(report, value, at, {
+                "id": _id, "phase": _id, "operation": defined("operation", operations),
+                "title": _language_map, "instruction": _language_map,
+            }, {
+                "passive": _boolean, "optional": _boolean, "duration_minutes": _duration,
+                "readiness": _list_of(_language_map), "check_in": _language_map,
+                "equipment": _list_of(_name), "settings": _settings,
+                "measurements": _list_of(defined("measurement", measurements)),
+            })
+            if "id" in good:
+                _unique(report, good["id"], _child(at, "id"), used_ids)
+            if "phase" in good and phase_ids:
+                if good["phase"] not in phase_ids:
+                    report.error(_child(at, "phase"), f"there is no phase {good['phase']!r} in phases")
+                else:
+                    position = phase_ids.index(good["phase"])
+                    if position < latest:
+                        report.error(
+                            _child(at, "phase"),
+                            f"phase {good['phase']!r} comes before {phase_ids[latest]!r} of an "
+                            "earlier step; steps follow the order of phases")
+                    latest = max(latest, position)
+            return True
+
+        def preparation(report, value, at):
+            start = {}
+
+            def start_at(report, value, at):
+                start.update(_fields(report, value, at,
+                                     {"step": a_step, "offset_minutes": _not_negative}))
+                return True
+
+            good = _fields(report, value, at, {
+                "id": _id, "title": _language_map, "duration_minutes": _positive,
+                "start_at": start_at, "before_step": a_step,
+            }, {"equipment": _list_of(_name), "settings": _settings})
+            if "id" in good:
+                _unique(report, good["id"], _child(at, "id"), used_ids)
+            if "before_step" in good and "step" in start and "offset_minutes" in start:
+                first = step_ids.index(start["step"])
+                served = step_ids.index(good["before_step"])
+                if first > served or (first == served and start["offset_minutes"] > 0):
+                    report.error(_child(at, "start_at"), "starts after the step it serves begins")
+            return True
+
+        good = _fields(report, workflow, name, {
+            "schema_version": _one_of(SCHEMA_VERSION), "id": _id, "title": _language_map,
+            "formula": _one_of(*FORMULAS),
+            "operations": _map_of(_object({"title": _language_map})),
+            "measurements": _map_of(measurement),
+            "phases": _list_of(phase, non_empty=True),
+            "steps": _list_of(step, non_empty=True),
+            "preparations": _list_of(preparation),
+        })
+        steps_known = isinstance(raw.get("steps"), list)
+        return workflow, step_ids if steps_known else None, good.get("formula")
+
+    def recipe(self, name, manifest, step_ids, formula, recipe_schema, seen):
+        parsed = self.versioned(name)
+        if parsed is None:
+            return None
+        report, recipe = self.report, parsed[0]
+        ingredient_ids = set()
+
+        def reference(report, value, at):
+            if isinstance(value, dict) and "digest" in value:
+                report.error(_child(at, "digest"),
+                             "a recipe shipped in a bundle has no digest; leave it out")
+                value = {key: item for key, item in value.items() if key != "digest"}
+            good = _fields(report, value, at, {"id": _string, "version": _string})
+            for key, found in good.items():
+                if key in manifest and found != manifest[key]:
+                    report.error(_child(at, key),
+                                 f"must be {manifest[key]!r}, as in {MANIFEST}")
+            return True
+
+        def ingredient(report, value, at):
+            before = len(report.findings)
+            good = _fields(report, value, at, {
+                "id": _id, "name": _text_or_map, "role": _name, "mass_g": _not_negative,
+                "optional": _boolean})
+            if "id" in good:
+                _unique(report, good["id"], _child(at, "id"), ingredient_ids)
+            return len(report.findings) == before
+
+        override = _object({}, {"instruction": _language_map, "duration_minutes": _duration,
+                                "settings": _settings})
+
+        def overrides(report, value, at):
+            if not _mapping(report, value, at):
+                return False
+            for step_id, change in value.items():
+                if step_ids is not None and step_id not in step_ids:
+                    report.error(_child(at, step_id), f"there is no step {step_id!r} in steps")
+                else:
+                    override(report, change, _child(at, step_id))
+            return True
+
+        good = _fields(report, recipe, name, {
+            "schema_version": _one_of(SCHEMA_VERSION), "id": _id, "revision": _counting,
+            "parent_revision": _or_null(_counting), "bundle": reference,
+            "title": _text_or_map, "goal": _text_or_map, "status": _one_of(*STATUSES),
+            "hypothesis": _or_null(_text_or_map), "changes": _list_of(_language_map),
+            "ingredients": _list_of(ingredient, non_empty=True),
+            "pieces": _or_null(_object({"count": _counting, "target_mass_g": _positive})),
+            "formula": _mapping, "step_overrides": overrides, "sources": _list_of(_string),
+        })
+
+        parent, revision = good.get("parent_revision"), good.get("revision")
+        if parent is not None and revision is not None and parent >= revision:
+            report.error(_child(name, "parent_revision"), "must be an earlier revision")
+        if "id" in good and revision is not None:
+            if (good["id"], revision) in seen:
+                report.error(_child(name, "id"),
+                             f"recipe {good['id']!r} revision {revision} is used twice")
+            seen.add((good["id"], revision))
+        if formula == "bakers_percent" and "ingredients" in good and not any(
+                i["role"] == "flour" and i["mass_g"] > 0
+                for i in good["ingredients"]):
+            report.error(_child(name, "ingredients"),
+                         "bakers_percent needs an ingredient with role 'flour' and some mass")
+        if "formula" in good and recipe_schema is not None:
+            self.against_schema(good["formula"], recipe_schema, _child(name, "formula"))
+        return recipe
+
+    def against_schema(self, value, rules, at):
+        try:
+            messages = schema.validate(value, rules)
+        except DoughjoError as error:
+            self.report.error(at, error.message)
+            return
+        for message in messages:
+            pointer, _, problem = message.partition(": ")
+            self.report.error(at + ("" if pointer == "(root)" else pointer), problem)
+
+    def warn_about_unnamed_files(self):
+        for name in self.files.keys() - self.named:
+            if name != "README.md" and not name.startswith(("examples/", "tests/")):
+                self.report.warning(name, f"not named by {MANIFEST}, so nothing reads it")

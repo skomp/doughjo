@@ -8,7 +8,7 @@ a function of the parsed arguments that returns the ``data`` of the answer.
 import argparse
 import sys
 
-from . import calc, jsonio
+from . import bundle, calc, jsonio
 from .errors import EXIT_STATUS, DoughjoError
 
 
@@ -88,7 +88,23 @@ def _register_calc(subparsers):
         command.set_defaults(handler=handler)
 
 
-GROUPS = (_register_calc,)
+def _validate_bundle(args):
+    loaded, findings = bundle.examine(args.path)
+    if loaded is None:
+        raise bundle.refusal(findings)
+    return {"id": loaded.manifest["id"], "version": loaded.manifest["version"],
+            "digest": loaded.digest, "findings": findings}
+
+
+def _register_bundle(subparsers):
+    group = subparsers.add_parser("bundle", help="product bundles")
+    commands = group.add_subparsers(dest="command", metavar="command", required=True)
+    command = commands.add_parser("validate", help="check a bundle directory")
+    command.add_argument("path", metavar="PATH", help="directory that holds bundle.json")
+    command.set_defaults(handler=_validate_bundle)
+
+
+GROUPS = (_register_calc, _register_bundle)
 
 
 def _parser() -> _Parser:

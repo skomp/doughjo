@@ -13,6 +13,7 @@ import math
 import re
 import reprlib
 
+from . import jsonio
 from .errors import DoughjoError
 
 _TYPES = {
@@ -30,6 +31,8 @@ _ANNOTATIONS = ("title", "description", "$schema")
 
 
 MAX_PATTERN = 200
+MAX_KEY = 80  # how much of a property name, and of a whole pointer, a fault quotes
+MAX_POINTER = 400
 MAX_STEPS = 100_000
 
 _shown = reprlib.Repr()
@@ -197,7 +200,11 @@ def faults(instance, schema) -> list[tuple[str, str]]:
 
 
 def _child(pointer, key) -> str:
-    return f"{pointer}/{str(key).replace('~', '~0').replace('/', '~1')}"
+    key = str(key)
+    if len(key) > MAX_KEY:
+        key = f"{key[:MAX_KEY]}..."
+    child = f"{pointer}/{jsonio.visible(key).replace('~', '~0').replace('/', '~1')}"
+    return child if len(child) <= MAX_POINTER else f"{child[:MAX_POINTER]}..."
 
 
 def _equal(a, b, spend) -> bool:

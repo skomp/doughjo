@@ -6,6 +6,7 @@ import re
 import shutil
 import tempfile
 import time
+import tracemalloc
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -352,6 +353,14 @@ class HiddenCharacterTest(Base):
         found = bundle.validate(self.root)
         self.assertNotIn(rtl, str(found))
         self.assertIn("hidden", str(found))
+        self.copy_again()
+        self.edit(RECIPE, lambda r: r["formula"].update({f"y{rtl}": 1}))
+        found = bundle.validate(self.root)
+        self.assertNotIn(rtl, str(found))  # nor in the pointer of a schema fault
+
+    def copy_again(self):
+        shutil.rmtree(self.root)
+        self.copy()
 
     def test_in_a_text_file(self):
         self.write("instructions.md", f"{chr(0xfeff)}Line\r\n\tmore\n")
@@ -366,12 +375,62 @@ class HiddenCharacterTest(Base):
         self.assertNotIn(rtl, str(found))
         self.assertIn("hidden", str(found))
 
+    def test_a_file_name_follows_the_rule_of_the_git_export(self):
+        for number in (0xa0, 0x200d, 0xad, 0x2009):
+            with self.subTest(char=hex(number)):
+                path = self.root / "knowledge" / f"a{chr(number)}b.md"
+                path.write_text("x")
+                found = bundle.validate(self.root)
+                self.assertEqual([f["level"] for f in found], ["error"], found)
+                path.unlink()
+        self.write("knowledge/with space.md", "x")
+        self.assertEqual([f["level"] for f in bundle.validate(self.root)], ["warning"])
+
     def test_in_a_recipe_of_a_workspace(self):
         loaded = bundle.load(self.root)
         recipe = {**loaded.recipes[0], "goal": chr(0x202e)}
         found = bundle.check_recipe(recipe, loaded.workflow, loaded.recipe_schema,
                                     digest_required=False)
         self.assertEqual([f["path"] for f in found], ["recipe#/goal"])
+
+
+class MemoryTest(Base):
+    """What an author writes must not be multiplied into gigabytes."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy()
+
+    def peak(self):
+        tracemalloc.start()
+        try:
+            found = bundle.validate(self.root)
+            return tracemalloc.get_traced_memory()[1], found
+        finally:
+            tracemalloc.stop()
+
+    def assertSmall(self):
+        peak, found = self.peak()
+        self.assertLess(peak, 30 * 1024 * 1024)
+        self.assertTrue(found)
+        self.assertLess(len(json.dumps(found)), 200_000)
+
+    def test_a_long_key_over_many_values(self):
+        self.edit(MANIFEST, lambda m: m.update({"k" * 100_000: [0] * 2000}))
+        self.assertSmall()
+
+    def test_many_hidden_characters_deep_down_under_long_keys(self):
+        value = [chr(0x202e)] * 2000
+        for _ in range(20):
+            value = {"k" * 2000: value}
+        self.edit(MANIFEST, lambda m: m.update(deep=value))
+        self.assertSmall()
+
+    def test_many_faults_of_a_recipe_under_a_long_key(self):
+        self.write("schemas/recipe.json",
+                   {"additionalProperties": {"items": {"type": "string"}}})
+        self.edit(RECIPE, lambda r: r.update(formula={"k" * 100_000: [0] * 2000}))
+        self.assertSmall()
 
 
 class DirectoryArgumentTest(Base):

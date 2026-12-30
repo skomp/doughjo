@@ -4,6 +4,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -99,6 +100,16 @@ class LoadTest(TempDir):
 
     def test_directory_is_invalid(self):
         self.assertCode("invalid", jsonio.load, self.dir)
+
+
+class HiddenTest(unittest.TestCase):
+    def test_a_long_text_is_looked_through_quickly(self):
+        text = ("abc " + chr(0xfc) + chr(0x4e00)) * 1_700_000
+        started = time.monotonic()
+        self.assertFalse(jsonio.has_hidden(text))
+        self.assertEqual(jsonio.visible(text), text)
+        self.assertTrue(jsonio.has_hidden(text + chr(0x202e)))
+        self.assertLess(time.monotonic() - started, 3)
 
 
 class DumpsTest(TempDir):

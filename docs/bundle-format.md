@@ -29,7 +29,8 @@ harmless. Test what you publish, and say in the text what is untested.
 - No symlinks, no executable files, no other special files. File names must be UTF-8.
 - All text is UTF-8. Neither a text or key in a JSON file, nor a Markdown or text file the
   manifest names, nor a file name may hold control characters or characters that change the
-  direction of text or cannot be seen. Line breaks and tabs are fine inside texts and files (a
+  direction of text or cannot be seen; a file name may besides hold no space but the ordinary
+  one. Line breaks and tabs are fine inside texts and files (a
   file may also use `\r\n` and start with a byte order mark), and so are no-break spaces,
   joiners and soft hyphens.
 - At most 2000 files and directories together, 20 MiB in all, and 4 MiB per JSON file.

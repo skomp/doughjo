@@ -19,6 +19,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -128,11 +129,6 @@ def canonical(url: str) -> str:
     return f"{scheme}://{user}{host.lower()}{port or ''}/{path}"
 
 
-def has_hidden_characters(text: str) -> bool:
-    """Control, format and separator characters, which would disguise what is shown."""
-    return any(char != " " and unicodedata.category(char)[0] in "CZ" for char in text)
-
-
 def _named(value) -> str:
     """A refused value in a message; an author may have made it huge."""
     return f"{value!r:.80}"
@@ -144,7 +140,7 @@ def check_ref(ref: str) -> str:
     ``@`` is refused so that a source string ``git:url@ref:path`` can be read in one way only.
     """
     if (not isinstance(ref, str) or not ref or len(ref) > 255 or " " in ref
-            or has_hidden_characters(ref) or ref[0] in "-+/" or ref.endswith("/")
+            or jsonio.has_hidden_in_name(ref) or ref[0] in "-+/" or ref.endswith("/")
             or ".." in ref or SHELL_ACTIVE.intersection(ref) or any(char in ref for char in ":^~?*[@")):
         raise DoughjoError("invalid", f"not a branch, tag or commit: {_named(ref)}",
                            {"status": "invalid"})
@@ -156,7 +152,7 @@ def check_path(path: str) -> str:
     refusal = DoughjoError("invalid", f"not a path inside a repository: {_named(path)}",
                            {"status": "invalid"})
     if (not isinstance(path, str) or len(path) > 1000 or path.startswith("/")
-            or has_hidden_characters(path) or SHELL_ACTIVE.intersection(path) or "@" in path):
+            or jsonio.has_hidden_in_name(path) or SHELL_ACTIVE.intersection(path) or "@" in path):
         raise refusal
     parts = [part for part in path.split("/") if part not in ("", ".")]
     if any(part == ".." or part.casefold() == ".git" for part in parts):
@@ -211,6 +207,62 @@ class _Failed(Exception):
         self.message = message
 
 
+# Git processes started here that have not been seen to end.
+_unreaped: set = set()
+
+
+@contextlib.contextmanager
+def _signals_held():
+    """Signals with a Python handler wait until the block has ended.
+
+    A signal that raised between the start of a child and the ``try`` that kills it would
+    leave it running. A signal mask would be inherited by the child; a handler is not, since
+    a caught signal is back to its default there.
+    """
+    if threading.current_thread() is not threading.main_thread():  # handlers run there only
+        yield
+        return
+    caught, previous = [], {}
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            if callable(signal.getsignal(number)):
+                previous[number] = signal.signal(number, lambda n, frame: caught.append(n))
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+        for number in caught:
+            signal.raise_signal(number)
+
+
+def _collect_output(process, deadline: float, out: bytearray, errors: bytearray,
+                    max_output: int) -> None:
+    """Read both streams of ``process`` until it has ended or they are closed."""
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ, out)
+        selector.register(process.stderr, selectors.EVENT_READ, errors)
+        exited = None
+        while selector.get_map():
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise subprocess.TimeoutExpired(process.args, TIMEOUT)
+            # Asked before reading: what Git wrote before it ended is then there.
+            if exited is None and process.poll() is not None:
+                exited = time.monotonic()
+            events = selector.select(min(left, 0.05))
+            for key, _ in events:
+                chunk = os.read(key.fd, 65536)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                key.data.extend(chunk)
+            if len(out) > max_output:
+                raise _Failed("invalid", "too many files or too much data to read")
+            del errors[:-_MAX_ERROR_OUTPUT]
+            # A child that Git or SSH left behind may hold the pipes open for ever.
+            if exited is not None and (not events or time.monotonic() - exited > 1):
+                return
+
+
 def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT,
          held: int | None = None) -> bytes:
     """The output of one Git command; ``_Failed`` if it does not succeed in time.
@@ -231,48 +283,33 @@ def _git(*args, input: bytes = b"", max_output: int = MAX_OUTPUT,
     with tempfile.TemporaryFile() as stdin:
         stdin.write(input)
         stdin.seek(0)
-        # A session of its own: no terminal to ask at, and one group to kill.
-        process = subprocess.Popen(
-            argv + list(args), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env=env, cwd="/", start_new_session=True,
-            pass_fds=() if held is None else (held,))
+        process = None
         try:
-            with selectors.DefaultSelector() as selector:
-                selector.register(process.stdout, selectors.EVENT_READ, out)
-                selector.register(process.stderr, selectors.EVENT_READ, errors)
-                exited = None
-                while selector.get_map():
-                    left = deadline - time.monotonic()
-                    if left <= 0:
-                        raise subprocess.TimeoutExpired(argv, TIMEOUT)
-                    # Asked before reading: what Git wrote before it ended is then there.
-                    if exited is None and process.poll() is not None:
-                        exited = time.monotonic()
-                    events = selector.select(min(left, 0.05))
-                    for key, _ in events:
-                        chunk = os.read(key.fd, 65536)
-                        if not chunk:
-                            selector.unregister(key.fileobj)
-                        key.data.extend(chunk)
-                    if len(out) > max_output:
-                        raise _Failed("invalid", "too many files or too much data to read")
-                    del errors[:-_MAX_ERROR_OUTPUT]
-                    # A child that Git or SSH left behind may hold the pipes open for ever.
-                    if exited is not None and (not events or time.monotonic() - exited > 1):
-                        break
+            with _signals_held():
+                # A session of its own: no terminal to ask at, and one group to kill.
+                process = subprocess.Popen(
+                    argv + list(args), stdin=stdin, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, env=env, cwd="/", start_new_session=True,
+                    pass_fds=() if held is None else (held,))
+                _unreaped.add(process)
+            _collect_output(process, deadline, out, errors, max_output)
             process.wait(timeout=max(0, deadline - time.monotonic()))
         except BaseException as error:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            process.wait()
+            if process is not None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
             if isinstance(error, subprocess.TimeoutExpired):
                 raise _Failed("timeout", f"Git did not finish within {TIMEOUT} seconds") from None
             raise
         finally:
-            process.stdout.close()
-            process.stderr.close()
+            if process is not None:
+                process.stdout.close()
+                process.stderr.close()
+                if process.returncode is not None:
+                    _unreaped.discard(process)
     if process.returncode:
         text = redact(errors.decode("utf-8", "replace")).replace("\r", "\n")
         text = jsonio.visible(text, "\n\t").strip()
@@ -333,10 +370,35 @@ def _locked(cache: Path):
                                   "or by a program that one left running") from None
                 time.sleep(0.05)
         try:
+            _tidy(cache, lock.fileno())
             yield lock.fileno()
         finally:
-            # Said outright: a helper that Git left running still has the descriptor.
-            fcntl.flock(lock, fcntl.LOCK_UN)
+            # Said outright, since a helper that Git left running still has the descriptor.
+            # But not while a Git of ours may be alive: then it keeps the lock until it ends.
+            if all(process.poll() is not None for process in [*_unreaped]):
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _aside(cache: Path) -> Path:
+    """Where the old cache waits while a new one is fetched."""
+    return cache.with_name(f"{cache.name}.old")
+
+
+def _tidy(cache: Path, held: int) -> None:
+    """End a swap of caches that was cut short: the new one stays only if its fetch ended."""
+    old = _aside(cache)
+    if not old.is_dir():
+        return
+    try:
+        fetched = _git(f"--git-dir={cache}", "for-each-ref", "--count=1", "refs/doughjo",
+                       held=held)
+    except _Failed:
+        fetched = b""
+    if fetched:
+        shutil.rmtree(old, ignore_errors=True)
+    else:
+        shutil.rmtree(cache, ignore_errors=True)
+        old.rename(cache)
 
 
 def _damaged(cache: Path, held: int | None = None) -> bool:
@@ -366,7 +428,7 @@ def _fetch_into(url: str, ref: str, cache: Path, held: int) -> str:
 
 def _fetch_anew(url: str, ref: str, cache: Path, held: int) -> str:
     """Fetch into an empty cache; the old one is given up only if that succeeds."""
-    old = cache.with_name(f"{cache.name}.old")
+    old = _aside(cache)
     shutil.rmtree(old, ignore_errors=True)
     if cache.is_dir():
         cache.rename(old)
@@ -416,6 +478,9 @@ def use(url: str, ref: str, cache_dir, read, commit: str | None = None) -> tuple
     lacks it. If reading shows the cache to be damaged, it is fetched anew and read once more.
     """
     cache, pinned = Path(cache_dir), commit
+    if _aside(cache).is_dir():  # a commit may be asked for that only the old cache holds
+        with contextlib.suppress(_Failed, OSError), _locked(cache):
+            pass  # taking the lock tidies; what goes wrong shows in what follows
     if pinned is None:
         commit = fetch(url, ref, cache)
     elif not has_commit(cache, pinned):
@@ -504,7 +569,7 @@ _MODES = {"100755": "is executable", "120000": "is a symlink", "160000": "is a s
 def _checked_files(entries: list, limits: Limits) -> list:
     """``(path, object, size)`` of the entries, refused as a whole if one is unusable."""
     def refuse(path, why):
-        raise DoughjoError("invalid", f"the repository entry {path!r} {why}",
+        raise DoughjoError("invalid", f"the repository entry {path!r:.80} {why}",
                            {"status": "invalid"})
 
     files, spellings = [], {}
@@ -518,12 +583,12 @@ def _checked_files(entries: list, limits: Limits) -> list:
             refuse(path, _MODES.get(mode, "is not a plain file"))
         parts = path.split("/")
         if (any(part in ("", ".", "..") or part.casefold() == ".git" for part in parts)
-                or "\\" in path or has_hidden_characters(path)):
+                or "\\" in path or jsonio.has_hidden_in_name(path)):
             refuse(path, "has a path that is not allowed")
         if len(path) > bundle.MAX_PATH:
-            refuse(f"{path[:60]}...", f"has a path of more than {bundle.MAX_PATH} characters")
+            refuse(path, f"has a path of more than {bundle.MAX_PATH} characters")
         if any(len(part.encode()) > MAX_NAME_BYTES for part in parts):
-            refuse(f"{path[:60]}...", f"has a name of more than {MAX_NAME_BYTES} bytes")
+            refuse(path, f"has a name of more than {MAX_NAME_BYTES} bytes")
         for length in range(1, len(parts) + 1):
             name = "/".join(parts[:length])
             is_file = length == len(parts)

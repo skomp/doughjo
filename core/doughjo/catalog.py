@@ -46,7 +46,7 @@ def source_string(location: dict) -> str:
 def _absolute(path) -> str:
     """A plain absolute path, as it is shown and trusted."""
     if (not isinstance(path, str) or not os.path.isabs(path) or ".." in path.split("/")
-            or gitsource.has_hidden_characters(path)):
+            or jsonio.has_hidden_in_name(path)):
         raise DoughjoError("invalid", f"not a plain absolute path: {path!r}")
     return posixpath.normpath(path)
 
@@ -198,9 +198,18 @@ def _fetch_git(item: dict) -> dict:
     try:
         jsonio.write_atomic(_cache_file(item["id"]), record)
     except (OSError, DoughjoError) as error:
-        # Only what is cached can be installed from, so only that is listed.
-        record = {**_cached(item), "source": source,
-                  "failure": _failure("unavailable", f"cannot write the cache: {error}")}
+        trouble = f"cannot write the cache: {error}"
+        failure = record["failure"]
+        if failure and failure["kind"] == "invalid":
+            # The old list is known to have been replaced: it is not served, and goes if it can.
+            with contextlib.suppress(OSError):
+                _cache_file(item["id"]).unlink(missing_ok=True)
+            message = f"{failure['message'][:MAX_FAILURE // 2]}\n{trouble}"
+            record = {"source": source, "failure": _failure("invalid", message)}
+        else:
+            # Only what is cached can be installed from, so only that is listed.
+            record = {**_cached(item), "source": source,
+                      "failure": _failure("unavailable", trouble)}
     return record
 
 

@@ -211,7 +211,9 @@ def _stoppable():
     if threading.current_thread() is not threading.main_thread():
         yield
         return
-    previous = {number: signal.signal(number, _stop) for number in _STOPPING}
+    # What the caller ignores stays ignored, as SIGHUP is under nohup.
+    previous = {number: signal.signal(number, _stop) for number in _STOPPING
+                if signal.getsignal(number) != signal.SIG_IGN}
     try:
         yield
     finally:

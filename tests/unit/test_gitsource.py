@@ -274,6 +274,19 @@ class FetchExportTest(GitCase):
                 shutil.rmtree(self.cache, ignore_errors=True)
                 self.refuses(repo, needle)
 
+    def test_a_refused_entry_is_not_quoted_whole(self):
+        for mode in ("120000", "100755", "100644"):
+            with self.subTest(mode=mode):
+                repo = self.repo(f"huge{mode}", {})
+                blob = self.git(repo, "hash-object", "-w", "--stdin", input=b"x")
+                name = "n" * 1_000_000 + ("" if mode != "100644" else chr(0x202e))
+                self.crafted(repo, self.tree(repo, (mode, name, blob)))
+                shutil.rmtree(self.cache, ignore_errors=True)
+                commit = gitsource.fetch(self.url(repo), "HEAD", self.cache)
+                error = self.assertCode("invalid", gitsource.export, self.cache, commit, ".",
+                                        self.tmp / "huge-out", LIMITS)
+                self.assertLess(len(error.message), 300)
+
     def test_limits_are_checked_before_content_is_read(self):
         many = self.repo("many", {f"f{n}.txt": "" for n in range(51)})
         big = self.repo("big", {"a.txt": "x" * 6000, "b.txt": "y" * 6000})
@@ -346,6 +359,28 @@ class DamagedCacheTest(GitCase):
         self.assertEqual(error.details["status"], "unavailable")
         self.assertTrue(gitsource.has_commit(self.cache, commit))
         self.assertEqual(list(self.tmp.glob("cache.git.old*")), [])
+
+    def test_a_swap_that_did_not_end_is_tidied_by_the_next_use(self):
+        commit = gitsource.fetch(self.url(self.source), "HEAD", self.cache)
+        kept = self.tmp / "kept"
+        shutil.copytree(self.cache, kept)
+        old = self.tmp / "cache.git.old"
+        url = self.url(self.source)
+        self.source.rename(self.tmp / "unreachable")
+        for state in ("nothing in its place", "an empty repository in its place",
+                      "the new one in its place"):
+            with self.subTest(state=state):
+                shutil.rmtree(self.cache, ignore_errors=True)
+                shutil.copytree(kept, old)
+                if state.startswith("an empty"):
+                    self.git(self.tmp, "init", "--quiet", "--bare", str(self.cache))
+                if state.startswith("the new"):
+                    shutil.copytree(kept, self.cache)
+                found, listed = gitsource.use(
+                    url, "HEAD", self.cache,
+                    lambda c: gitsource.read_file(self.cache, c, "a.txt", 100), commit)
+                self.assertEqual((found, listed), (commit, b"one"))
+                self.assertFalse(old.exists())
 
     def test_what_is_wrong_is_said_when_fetching_again_does_not_help(self):
         def broken(commit):
@@ -538,6 +573,27 @@ class GitEnvironmentTest(GitCase):
             error = self.assertCode("source_error", gitsource.fetch,
                                     "git@example.invalid:r", "HEAD", self.cache)
         self.assertIn("in use", error.message)
+
+    def test_an_interrupted_clean_up_leaves_the_lock_to_the_child(self):
+        log = self.tmp / "git.pid"
+        self.fake_ssh(f'echo $$ > "{log}"; exec sleep 30')
+        started = []
+        popen = subprocess.Popen
+
+        def noted(*args, **kwargs):
+            started.append(popen(*args, **kwargs))
+            return started[-1]
+
+        self.addCleanup(lambda: [(os.killpg(p.pid, 9), p.wait())
+                                 for p in started if p.poll() is None])
+        with mock.patch("doughjo.gitsource.subprocess.Popen", noted):
+            with mock.patch("doughjo.gitsource.TIMEOUT", 1.0):
+                with mock.patch("os.killpg", side_effect=KeyboardInterrupt):
+                    with self.assertRaises(KeyboardInterrupt):
+                        gitsource.fetch("git@example.invalid:r", "HEAD", self.cache)
+        with open(f"{self.cache}.lock", "ab") as lock:
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_sha256(self):
         with self.config.open("a") as handle:

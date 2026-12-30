@@ -24,13 +24,20 @@ def _is_hidden(char: str) -> bool:
 
 def has_hidden(text: str, allowed: str = "") -> bool:
     """Whether a character of ``text``, other than ``allowed``, would disguise what is shown."""
-    return any(_is_hidden(char) and char not in allowed for char in text)
+    # Each distinct character is looked at once, which is quick for however long a text.
+    return any(_is_hidden(char) and char not in allowed for char in set(text))
+
+
+def has_hidden_in_name(text: str) -> bool:
+    """The stricter rule for names: nothing invisible, and no space but the ordinary one."""
+    return any(char != " " and unicodedata.category(char)[0] in "CZ" for char in set(text))
 
 
 def visible(text: str, allowed: str = "") -> str:
-    """``text`` with such characters written out as escapes."""
-    return "".join(f"\\u{ord(char):04x}" if _is_hidden(char) and char not in allowed else char
-                   for char in text)
+    """``text`` with what ``has_hidden`` finds written out as escapes."""
+    escapes = {ord(char): f"\\u{ord(char):04x}" for char in set(text)
+               if _is_hidden(char) and char not in allowed}
+    return text.translate(escapes) if escapes else text
 
 
 def load(path, max_bytes: int = DEFAULT_MAX_BYTES):

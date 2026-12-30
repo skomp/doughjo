@@ -27,6 +27,9 @@ MAX_FILES = 2000
 MAX_BYTES = 20 * 1024 * 1024
 MAX_FINDINGS = 200
 MAX_PATH = 255
+# How much of a key, and of the whole pointer, a finding quotes: an author may make them huge.
+MAX_KEY = 80
+MAX_POINTER = 400
 MANIFEST = "bundle.json"
 ALLOWED_SUFFIXES = (".json", ".md", ".txt", ".svg", ".png", ".jpg")
 TOP_LEVEL_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", ".gitignore",
@@ -226,8 +229,8 @@ def _read_tree(root: Path, report):
 def _file_problem(name: str, mode: int) -> str | None:
     if os.fsencode(name).decode("utf-8", "backslashreplace") != name:
         return "the file name is not UTF-8"
-    if jsonio.has_hidden(name):
-        return "the file name has hidden characters (control or text direction)"
+    if jsonio.has_hidden_in_name(name):
+        return "the file name has hidden characters or unusual spaces"
     if stat.S_ISLNK(mode):
         return "is a symlink"
     if not stat.S_ISREG(mode):
@@ -242,26 +245,48 @@ def _file_problem(name: str, mode: int) -> str | None:
 # --- checkers --------------------------------------------------------------------------
 
 def _child(at: str, key) -> str:
-    token = jsonio.visible(str(key)).replace("~", "~0").replace("/", "~1")
-    return f"{at}/{token}" if "#" in at else f"{at}#/{token}"
+    key = str(key)
+    if len(key) > MAX_KEY:
+        key = f"{key[:MAX_KEY]}..."
+    token = jsonio.visible(key).replace("~", "~0").replace("/", "~1")
+    pointer = f"{at}/{token}" if "#" in at else f"{at}#/{token}"
+    return pointer if len(pointer) <= MAX_POINTER else f"{pointer[:MAX_POINTER]}..."
 
 
 def _check_hidden(report, value, at):
-    """No text or key of a JSON value may hold characters that disguise what is shown."""
+    """No text or key of a JSON value may hold characters that disguise what is shown.
+
+    A pointer is built only for what is at fault, and the search ends once there are more
+    faults than a report shows: a small file can hold very many values under huge keys.
+    """
     problem = "hidden characters (control or text direction)"
-    pending = [(value, at)]
-    while pending:
-        value, at = pending.pop()
-        if isinstance(value, str):
-            if jsonio.has_hidden(value, "\n\t"):
-                report.error(at, f"has {problem}")
-        elif isinstance(value, dict):
-            for key, item in value.items():
-                if jsonio.has_hidden(key):
-                    report.error(_child(at, key), f"the key has {problem}")
-                pending.append((item, _child(at, key)))
-        elif isinstance(value, list):
-            pending += [(item, _child(at, index)) for index, item in enumerate(value)]
+    stack = [(None, iter([(None, value)]))]  # (key of a container, what is left of it)
+
+    def place(key):
+        pointer = at
+        for step in [*(entered for entered, _ in stack[1:]), key]:
+            if step is not None:  # the value itself has no key
+                pointer = _child(pointer, step)
+        return pointer
+
+    found = 0
+    while stack and found <= MAX_FINDINGS:
+        for key, item in stack[-1][1]:
+            if isinstance(key, str) and jsonio.has_hidden(key):
+                report.error(place(key), f"the key has {problem}")
+                found += 1
+            if isinstance(item, str):
+                if jsonio.has_hidden(item, "\n\t"):
+                    report.error(place(key), f"has {problem}")
+                    found += 1
+            elif isinstance(item, (dict, list)):
+                inside = item.items() if isinstance(item, dict) else enumerate(item)
+                stack.append((key, iter(inside)))
+                break
+            if found > MAX_FINDINGS:
+                break
+        else:
+            stack.pop()
 
 
 def _shown(value) -> str:

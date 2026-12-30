@@ -266,14 +266,23 @@ def _publish(root: Path, staging: Path, record: dict) -> tuple:
     return record, False
 
 
+def _children(directory: Path) -> list:
+    """What is in ``directory``, in order; nothing if it is no directory or has just gone."""
+    try:
+        return sorted(directory.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
 def installed(root) -> list:
     """The provenance of every snapshot; a damaged one is listed with its ``problem``."""
     root = _workspace(root)
     _clean(root)
     found = []
-    for snapshot in sorted(paths.contained(root, "bundles").glob("*/*")):
-        if snapshot.parent.name.startswith("."):
-            continue
+    # Staging directories, whose names start with a dot, are never entered: they may vanish.
+    holders = [entry for entry in _children(paths.contained(root, "bundles"))
+               if not entry.name.startswith(".")]
+    for snapshot in (snapshot for holder in holders for snapshot in _children(holder)):
         try:
             found.append(_read_provenance(snapshot))
         except DoughjoError as error:

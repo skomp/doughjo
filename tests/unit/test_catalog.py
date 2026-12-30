@@ -212,6 +212,20 @@ class RobustnessTest(CatalogCase):
         (cache / "catalogs").write_text("x")
         catalog.remove("git")
 
+    def test_a_list_replaced_by_an_invalid_one_is_not_served_when_the_cache_fails(self):
+        repo = self.repo("cat", {"catalog.json": document(entry("old"))})
+        self.configure(("mine", self.git_source(repo)))
+        catalog.refresh()
+        self.commit(repo, {"catalog.json": "{"})
+        with mock.patch("doughjo.jsonio.write_atomic", side_effect=OSError(28, "No space left")):
+            found = catalog.discover()
+        self.assertEqual(self.statuses(found), {"mine": "invalid"})
+        self.assertEqual(found["bundles"], [])
+        message = found["sources"][0]["failure"]["message"]
+        for needle in ("not valid JSON", "No space left"):
+            self.assertIn(needle, message)
+        self.assertEqual(catalog.discover(offline=True)["bundles"], [])
+
     def test_hidden_characters_in_what_is_shown_skip_the_entry(self):
         rtl, csi, tag = chr(0x202e), chr(0x9b), chr(0xe0041)
         relative = {"type": "relative", "path": "x"}

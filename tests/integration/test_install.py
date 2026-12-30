@@ -297,6 +297,37 @@ class WorkspaceFaultTest(InstallCase):
         (bundles / ".staging-file").write_text("x")
         self.install(source)
 
+    def test_listing_never_enters_a_staging_directory(self):
+        _, source = self.published()
+        self.install(source)
+        scandir, seen = os.scandir, []
+
+        def noted(path="."):
+            seen.append(str(path))
+            return scandir(path)
+
+        with install._staging(self.root) as live:
+            (live / "content").mkdir()
+            with mock.patch("os.scandir", noted):
+                self.assertEqual(len(install.installed(self.root)), 1)
+        self.assertTrue(seen)
+        self.assertEqual([path for path in seen if f"{live.name}/" in path + "/"], [])
+
+    def test_a_directory_that_goes_while_listing_is_passed_over(self):
+        _, source = self.published()
+        self.install(source)
+        gone = self.root / "bundles" / "gone"
+        gone.mkdir()
+        iterdir = Path.iterdir
+
+        def vanishing(path):
+            if path == gone:
+                raise FileNotFoundError(str(path))
+            return iterdir(path)
+
+        with mock.patch.object(Path, "iterdir", vanishing):
+            self.assertEqual(len(install.installed(self.root)), 1)
+
     def test_links_in_the_place_of_the_workspace_are_refused(self):
         _, source = self.published()
         real = self.tmp / "real"
@@ -483,6 +514,47 @@ class CliTest(InstallCase):
                 self.assertFalse(answer["ok"])
                 self.assertIn(number.name, answer["error"]["message"])
                 wait_for(lambda: not alive(sleeper), 5)
+
+    def test_a_signal_as_git_is_started_still_ends_it(self):
+        self.script(self.tmp / "fake" / "ssh", "exec sleep 30\n")
+        os.environ["GIT_SSH_COMMAND"] = str(self.tmp / "fake" / "ssh")
+        self.configure(("mine", {"type": "git", "url": "git@example.invalid:r"}))
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(signal=number.name):
+                started = []
+                popen = subprocess.Popen
+
+                def signalled(argv, *args, **kwargs):
+                    process = popen(argv, *args, **kwargs)
+                    if "fetch" in argv:
+                        started.append(process)
+                        os.kill(os.getpid(), number)  # before the caller has the process
+                    return process
+
+                self.addCleanup(lambda p=started: [(os.killpg(x.pid, 9), x.wait())
+                                                   for x in p if x.poll() is None])
+                with mock.patch("doughjo.gitsource.subprocess.Popen", signalled):
+                    if number == signal.SIGINT:
+                        with self.assertRaises(KeyboardInterrupt):
+                            self.run_cli("catalog", "refresh")
+                    else:
+                        status, answer = self.run_cli("catalog", "refresh")
+                        self.assertEqual((status, answer["ok"]), (1, False), answer)
+                self.assertEqual(len(started), 1)
+                self.assertIsNotNone(started[0].returncode, "Git is still running")
+
+    def test_an_ignored_hangup_stays_ignored(self):
+        log = self.tmp / "ssh.pid"
+        fake = self.script(self.tmp / "slow" / "ssh", f'echo $$ > "{log}"; sleep 2; exit 1\n')
+        self.configure(("mine", {"type": "git", "url": "git@example.invalid:r"}))
+        process = subprocess.Popen(
+            ["sh", "-c", 'trap "" HUP; exec "$0" catalog refresh', str(ROOT / "bin" / "doughjo")],
+            env={**os.environ, "GIT_SSH_COMMAND": str(fake)}, stdout=subprocess.PIPE)
+        wait_for(lambda: log.exists() and log.read_text())
+        process.send_signal(signal.SIGHUP)
+        out, _ = process.communicate(timeout=30)
+        self.assertEqual(process.returncode, 0, out)
+        self.assertEqual(json.loads(out)["data"]["sources"][0]["status"], "unavailable")
 
     def test_without_a_workspace(self):
         self.root.rmdir()

@@ -42,7 +42,7 @@ def _lock_file(bundles: Path):
     path = bundles / _LOCK
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW
-        return os.fdopen(os.open(path, flags, 0o644), "ab")
+        return os.fdopen(os.open(path, flags, 0o600), "ab")
     except OSError as error:
         raise DoughjoError("invalid", f"cannot use the lock {path}: {error.strerror}") from None
 
@@ -69,7 +69,7 @@ def _clean(root: Path) -> None:
 def _staging(root: Path):
     """A new directory to build a snapshot in; gone afterwards unless it was renamed."""
     bundles = paths.contained(root, "bundles")
-    bundles.mkdir(exist_ok=True)
+    bundles.mkdir(mode=0o700, exist_ok=True)
     _clean(root)
     with _lock_file(bundles) as lock:
         fcntl.flock(lock, fcntl.LOCK_SH)
@@ -253,7 +253,7 @@ def _publish(root: Path, staging: Path, record: dict) -> tuple:
     _seal(staging)
     try:
         if not target.parent.is_dir():
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(mode=0o700, exist_ok=True)
             _sync(target.parent.parent)
         os.rename(staging, target)
     except BaseException as error:
@@ -301,10 +301,17 @@ def installed(root) -> list:
     return sorted(found, key=lambda r: (r["bundle"]["id"], r["installed_at"]))
 
 
-def _latest(root: Path, bundle_id: str) -> dict:
+def _current(root: Path, bundle_id: str, selected: dict | None) -> dict:
+    """The provenance of the ``selected`` snapshot, or without one of the newest."""
     records = [r for r in installed(root) if r["bundle"]["id"] == bundle_id]
     if not records:
         raise DoughjoError("not_found", f"the bundle {bundle_id!r} is not installed")
+    if selected:
+        for record in records:
+            if record["bundle"] == selected:
+                return record
+        raise DoughjoError("corrupt", f"the selected snapshot of {bundle_id!r} is damaged or "
+                           "gone; select or install one again")
     if "problem" in records[-1]:  # sorted by time, and a damaged one has none
         raise DoughjoError("corrupt", records[-1]["problem"])
     return records[-1]
@@ -397,10 +404,13 @@ def _comparison(record: dict, old: bundle.Bundle, new: bundle.Bundle, commit) ->
     }
 
 
-def check_update(root, bundle_id: str) -> dict:
-    """Compare the newest snapshot with what its own recorded source holds now."""
+def check_update(root, bundle_id: str, selected: dict | None = None) -> dict:
+    """Compare a snapshot with what its own recorded source holds now.
+
+    It is the ``selected`` one, given by id, version and digest, or without it the newest.
+    """
     root = _workspace(root)
-    record = _latest(root, bundle_id)
+    record = _current(root, bundle_id, selected)
     old = load(root, *(record["bundle"][name] for name in ("id", "version", "digest")))
     with tempfile.TemporaryDirectory(prefix="doughjo-") as directory:
         new, commit = _materialise(_recorded_location(record), Path(directory) / "content")
@@ -408,10 +418,10 @@ def check_update(root, bundle_id: str) -> dict:
         return _comparison(record, old, new, commit)
 
 
-def update(root, bundle_id: str, *, trust_source) -> dict:
+def update(root, bundle_id: str, *, trust_source, selected: dict | None = None) -> dict:
     """Install what the recorded source holds now, beside the versions already there."""
     root = _workspace(root)
-    record = _latest(root, bundle_id)
+    record = _current(root, bundle_id, selected)
     location = _recorded_location(record)
     _require_trust(trust_source, record["source"], location)
     old = load(root, *(record["bundle"][name] for name in ("id", "version", "digest")))

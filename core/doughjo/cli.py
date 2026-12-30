@@ -13,7 +13,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import bundle, calc, catalog, install, jsonio
+from . import bundle, calc, catalog, install, jsonio, plan, workspace
 from .errors import EXIT_STATUS, DoughjoError
 
 
@@ -28,17 +28,23 @@ class _Parser(argparse.ArgumentParser):
         raise DoughjoError("usage", f"{self.prog}: {message}")
 
 
-def read_input(args, required=(), optional=()) -> dict:
-    """The object given by ``--input``, holding only the named fields.
-
-    An absent required field is returned as ``None``, for the callee to name.
-    """
+def _input_object(args) -> dict:
+    """The object given by ``--input``, whatever its fields."""
     if args.input == "-":
         data = jsonio.decode(sys.stdin.buffer.read(jsonio.DEFAULT_MAX_BYTES + 1))
     else:
         data = jsonio.load(args.input)
     if not isinstance(data, dict):
         raise DoughjoError("invalid", "input must be a JSON object")
+    return data
+
+
+def read_input(args, required=(), optional=()) -> dict:
+    """The object given by ``--input``, holding only the named fields.
+
+    An absent required field is returned as ``None``, for the callee to name.
+    """
+    data = _input_object(args)
     unknown = sorted(set(data) - set(required) - set(optional))
     if unknown:
         raise DoughjoError("invalid", f"unknown input field: {', '.join(unknown)}")
@@ -101,9 +107,39 @@ def _validate_bundle(args):
             "digest": loaded.digest, "findings": findings}
 
 
-def _root(args) -> Path:
-    """The ``.doughjo`` directory of the workspace; parent directories are never searched."""
-    return Path(args.workspace or os.environ.get("DOUGHJO_WORKSPACE") or ".") / ".doughjo"
+def _directory(args) -> Path:
+    """The workspace directory; its parents are never searched."""
+    return Path(args.workspace or os.environ.get("DOUGHJO_WORKSPACE") or ".")
+
+
+def _open(args) -> workspace.Workspace:
+    return workspace.open(_directory(args))
+
+
+def _locked(args, change):
+    """``change(.doughjo)`` while no other command changes the workspace."""
+    opened = _open(args)
+    with opened.lock():
+        return change(opened.root)
+
+
+def _selected(opened: workspace.Workspace, bundle_id: str) -> dict | None:
+    selected = opened.selected()
+    return selected if selected and selected["id"] == bundle_id else None
+
+
+def _check_update(args):
+    opened = _open(args)
+    return install.check_update(opened.root, args.id, _selected(opened, args.id))
+
+
+def _update(args):
+    opened = _open(args)
+    with opened.lock():
+        # Read again under the lock: another command may have selected since.
+        selected = _selected(_open(args), args.id)
+        return install.update(opened.root, args.id, trust_source=args.trust_source,
+                              selected=selected)
 
 
 def _catalog_add(args):
@@ -151,24 +187,109 @@ def _register_bundle(subparsers):
         if trust:  # not required here: without it the answer states the string to pass
             parser.add_argument("--trust-source", metavar="SOURCE",
                                 help="the source string that 'bundle inspect' prints")
+        return parser
 
-    command("list", lambda args: {"bundles": install.installed(_root(args))},
+    command("list", lambda args: {"bundles": install.installed(_open(args).root)},
             "installed bundles", bundle_id=False)
-    command("inspect", lambda args: install.inspect(_root(args), args.id, args.catalog),
+    command("inspect", lambda args: install.inspect(_open(args).root, args.id, args.catalog),
             "a catalogue entry, without fetching", catalog_option=True)
     command("resolve", lambda args: install.resolve(args.id, args.catalog),
             "fetch and check without installing", catalog_option=True)
-    command("install", lambda args: install.install(
-        _root(args), args.id, catalog_id=args.catalog, trust_source=args.trust_source),
+    command("install", lambda args: _locked(args, lambda root: install.install(
+        root, args.id, catalog_id=args.catalog, trust_source=args.trust_source)),
         "install from a trusted source", catalog_option=True, trust=True)
-    command("check-update", lambda args: install.check_update(_root(args), args.id),
-            "what the recorded source has changed")
-    command("update", lambda args: install.update(
-        _root(args), args.id, trust_source=args.trust_source),
-        "install the newer version beside the old one", trust=True)
+    command("check-update", _check_update, "what the recorded source has changed")
+    command("update", _update, "install the newer version beside the old one", trust=True)
+    select = command("select", lambda args: workspace.select_bundle(
+        _open(args), args.id, args.version, args.digest),
+        "use an installed snapshot and its recipes")
+    select.add_argument("--version", metavar="V")
+    select.add_argument("--digest", metavar="PREFIX", help="the start of the digest")
 
 
-GROUPS = (_register_calc, _register_catalog, _register_bundle)
+def _group(subparsers, name, summary):
+    """A group of commands; returns the function that adds one."""
+    group = subparsers.add_parser(name, help=summary)
+    commands = group.add_subparsers(dest="command", metavar="command", required=True)
+
+    def command(name, handler, summary, *, takes_input=False):
+        parser = commands.add_parser(name, help=summary)
+        parser.set_defaults(handler=handler)
+        if takes_input:
+            parser.add_argument("--input", required=True, metavar="FILE",
+                                help="JSON object, or - for standard input")
+        return parser
+
+    return command
+
+
+def _register_workspace(subparsers):
+    command = _group(subparsers, "workspace", "the directory that holds your records")
+    init = command("init", lambda args: workspace.init(
+        _directory(args), args.language, args.timezone), "create .doughjo here")
+    init.add_argument("--language", metavar="CODE", help="such as en or de")
+    init.add_argument("--timezone", metavar="AREA/CITY")
+    command("show", lambda args: _open(args).info, "the workspace")
+
+
+def _register_profile(subparsers):
+    command = _group(subparsers, "profile", "what is known about you and your kitchen")
+    command("get", lambda args: workspace.profile_get(_open(args)), "the current profile")
+    command("update", lambda args: workspace.profile_update(
+        _open(args), _input_object(args), args.expect_revision),
+        "apply a JSON merge patch", takes_input=True).add_argument(
+        "--expect-revision", type=int, metavar="N", help="the revision the patch changes")
+
+
+def _register_recipe(subparsers):
+    command = _group(subparsers, "recipe", "recipes and their revisions")
+    command("list", lambda args: {"recipes": workspace.recipe_list(_open(args))},
+            "every stored revision")
+    get = command("get", lambda args: workspace.recipe_get(
+        _open(args), args.id, args.revision, args.bundle), "one recipe")
+    get.add_argument("id", metavar="ID")
+    get.add_argument("--revision", type=int, metavar="N", help="default: the latest")
+    get.add_argument("--bundle", metavar="ID", help="the bundle it belongs to")
+    command("create", lambda args: workspace.recipe_create(_open(args), _input_object(args)),
+            "store a new recipe or revision", takes_input=True)
+    command("validate", lambda args: workspace.recipe_validate(_open(args), _input_object(args)),
+            "check a recipe without storing it", takes_input=True)
+
+
+def _register_plan(subparsers):
+    command = _group(subparsers, "plan", "plans and their approval")
+
+    def create(args):
+        return plan.create(
+            _open(args), args.recipe, args.revision,
+            None if args.input is None else _input_object(args),
+            bundle_id=args.bundle, plan_id=args.plan)
+
+    made = command("create", create, "resolve a recipe into a plan")
+    made.add_argument("--recipe", required=True, metavar="ID")
+    made.add_argument("--revision", type=int, metavar="N", help="of the recipe; default: latest")
+    made.add_argument("--bundle", metavar="ID", help="the bundle of the recipe")
+    made.add_argument("--plan", metavar="PLAN", help="write the next revision of this plan")
+    made.add_argument("--input", metavar="FILE",
+                      help='{"step_overrides": ..., "note": ...}, or - for standard input')
+    for name, handler, summary in (("show", plan.show, "a plan and its approval"),
+                                   ("validate", plan.validate, "its findings as of now")):
+        parser = command(name, lambda args, handler=handler: handler(
+            _open(args), args.id, args.revision), summary)
+        parser.add_argument("id", metavar="PLAN")
+        parser.add_argument("--revision", type=int, metavar="N", help="default: the latest")
+
+    def approve(args):
+        data = read_input(args, ["statement"])
+        return plan.approve(_open(args), args.id, args.revision, data["statement"])
+
+    approved = command("approve", approve, "record that the user agreed", takes_input=True)
+    approved.add_argument("id", metavar="PLAN")
+    approved.add_argument("--revision", type=int, required=True, metavar="N")
+
+
+GROUPS = (_register_workspace, _register_profile, _register_calc, _register_catalog,
+          _register_bundle, _register_recipe, _register_plan)
 
 
 def _parser() -> _Parser:

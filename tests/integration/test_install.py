@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import catalog, cli, gitsource, install
+from doughjo import catalog, cli, gitsource, install, workspace
 from tests import ROOT
 from tests.unit.test_catalog import CatalogCase, document, entry
 from tests.unit.test_gitsource import alive, wait_for
@@ -478,6 +478,11 @@ class UpdateTest(InstallCase):
 
 
 class CliTest(InstallCase):
+    def setUp(self):
+        super().setUp()
+        self.root.rmdir()
+        workspace.init(self.root.parent)
+
     def run_cli(self, *argv, stdin=None):
         out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         given = io.TextIOWrapper(io.BytesIO(json.dumps(stdin).encode()))
@@ -573,7 +578,7 @@ class CliTest(InstallCase):
         self.assertEqual(json.loads(out)["data"]["sources"][0]["status"], "unavailable")
 
     def test_without_a_workspace(self):
-        self.root.rmdir()
+        shutil.rmtree(self.root)
         for argv in (("bundle", "list"), ("bundle", "inspect", "broetchen"),
                      ("bundle", "install", "broetchen", "--trust-source", "x"),
                      ("bundle", "check-update", "broetchen")):

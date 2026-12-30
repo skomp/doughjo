@@ -156,6 +156,11 @@ at their `earliest` times, so choose a start early enough for that.
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
 Two recipes may not share both `id` and `revision`.
 
+A workspace keeps every recipe revision it has copied and never overwrites one. Since a recipe
+names the bundle `version`, give each recipe you ship a new `revision` (with the old one as
+`parent_revision`) in every release of the bundle. Otherwise people who have the older release
+cannot select the newer one.
+
 | Key | Type | What it affects |
 |---|---|---|
 | `schema_version` | `1` | format version |
@@ -170,7 +175,7 @@ Two recipes may not share both `id` and `revision`.
 | `ingredients` | list, at least one | see below |
 | `pieces` | `{"count": whole number of at least 1, "target_mass_g": number greater than 0}` or `null` | shaping; planning compares it with the total ingredient mass |
 | `formula` | object | your product's own numbers, checked by `recipe_schema` |
-| `step_overrides` | object: step or preparation id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of that step or preparation for this recipe; `instruction` is a text or map; `duration_minutes` is a duration for a step and a number greater than 0 for a preparation |
+| `step_overrides` | object: step or preparation id → `{"instruction"?, "duration_minutes"?, "settings"?}` | changes these parts of that step or preparation for this recipe (see Planning); `instruction` is a text or map; `duration_minutes` is a duration for a step and a number greater than 0 for a preparation |
 | `sources` | list of texts | where the recipe and its claims come from |
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
@@ -178,6 +183,42 @@ Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or 
 
 `formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
 ingredient masses are read, the recipe's object holds further values that you define.
+
+## Planning
+
+A plan is one recipe revision resolved against your workflow and what a person has. What a plan
+does with your files:
+
+**Overrides** are applied to the workflow, the recipe's first and then any the person asks for
+when the plan is made. `settings` are merged key by key: `{"temperature_c": 200}` changes the
+temperature and keeps the other settings, and no override removes one. `instruction` and
+`duration_minutes` replace the original as a whole, so a duration without `earliest` has its `min`
+as the earliest time. An override changes only the step or preparation it names. If a recipe
+changes the temperature or heat mode of a step, override the preparation that sets it up too.
+
+**Equipment.** A person's profile says, for each name, whether the thing is there and the highest
+temperature it can stand. For the names in `equipment`: recorded as not there is an error;
+not known whether it is there is a warning. For the names in `equipment` and in
+`optional_equipment`: a rating below the `settings.temperature_c` of a step or preparation that
+lists the name is an error. A rating that is not known is a warning, only for things listed where
+there is a temperature. There is one finding of a kind per thing, not one per step.
+
+So list under `equipment` of a step with a temperature only what is exposed to that temperature,
+or people are asked how hot their gloves may get. No piece of equipment is special: whatever
+produces the heat has a rating too, its highest setting.
+
+**Optional equipment** that the profile does not have, or records as not there, gives no finding.
+When the profile has it, its rating is checked like any other.
+
+**Times.** Steps start one after another in list order. A plan states when each step and
+preparation starts at the earliest (every step ends at its `earliest`, optional steps are left
+out) and in the usual range (`min` to `max`). A step without a duration makes all later times
+lower bounds. A preparation that cannot finish before `before_step` begins at the earliest is an
+error, or a warning if a step in between has no duration.
+
+**Preparation temperatures.** A warning says so when a preparation has another `temperature_c`
+than the first step, from `before_step` on, that has a temperature and shares a name in
+`equipment` with it.
 
 ## Profile questions
 

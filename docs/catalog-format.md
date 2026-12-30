@@ -123,20 +123,29 @@ one is meant.
 
 ## Installing and updating
 
-The workspace directory `.doughjo` may not be a symlink; the directory it is in may be one.
+These commands work in a workspace, which `doughjo workspace init` creates. The workspace
+directory `.doughjo` may not be a symlink; the directory it is in may be one.
 
 ```sh
 doughjo bundle inspect ID [--catalog C]     # the entry and its source string; fetches nothing
 doughjo bundle resolve ID [--catalog C]     # fetch and check; installs nothing
 doughjo bundle install ID --trust-source S [--catalog C]
 doughjo bundle list                         # what is installed
+doughjo bundle select ID [--version V] [--digest PREFIX]   # use it, and copy its recipes
 doughjo bundle check-update ID              # which files the recorded source has changed
 doughjo bundle update ID --trust-source S   # install the new version beside the old one
 ```
 
+`select` takes the snapshot installed last of those that match; a digest prefix must match only
+one. It copies the baseline recipes into `.doughjo/recipes/<bundle id>/`. A recipe revision that
+is stored there is never overwritten: if the snapshot ships another body under the same number,
+which any other version or digest does, `select` answers `conflict` and changes nothing. So give
+a recipe a new `revision` with every release of a bundle. `update` does not change the selection.
+
 A snapshot is copied to `.doughjo/bundles/<id>/<version>-<digest>/`, checked, made read-only and
 used from there without the network. Its `provenance.json` records the source, and for Git the
-commit. Updates are compared with that record, not with whatever a catalogue says now.
+commit. `check-update` and `update` compare the selected snapshot, or without one the newest,
+with what that record's source holds, not with whatever a catalogue says now.
 
 Each Git command is limited to 60 seconds, and a bundle to 2000 files and directories and
 20 MiB. The size of the download itself is bounded by the time limit only.

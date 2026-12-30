@@ -173,6 +173,10 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 `target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
 (step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
 preparation's `duration_minutes` is one number, as in the workflow.
+An override's `settings` are merged key by key over the workflow's; its `instruction` and
+`duration_minutes` replace the original. The profile stores `data.equipment` as a map from
+equipment name to `{"available": true|false|unknown, "max_temperature_c": number|unknown, "note"}`,
+where unknown is the explicit form given under Workspace. A name that is absent is `not_asked`.
 Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass, and flour is
 required. `title`, `goal`, `hypothesis`, `changes`, ingredient `name` and override `instruction`
 are a language map or a plain string.

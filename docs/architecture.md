@@ -1,0 +1,216 @@
+# Doughjo architecture
+
+Product specification: [`brief.md`](brief.md), written under the working name "Baking Lab".
+This document records the decisions made on top of it and the contracts the code implements.
+Where the two differ, the differences are listed in **Divergences from the brief**.
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| The project is named `doughjo`; commands are `/doughjo:*`, the CLI is `doughjo`, the workspace directory is `.doughjo/` | Maintainer, 2026-12-30 |
+| Runner in `skomp/doughjo`, product bundles in `skomp/doughjo-bundles` | Maintainer, 2026-12-30: the same split as `belay` and `belay-bundles` |
+| Python 3.11+, standard library only, tests with `unittest` | Runs wherever Claude Code and Python are present; nothing to install |
+| JSON files and a JSONL journal, not SQLite | Records stay readable and recoverable without the tool |
+| POSIX only in the first release (`fcntl` locks) | One locking implementation; Windows is a known gap |
+| Fetched repositories are read with `git ls-tree` and `git cat-file`, never checked out | No hooks, filters, submodules or symlinks can take effect |
+| No licence chosen | The brief reserves it for the maintainer |
+
+## Layers
+
+1. **Host adapter**: `.claude-plugin/`, `skills/`, `bin/doughjo`. Dialogue only.
+2. **Core**: `core/doughjo/`. Calculations, legality, revisions, persistence, catalogues.
+   No product vocabulary: an operation or measurement name is an identifier from a bundle.
+3. **Bundle**: declarative files in another repository, copied into the workspace on install.
+
+Instruction order: shared contract, bundle guidance, approved plan, authorised deviations.
+Bundle prose is teaching data. It cannot relax approval, persistence, safety or evidence rules.
+
+## Core modules
+
+| Module | Responsibility |
+|---|---|
+| `errors.py` | `DoughjoError(code, message, details=None)`; `code` selects the exit status |
+| `jsonio.py` | strict load, canonical dump, atomic write, digests |
+| `schema.py` | validator for the JSON Schema subset listed below |
+| `paths.py` | identifier and contained-path checks |
+| `timeutil.py` | aware timestamps, elapsed time with precision |
+| `calc.py` | baking calculations |
+| `bundle.py` | load and validate a bundle directory, including its workflow |
+| `gitsource.py` | URL policy, fetch, read a subtree at a commit |
+| `catalog.py` | catalogue configuration, cache, discovery |
+| `install.py` | resolve, materialise, select, update preview |
+| `workspace.py` | workspace, lock, profile, recipes |
+| `plan.py` | create, validate, approve |
+| `run.py` | journal, replay, transitions, status |
+| `review.py` | reviews, findings, history, comparison, export |
+| `cli.py` | argument parsing and JSON output |
+
+## CLI conventions
+
+- `doughjo [--workspace DIR] <group> <command> [args]`. Output is one JSON object on stdout:
+  `{"ok": true, "data": ...}` or `{"ok": false, "error": {"code", "message", "details"}}`.
+- Workspace: `--workspace`, else `$DOUGHJO_WORKSPACE`, else the current directory. Parent and
+  home directories are never searched.
+- Structured input: `--input FILE` or `--input -`. User text is never put in arguments that a
+  shell expands.
+- Exit status: `0` success; `2` `usage` or `invalid`; `3` `not_found`; `4` `conflict`;
+  `5` `illegal_transition` or `not_approved`; `6` `source_error`; `7` `corrupt` or
+  `unsupported_version`; `8` `untrusted_source`; `1` an unexpected fault.
+- A failed command leaves state unchanged. A mutation returns the new revision or state version.
+
+## Schema subset
+
+`type` (including a list), `properties`, `required`, `additionalProperties` (boolean or schema),
+`items`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `minLength`, `minItems`,
+`pattern`, and `$ref` to `#/$defs/<name>`. An unknown keyword is an error, not ignored.
+`true` is not an integer. NaN and Infinity are refused on load and on dump.
+
+## Bundle format, `schema_version` 1
+
+`bundle.json`: `id`, `version` (semver), `schema_version`, `name` (language map), `recipe_schema`,
+`workflow`, `baseline_recipes`, `knowledge`, `evaluation_schema`, `coach_instructions`, and
+optional `profile_questions` (a path). Each path is relative, stays inside the bundle and exists.
+Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`. No symlinks or executables.
+
+Workflow file:
+
+```json
+{
+  "schema_version": 1, "id": "boil-and-bake", "title": {"en": "..."},
+  "formula": "bakers_percent",
+  "operations": {"boil": {"title": {"en": "Boil"}}},
+  "measurements": {"water_temperature": {"title": {"en": "..."}, "unit": "C", "minimum": 0, "maximum": 110}},
+  "phases": [{"id": "boiling", "title": {"en": "Boiling"}}],
+  "steps": [{
+    "id": "boil", "phase": "boiling", "operation": "boil", "title": {"en": "..."},
+    "instruction": {"en": "..."}, "passive": false, "optional": false,
+    "duration_minutes": {"min": 1, "max": 2, "earliest": 1},
+    "readiness": [{"en": "..."}], "check_in": {"en": "..."},
+    "equipment": ["pot"], "settings": {"temperature_c": 100}, "measurements": ["water_temperature"]
+  }],
+  "preparations": [{
+    "id": "heat-water", "title": {"en": "..."}, "duration_minutes": 15,
+    "start_at": {"step": "prove", "offset_minutes": 0}, "before_step": "boil",
+    "equipment": ["pot"], "settings": {"temperature_c": 100}
+  }]
+}
+```
+
+- `formula` is `bakers_percent` or `none`. `duration_minutes` may be absent; `earliest` is the
+  shortest plausible time and defaults to `min`.
+- Steps run in list order. Their phases must appear in phase order. Every language map has `en`.
+- A preparation starts at or before the step it serves.
+- The digest is SHA-256 over sorted `relative-path NUL sha256(content) LF` records.
+
+## Catalogues, `catalog_version` 1
+
+Configuration: `$XDG_CONFIG_HOME/doughjo/catalogs.json`. Cache: `$XDG_CACHE_HOME/doughjo/`.
+Absent configuration means one catalogue, `builtin`, which is `catalogs/builtin.json` in the
+plugin. Its Brötchen entry is a Git source pointing at `skomp/doughjo-bundles`.
+
+Catalogue source types: `bundled`, `file` (`path`), `git` (`url`, `ref`, `path`).
+Bundle source types: `relative` (`path` from the catalogue's directory), `git` (`url`, `ref`,
+`path`), and `local` (absolute `path`; allowed only in `file` catalogues).
+
+- Git URLs: `https://`, `ssh://` and `user@host:path`. Refused: `http`, `git`, `ext::`, any
+  password, any user part in `https`, a leading `-`, whitespace and control characters.
+  `file://` is accepted only with `DOUGHJO_ALLOW_FILE_GIT=1`, for tests and bundle development.
+- Discovery reads catalogue files only. It never fetches or opens a candidate bundle.
+- One failing source is reported and the others still answer. Status per source: `fresh`,
+  `stale` (cached copy, with its time and the failure), `unavailable`, `invalid`, `auth_failed`.
+- Two entries with one `id` are both listed with `conflict: true`. Installing one needs `--catalog`.
+- Listing is not trust. Install needs `--trust-source` equal to the canonical source that
+  `bundle inspect` prints. Without it the error states the source, ref and path.
+- Limits: 60 s per Git command, 20 MiB and 2000 files per bundle, 1 MiB per catalogue.
+
+## Workspace
+
+```text
+.doughjo/
+  .gitignore                     "*": personal records are not committed by default
+  workspace.json                 id, schema_version, language, timezone, selected_bundle
+  lock
+  profile.json                   revision, data
+  bundles/<id>/<version>-<digest12>/provenance.json
+  bundles/<id>/<version>-<digest12>/content/...
+  recipes/<bundle-id>/<recipe-id>/<revision>.json
+  plans/<plan-id>/<revision>.json
+  plans/<plan-id>/<revision>.approval.json
+  runs/<run-id>/plan.json        the approved plan, self-contained
+  runs/<run-id>/events.jsonl     the record
+  runs/<run-id>/snapshot.json    derived, rebuildable
+  runs/<run-id>/review-<n>.json
+  findings.jsonl
+  attachments/
+```
+
+- Written once, never edited: recipe revisions, plan revisions, approvals, `plan.json`, reviews,
+  bundle content. Writing a different body to an existing name is a `conflict`.
+- An unknown value is `{"value": null, "unknown_reason": "not_measured|unavailable|not_asked|not_known"}`.
+- The active run is found by reading the runs, so no pointer can disagree with the journal.
+
+## Recipe and plan
+
+Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `version`,
+`digest`), `title`, `goal`, `status` (`hypothesis`, `tested`, `historical`), `hypothesis`,
+`changes`, `ingredients` (`id`, `name`, `role`, `mass_g`, `optional`), `pieces` (`count`,
+`target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
+(step id to `instruction`, `duration_minutes`, `settings`), `sources`.
+Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass.
+
+`plan create` resolves recipe, profile and workflow into ordered steps and preparations, with
+`computed` totals and `findings`. An `error` finding blocks approval; a `warning` does not.
+
+| Finding | Level |
+|---|---|
+| piece count times piece mass exceeds the dough mass | error |
+| the same total is more than 5% below the dough mass | warning |
+| a step or preparation temperature exceeds the rating of equipment it uses | error |
+| equipment is used and its rating or presence is unknown | warning |
+| equipment is recorded as unavailable | error |
+| a preparation cannot finish if each step ends at its `earliest` time | error |
+
+Approval names a plan id and revision and stores the digest of that plan. Any edit is a new,
+unapproved revision.
+
+## Runs
+
+An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_precision`
+(`exact`, `approximate`, `unknown`), `step_id` and `data`. State version is the last `seq`.
+
+| Event | Effect |
+|---|---|
+| `run_started` | the first step is current |
+| `step_completed` | must name the current step; `data.basis` is `user_confirmed` or `user_reported` |
+| `step_skipped` | optional step, or any step with a reason |
+| `reconciled` | user reports being further on; steps passed over are completed with unknown times |
+| `preparation_started`, `preparation_done` | recorded; no step change |
+| `observation` | recorded; never advances or resets anything |
+| `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
+| `deviation_reported` | the user already did it; recorded without claiming prior approval |
+| `paused`, `resumed` | the conversation; physical time keeps running |
+| `finished`, `abandoned` | terminal |
+
+- One unfinished run per workspace. Repeating `run start` for it returns the existing state.
+- A repeated event id with the same content succeeds without effect; other content is a `conflict`.
+- `--expect-version` differing from the state version is a `conflict`.
+- An approved deviation carries `changes` (`step_id`, `field`, `to`) for steps that are not
+  complete. It is checked against equipment ratings again. `plan.json` never changes.
+- `finish` needs every step completed or skipped.
+- An incomplete last journal line is moved to `events.torn-<n>` on the next write and reported.
+  Damage anywhere else is `corrupt`, and nothing is written.
+- Elapsed time runs from the previous step's completion time. If that is unknown, elapsed time is
+  null with a reason. It is never estimated from `recorded_at`.
+
+`run status` returns `run_id`, `status`, `state_version`, `phase`, `step_number`, `step_total`,
+`current_step` (with approved changes applied), `next_step`, `preparations_due_now`,
+`preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`.
+
+## Divergences from the brief
+
+- The Brötchen bundle is not in the plugin. The built-in catalogue points to its repository, so
+  the first install needs network access and read access to that repository.
+- `plans/` is a separate directory, so an unapproved plan exists without a run.
+- Review data is kept as numbered files so that a revised review keeps the earlier one.
+- The workspace is not looked up in parent directories.

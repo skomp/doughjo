@@ -204,6 +204,10 @@ are a language map or a plain string.
 | the same, but a step that is not optional has no duration | warning |
 | an override makes a preparation shorter than the workflow says | warning |
 | an override adds a setting that the step does not have | warning |
+| an item the bundle calls not heated is used above its recorded rating | warning |
+
+A finding has `level`, `code`, an English `message`, `where` and `values`, so that the coach can
+say it in another language without reading numbers out of the sentence.
 
 Approval names a plan id and revision and stores the digest of that plan. Any edit is a new,
 unapproved revision.

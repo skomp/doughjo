@@ -111,6 +111,7 @@ plausible values.
 | `check_in` | language map | no | the question to ask at this step |
 | `equipment` | list of names | no | what is needed; checked against what the person has |
 | `settings` | object | no | settings of the equipment |
+| `optional_equipment` | list of names | no | things used when present; see below |
 | `measurements` | list of names defined in `measurements` | no | what to record at this step |
 
 A **duration** is `{"min": 30, "max": 60, "earliest": 25}`: `min` and `max` are required and give
@@ -123,6 +124,10 @@ preparation lists, and a temperature above a rating blocks the plan.
 
 Use one name per piece of equipment throughout the bundle.
 
+`optional_equipment` names things that are used when the person has them, such as a liner with a
+heat limit. Its rating is checked when the person's profile has it; its absence is no finding. A
+name may not be in both `equipment` and `optional_equipment` of one step or preparation.
+
 ### Preparations
 
 | Key | Type | Required | What it affects |
@@ -132,7 +137,9 @@ Use one name per piece of equipment throughout the bundle.
 | `duration_minutes` | number greater than 0 | yes | how long it takes |
 | `start_at` | `{"step": id of a step, "offset_minutes": number of at least 0}`, both required | yes | start it this long after that step begins |
 | `before_step` | id of a step | yes | it must be finished when this step begins |
+| `instruction` | language map | no | what to do |
 | `equipment` | list of names | no | as for steps |
+| `optional_equipment` | list of names | no | as for steps |
 | `settings` | object | no | as for steps |
 
 `start_at` may not be after the beginning of `before_step`: name an earlier step, or the same step
@@ -158,7 +165,7 @@ Two recipes may not share both `id` and `revision`.
 | `ingredients` | list, at least one | see below |
 | `pieces` | `{"count": whole number of at least 1, "target_mass_g": number greater than 0}` or `null` | shaping; planning compares it with the total ingredient mass |
 | `formula` | object | your product's own numbers, checked by `recipe_schema` |
-| `step_overrides` | object: step id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of a workflow step for this recipe; `instruction` is a text or map |
+| `step_overrides` | object: step or preparation id → `{"instruction"?, "duration_minutes"?, "settings"?}` | replaces these parts of that step or preparation for this recipe; `instruction` is a text or map; `duration_minutes` is a duration for a step and a number greater than 0 for a preparation |
 | `sources` | list of texts | where the recipe and its claims come from |
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`

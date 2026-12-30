@@ -1,5 +1,6 @@
 import time
 import unittest
+from unittest import mock
 
 from doughjo import errors, schema
 
@@ -137,6 +138,14 @@ class ValidateTest(unittest.TestCase):
     def test_long_values_are_shortened_in_messages(self):
         message, = schema.validate(1, {"const": "x" * 10000})
         self.assertLess(len(message), 120)
+
+    def test_a_long_value_is_shortened_once_per_schema_node(self):
+        for rules in ({"items": {"const": "x" * 10000}}, {"items": {"enum": ["x" * 10000]}}):
+            with self.subTest(rules=list(rules["items"])):
+                with mock.patch.object(schema._shown, "repr", wraps=schema._shown.repr) as shown:
+                    found = schema.validate([1] * 50, rules)
+                self.assertEqual(len(found), 50)
+                self.assertEqual(shown.call_count, 1)
 
     def test_pointer_escaping(self):
         self.assertEqual(

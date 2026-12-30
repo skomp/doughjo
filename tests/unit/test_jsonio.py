@@ -60,6 +60,13 @@ class LoadsTest(TempDir):
             with self.subTest(text=text):
                 self.assertCode("invalid", jsonio.loads, text)
 
+    def test_refuses_integers_beyond_the_float_range(self):
+        huge = "1" + "0" * 400
+        for text in (huge, "-" + huge, '{"a": [' + huge + "]}"):
+            with self.subTest(text=text[:10]):
+                self.assertCode("invalid", jsonio.loads, text)
+        self.assertEqual(jsonio.loads("1" + "0" * 300), 10**300)
+
     def test_refuses_duplicate_keys(self):
         self.assertCode("invalid", jsonio.loads, '{"a": 1, "a": 2}')
 

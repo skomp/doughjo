@@ -173,6 +173,14 @@ def faults(instance, schema) -> list[tuple[str, str]]:
     check_schema(schema)
     found: list[tuple[str, str]] = []
     steps = 0
+    texts: dict[tuple[int, str], str] = {}
+
+    def shown(node, keyword):
+        """The keyword's value as text, built once per schema node however many items fail."""
+        key = id(node), keyword
+        if key not in texts:
+            texts[key] = _shown.repr(node[keyword])
+        return texts[key]
 
     def spend(count):
         nonlocal steps
@@ -182,7 +190,7 @@ def faults(instance, schema) -> list[tuple[str, str]]:
                 "invalid", f"validating this value takes too much work (over {MAX_STEPS} steps)")
 
     try:
-        _validate(instance, schema, "", schema.get("$defs", {}), found, spend)
+        _validate(instance, schema, "", schema.get("$defs", {}), found, spend, shown)
     except RecursionError:
         raise DoughjoError("invalid", "value is nested too deeply to validate") from None
     return found
@@ -205,12 +213,12 @@ def _equal(a, b, spend) -> bool:
     return a == b
 
 
-def _validate(value, schema, pointer, defs, found, spend):
+def _validate(value, schema, pointer, defs, found, spend, shown):
     def report(problem, at=pointer):
         found.append((at, problem))
 
     def descend(item, sub, at):
-        _validate(item, sub, at, defs, found, spend)
+        _validate(item, sub, at, defs, found, spend, shown)
 
     spend(1)
     if "$ref" in schema:
@@ -222,9 +230,9 @@ def _validate(value, schema, pointer, defs, found, spend):
             report(f"expected {' or '.join(names)}")
             return
     if "const" in schema and not _equal(value, schema["const"], spend):
-        report(f"must be {_shown.repr(schema['const'])}")
+        report(f"must be {shown(schema, 'const')}")
     if "enum" in schema and not any(_equal(value, option, spend) for option in schema["enum"]):
-        report(f"must be one of {_shown.repr(schema['enum'])}")
+        report(f"must be one of {shown(schema, 'enum')}")
 
     if is_number(value):
         if "minimum" in schema and value < schema["minimum"]:

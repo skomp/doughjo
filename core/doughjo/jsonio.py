@@ -40,6 +40,7 @@ def loads(text: str):
             text,
             parse_constant=_refuse_constant,
             parse_float=_finite_float,
+            parse_int=_float_range_int,
             object_pairs_hook=_unique_keys,
         )
         # An escaped lone surrogate parses, but could never be written back.
@@ -61,6 +62,15 @@ def _finite_float(text):
     value = float(text)
     if not math.isfinite(value):
         raise ValueError(f"number is out of range: {text[:40]}")
+    return value
+
+
+def _float_range_int(text):
+    value = int(text)
+    try:
+        float(value)
+    except OverflowError:
+        raise ValueError(f"number is out of range: {text[:40]}") from None
     return value
 
 

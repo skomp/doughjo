@@ -288,9 +288,12 @@ class HostileInputTest(Base):
     def test_numbers_beyond_the_float_range(self):
         self.edit(RECIPE, lambda r: r["ingredients"][2].update(mass_g=10**400))
         self.edit(WORKFLOW, lambda w: w["steps"][2]["settings"].update(temperature_c=10**400))
-        self.assertEqual([f["path"] for f in bundle.validate(self.root)],
-                         [f"{RECIPE}#/ingredients/2/mass_g",
-                          f"{WORKFLOW}#/steps/2/settings/temperature_c"])
+        self.assertFindings((RECIPE, "out of range"), (WORKFLOW, "out of range"))
+
+    def test_a_huge_integer_in_an_unconstrained_value_is_refused(self):
+        self.write("schemas/recipe.json", {})
+        self.edit(RECIPE, lambda r: r.update(formula={"anything": 10**400}))
+        self.assertFindings((RECIPE, "out of range"))
 
     def test_a_property_name_with_a_colon(self):
         self.edit(RECIPE, lambda r: r.update(formula={"boil_seconds": 40, "a: b": 1}))
@@ -584,6 +587,10 @@ class WorkflowTest(Base):
         super().setUp()
         self.copy()
 
+    def copy_again(self):
+        shutil.rmtree(self.root)
+        self.copy()
+
     def assertStep(self, index, change, key, needle):
         self.edit(WORKFLOW, lambda w: change(w["steps"][index]))
         self.assertFindings((f"{WORKFLOW}#/steps/{index}/{key}", needle))
@@ -593,6 +600,25 @@ class WorkflowTest(Base):
 
     def test_phase_order(self):
         self.assertStep(2, lambda s: s.update(phase="preparing"), "phase", "before")
+
+    def test_preparation_instruction(self):
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(instruction={"en": "Heat."}))
+        self.assertFindings()
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(instruction="Heat."))
+        self.assertFindings((f"{WORKFLOW}#/preparations/0/instruction", "language map"))
+
+    def test_optional_equipment(self):
+        for key in ("steps", "preparations"):
+            with self.subTest(key=key):
+                self.copy_again()
+                self.edit(WORKFLOW, lambda w: w[key][0].update(optional_equipment=["liner"]))
+                self.assertFindings()
+                at = f"{WORKFLOW}#/{key}/0/optional_equipment"
+                self.edit(WORKFLOW, lambda w: w[key][0].update(optional_equipment=["Bad"]))
+                self.assertFindings((f"{at}/0", "name"))
+                self.edit(WORKFLOW, lambda w: w[key][0].update(
+                    optional_equipment=["liner", w[key][0]["equipment"][0]]))
+                self.assertFindings((f"{at}/1", "also in equipment"))
 
     def test_duplicate_step_id(self):
         self.edit(WORKFLOW, lambda w: w["steps"].insert(1, dict(w["steps"][0])))
@@ -673,7 +699,7 @@ class RecipeTest(Base):
 
     def test_unknown_step(self):
         self.assertRecipe(lambda r: r.update(step_overrides={"fry": {}}),
-                          ("/step_overrides/fry", "no step 'fry'"))
+                          ("/step_overrides/fry", "no step or preparation 'fry'"))
 
     def test_step_override(self):
         good = {"instruction": {"en": "x"}, "duration_minutes": {"min": 1, "max": 2},
@@ -682,6 +708,20 @@ class RecipeTest(Base):
         self.assertRecipe(
             lambda r: r.update(step_overrides={"bake": {"title": {"en": "x"}}}),
             ("/step_overrides/bake/title", "unknown key"))
+
+    def test_preparation_override(self):
+        good = {"instruction": {"en": "x"}, "duration_minutes": 40,
+                "settings": {"temperature_c": 200}}
+        self.assertRecipe(lambda r: r.update(step_overrides={"heat-oven": good}))
+        self.assertRecipe(
+            lambda r: r.update(step_overrides={"heat-oven": {
+                "duration_minutes": {"min": 1, "max": 2}, "title": {"en": "x"}}}),
+            ("/step_overrides/heat-oven/duration_minutes", "greater than 0"),
+            ("/step_overrides/heat-oven/title", "unknown key"))
+
+    def test_a_step_override_keeps_a_duration_range(self):
+        self.assertRecipe(lambda r: r.update(step_overrides={"bake": {"duration_minutes": 40}}),
+                          ("/step_overrides/bake/duration_minutes", "object"))
 
     def test_formula_against_the_bundle_schema(self):
         self.assertRecipe(lambda r: r.update(formula={"boil_seconds": 5, "oil": 1}),

@@ -92,6 +92,7 @@ def check_recipe(recipe, workflow: dict, recipe_schema: dict, *, digest_required
     report = _Report()
     if _supported(report, recipe, "recipe"):
         _check_recipe(report, recipe, "recipe", set(_declared(workflow["steps"])),
+                      set(_declared(workflow["preparations"])),
                       workflow["formula"], recipe_schema, digest_required)
     return report.sorted()
 
@@ -382,6 +383,15 @@ def _settings(report, value, at):
     return all(results)
 
 
+def _check_optional_equipment(report, good, at):
+    """What is used when present may not also be what is needed."""
+    needed = good.get("equipment", [])
+    for index, name in enumerate(good.get("optional_equipment", [])):
+        if name in needed:
+            report.error(_child(_child(at, "optional_equipment"), index),
+                         f"{name!r} is also in equipment")
+
+
 def _duration(report, value, at):
     before = len(report.findings)
     good = _fields(report, value, at, {"min": _not_negative, "max": _not_negative},
@@ -472,14 +482,15 @@ class _Reader:
             return list(names)
 
         workflow_file = named_by("workflow")
-        workflow, step_ids, formula = self.workflow(workflow_file)
+        workflow, step_ids, preparation_ids, formula = self.workflow(workflow_file)
         recipe_schema = self.schema(named_by("recipe_schema"))
         evaluation_schema = self.schema(named_by("evaluation_schema"))
         questions = self.profile_questions(named_by("profile_questions"))
 
         recipes, seen = [], set()
         for name in listed_by("baseline_recipes", (".json",), "this recipe is listed twice"):
-            recipe = self.recipe(name, good, step_ids, formula, recipe_schema, seen)
+            recipe = self.recipe(name, good, step_ids, preparation_ids, formula,
+                                 recipe_schema, seen)
             recipes.append(recipe)
 
         texts = listed_by("knowledge", _TEXT_SUFFIXES)
@@ -583,10 +594,10 @@ class _Reader:
         return parsed[0]
 
     def workflow(self, name: str | None):
-        """The workflow, its step ids in order and its formula; ``None`` for what is unknown."""
+        """The workflow, its step ids, preparation ids and formula; ``None`` if unknown."""
         parsed = self.versioned(name)
         if parsed is None:
-            return None, None, None
+            return None, None, None, None
         report, workflow = self.report, parsed[0]
         raw = workflow if isinstance(workflow, dict) else {}
         operations = raw.get("operations")
@@ -596,6 +607,7 @@ class _Reader:
         phase_at = {ident: index for index, ident in reversed(list(enumerate(phase_ids)))}
         step_at = {ident: index for index, ident in reversed(list(enumerate(step_ids)))}
         steps_known = isinstance(raw.get("steps"), list)
+        preparations_known = isinstance(raw.get("preparations"), list)
         used_ids, seen_phases = set(), set()
         latest = 0  # the furthest phase any step has reached
 
@@ -640,7 +652,9 @@ class _Reader:
                 "readiness": _list_of(_language_map), "check_in": _language_map,
                 "equipment": _list_of(_name), "settings": _settings,
                 "measurements": _list_of(defined("measurement", measurements)),
+                "optional_equipment": _list_of(_name),
             })
+            _check_optional_equipment(report, good, at)
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "phase" in good and phase_ids:
@@ -667,7 +681,9 @@ class _Reader:
             good = _fields(report, value, at, {
                 "id": _id, "title": _language_map, "duration_minutes": _positive,
                 "start_at": start_at, "before_step": a_step,
-            }, {"equipment": _list_of(_name), "settings": _settings})
+            }, {"instruction": _language_map, "equipment": _list_of(_name),
+                "optional_equipment": _list_of(_name), "settings": _settings})
+            _check_optional_equipment(report, good, at)
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "before_step" in good and "step" in start and "offset_minutes" in start:
@@ -686,14 +702,16 @@ class _Reader:
             "steps": _list_of(step, non_empty=True),
             "preparations": _list_of(preparation),
         })
-        return workflow, set(step_ids) if steps_known else None, good.get("formula")
+        return (workflow, set(step_ids) if steps_known else None,
+                set(_declared(raw.get("preparations"))) if preparations_known else None,
+                good.get("formula"))
 
-    def recipe(self, name, manifest, step_ids, formula, recipe_schema, seen):
+    def recipe(self, name, manifest, step_ids, preparation_ids, formula, recipe_schema, seen):
         parsed = self.versioned(name)
         if parsed is None:
             return None
         report, recipe = self.report, parsed[0]
-        _check_recipe(report, recipe, name, step_ids, formula, recipe_schema,
+        _check_recipe(report, recipe, name, step_ids, preparation_ids, formula, recipe_schema,
                       digest_required=False)
         raw = recipe if isinstance(recipe, dict) else {}
         named = raw.get("bundle")
@@ -728,11 +746,12 @@ class _Reader:
                 self.report.warning(name, f"not named by {MANIFEST}, so nothing reads it")
 
 
-def _check_recipe(report, recipe, at, step_ids, formula, recipe_schema, digest_required):
+def _check_recipe(report, recipe, at, step_ids, preparation_ids, formula, recipe_schema,
+                  digest_required):
     """The envelope of a recipe, and its ``formula`` object against ``recipe_schema``.
 
-    ``step_ids``, ``formula`` and ``recipe_schema`` are ``None`` when the bundle's files are
-    too faulty to tell; what depends on them is then left unchecked.
+    ``step_ids``, ``preparation_ids``, ``formula`` and ``recipe_schema`` are ``None`` when the
+    bundle's files are too faulty to tell; what depends on them is then left unchecked.
     """
     ingredient_ids = set()
 
@@ -756,17 +775,28 @@ def _check_recipe(report, recipe, at, step_ids, formula, recipe_schema, digest_r
             _unique(report, good["id"], _child(at, "id"), ingredient_ids)
         return True
 
-    override = _object({}, {"instruction": _text_or_map, "duration_minutes": _duration,
+    def override(duration):
+        return _object({}, {"instruction": _text_or_map, "duration_minutes": duration,
                             "settings": _settings})
+
+    # A step takes a range of time, a preparation one number, as in the workflow.
+    of_step, of_preparation = override(_duration), override(_positive)
+    of_unknown = override(lambda report, value, at: True)
 
     def overrides(report, value, at):
         if not _mapping(report, value, at):
             return False
         for step_id, change in value.items():
-            if step_ids is not None and step_id not in step_ids:
-                report.error(_child(at, step_id), f"there is no step {step_id!r} in steps")
+            if step_ids is not None and step_id in step_ids:
+                check = of_step
+            elif preparation_ids is not None and step_id in preparation_ids:
+                check = of_preparation
+            elif step_ids is None or preparation_ids is None:
+                check = of_unknown
             else:
-                override(report, change, _child(at, step_id))
+                report.error(_child(at, step_id), f"there is no step or preparation {step_id!r}")
+                continue
+            check(report, change, _child(at, step_id))
         return True
 
     good = _fields(report, recipe, at, {

@@ -25,7 +25,15 @@ def parse(text: str) -> datetime:
         raise DoughjoError("invalid", f"not an ISO 8601 timestamp: {text!r}") from None
     if value.utcoffset() is None:
         raise DoughjoError("invalid", f"timestamp has no UTC offset: {text!r}")
+    _utc(value)
     return value
+
+
+def _utc(value: datetime) -> datetime:
+    try:
+        return value.astimezone(timezone.utc)
+    except OverflowError:  # the first and last hours of the calendar, moved by their offset
+        raise DoughjoError("invalid", f"timestamp is out of range: {value.isoformat()}") from None
 
 
 def elapsed(start: datetime | None, end: datetime | None, precision: str) -> dict:
@@ -35,12 +43,13 @@ def elapsed(start: datetime | None, end: datetime | None, precision: str) -> dic
     for value in (start, end):
         if value is not None and value.utcoffset() is None:
             raise DoughjoError("invalid", "timestamp has no UTC offset")
+    # Two times in one zone subtract as wall-clock readings; UTC gives the physical time.
+    start, end = (None if value is None else _utc(value) for value in (start, end))
     if start is None or end is None:
         return _unknown("start time is unknown" if start is None else "end time is unknown")
     if precision == "unknown":
         return _unknown("the time was recorded without a known precision")
-    # Two times in one zone subtract as wall-clock readings; UTC gives the physical time.
-    seconds = (end.astimezone(timezone.utc) - start.astimezone(timezone.utc)).total_seconds()
+    seconds = (end - start).total_seconds()
     if seconds < 0:
         return _unknown("end time is before start time")
     return {"minutes": round(seconds / 60, 2), "precision": precision, "reason": None}

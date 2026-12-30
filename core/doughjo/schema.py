@@ -1,7 +1,9 @@
 """Validator for the JSON Schema subset in docs/architecture.md.
 
 An unknown keyword is an error. ``$defs`` is accepted at the root only, as the target of
-``$ref``. ``integer`` means a JSON integer: neither ``true`` nor ``1.0``.
+``$ref``. ``title``, ``description`` and ``$schema`` are annotations with no effect.
+``integer`` means a JSON integer: neither ``true`` nor ``1.0``. In ``pattern``, a final
+``$`` matches only the end of the text.
 """
 
 import math
@@ -20,6 +22,16 @@ _TYPES = {
 }
 
 _REF_PREFIX = "#/$defs/"
+_ANNOTATIONS = ("title", "description", "$schema")
+
+
+def _compile(pattern: str) -> re.Pattern:
+    # Python's "$" also matches before a final newline; "\Z" does not.
+    if pattern.endswith("$"):
+        head = pattern[:-1]
+        if (len(head) - len(head.rstrip("\\"))) % 2 == 0:  # the "$" is not escaped
+            pattern = head + r"\Z"
+    return re.compile(pattern)
 
 
 def _is_number(value) -> bool:
@@ -94,15 +106,15 @@ def _check(schema, where, defs, root=False):
         elif keyword == "additionalProperties":
             if not isinstance(value, bool):
                 _check(value, here, defs)
-        elif keyword == "$defs" and root:
+        elif keyword in _ANNOTATIONS or (keyword == "$defs" and root):
             continue
         elif keyword in _PLAIN_KEYWORDS:
             if not _PLAIN_KEYWORDS[keyword](value):
                 _refuse(here, f"unusable value {value!r}")
             if keyword == "pattern":
                 try:
-                    re.compile(value)
-                except re.error as error:
+                    _compile(value)
+                except (re.error, OverflowError) as error:
                     _refuse(here, f"not a regular expression: {error}")
             if keyword == "$ref" and value[len(_REF_PREFIX):] not in defs:
                 _refuse(here, f"nothing is defined at {value}")
@@ -162,7 +174,7 @@ def _validate(value, schema, pointer, defs, messages):
     elif isinstance(value, str):
         if "minLength" in schema and len(value) < schema["minLength"]:
             report(f"shorter than {schema['minLength']} characters")
-        if "pattern" in schema and not re.search(schema["pattern"], value):
+        if "pattern" in schema and not _compile(schema["pattern"]).search(value):
             report(f"does not match pattern {schema['pattern']}")
     elif isinstance(value, list):
         if "minItems" in schema and len(value) < schema["minItems"]:

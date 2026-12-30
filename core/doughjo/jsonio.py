@@ -103,7 +103,7 @@ def write_atomic(path, obj) -> None:
     body = _utf8(_dump(obj, indent=2) + "\n")
     if len(body) > DEFAULT_MAX_BYTES:
         raise DoughjoError("invalid", f"record is larger than {DEFAULT_MAX_BYTES} bytes")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _make_directories(path.parent)
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".write-", suffix=".tmp")
     try:
         with os.fdopen(handle, "wb") as stream:
@@ -114,7 +114,20 @@ def write_atomic(path, obj) -> None:
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
-    directory = os.open(path.parent, os.O_RDONLY)
+    _sync_directory(path.parent)
+
+
+def _make_directories(path: Path) -> None:
+    """Create ``path`` and what is missing above it, so that each survives a crash."""
+    if path.is_dir():
+        return
+    _make_directories(path.parent)
+    path.mkdir(exist_ok=True)
+    _sync_directory(path.parent)
+
+
+def _sync_directory(path: Path) -> None:
+    directory = os.open(path, os.O_RDONLY)
     try:
         os.fsync(directory)
     finally:

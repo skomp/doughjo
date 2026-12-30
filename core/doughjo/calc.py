@@ -20,8 +20,15 @@ def _invalid(message):
 def _number(value, name) -> Decimal:
     if value is None:
         raise _invalid(f"{name} is required")
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise _invalid(f"{name} must be a finite number")
+    refusal = _invalid(f"{name} must be a finite number")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise refusal
+    try:
+        finite = math.isfinite(value)
+    except OverflowError:  # an integer beyond the range of a float
+        raise refusal from None
+    if not finite:
+        raise refusal
     return Decimal(str(value))
 
 

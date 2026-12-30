@@ -148,6 +148,12 @@ class ScaleTest(Base):
         self.assertInvalid("flour", calc.scale, [ingredient("w", "water", 1)], dough_g=10)
 
 
+class HugeNumberTest(Base):
+    def test_an_integer_too_large_for_a_float_is_invalid(self):
+        self.assertInvalid("target_c", calc.water_temperature, 10**400, 20, 20, 1)
+        self.assertInvalid("mass_g", calc.hydration, [ingredient("a", "flour", 10**400)])
+
+
 class BakeLossTest(Base):
     def test_same_cohort(self):
         self.assertEqual(round(calc.bake_loss(85, 71.4, "a", "a"), 1), 16.0)

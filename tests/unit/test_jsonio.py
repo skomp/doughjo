@@ -1,5 +1,6 @@
 import hashlib
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -122,7 +123,7 @@ class WriteTest(TempDir):
         real_fsync, real_replace = os.fsync, os.replace
 
         def fsync(fd):
-            calls.append("fsync-dir" if os.path.isdir(f"/proc/self/fd/{fd}") else "fsync-file")
+            calls.append("fsync-dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "fsync-file")
             real_fsync(fd)
 
         def replace(source, target):
@@ -133,6 +134,21 @@ class WriteTest(TempDir):
         with mock.patch("os.fsync", fsync), mock.patch("os.replace", replace):
             jsonio.write_atomic(self.dir / "a.json", 1)
         self.assertEqual(calls, ["fsync-file", "replace", "fsync-dir"])
+
+    def test_each_new_directory_is_synced_into_its_parent(self):
+        synced = []
+        real_fsync = os.fsync
+
+        def fsync(fd):
+            synced.append(os.fstat(fd).st_ino)
+            real_fsync(fd)
+
+        with mock.patch("os.fsync", fsync):
+            jsonio.write_atomic(self.dir / "a" / "b" / "c.json", 1)
+        parents = [self.dir, self.dir / "a"]
+        self.assertEqual(synced[:2], [path.stat().st_ino for path in parents])
+        self.assertEqual(synced[-1], (self.dir / "a" / "b").stat().st_ino)
+        self.assertEqual(len(synced), 4)
 
     def test_failed_write_leaves_old_content_and_no_temporary_file(self):
         path = self.dir / "a.json"

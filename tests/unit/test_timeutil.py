@@ -39,6 +39,21 @@ class ParseTest(Base):
                 self.assertInvalid(timeutil.parse, text)
 
 
+class RangeTest(Base):
+    OUTSIDE = ("0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00")
+
+    def test_a_timestamp_with_no_utc_equivalent_is_invalid(self):
+        for text in self.OUTSIDE:
+            with self.subTest(text=text):
+                self.assertInvalid(timeutil.parse, text)
+        self.assertEqual(timeutil.parse("0001-01-01T00:00:00Z").year, 1)
+
+    def test_elapsed_refuses_such_a_value_too(self):
+        early = datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=1)))
+        aware = timeutil.parse("2026-12-30T10:00:00+01:00")
+        self.assertInvalid(timeutil.elapsed, early, aware, "exact")
+
+
 class ElapsedTest(Base):
     def test_exact(self):
         start = timeutil.parse("2026-12-30T10:00:00+01:00")

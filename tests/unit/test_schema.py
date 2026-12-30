@@ -80,6 +80,15 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(len(schema.validate({"a": 0}, {"const": {"a": False}})), 1)
         self.assertEqual(schema.validate(1.0, {"const": 1}), [])
 
+    def test_a_final_dollar_matches_only_the_end_of_the_text(self):
+        rule = {"pattern": "^ab$"}
+        self.assertEqual(schema.validate("ab", rule), [])
+        self.assertEqual(schema.validate("ab\n", rule), ["(root): does not match pattern ^ab$"])
+        # An escaped dollar is a literal character; an escaped backslash leaves the anchor.
+        self.assertEqual(schema.validate("5$ each", {"pattern": "5\\$"}), [])
+        self.assertEqual(schema.validate("a\\", {"pattern": "a\\\\$"}), [])
+        self.assertEqual(len(schema.validate("a\\\n", {"pattern": "a\\\\$"})), 1)
+
     def test_pointer_escaping(self):
         self.assertEqual(
             schema.validate({"a/b~c": 1}, {"additionalProperties": {"type": "string"}}),
@@ -122,6 +131,20 @@ class CheckSchemaTest(unittest.TestCase):
         ):
             with self.subTest(schema=bad):
                 self.assertRefused(bad)
+
+    def test_a_pattern_too_large_to_compile_is_refused(self):
+        self.assertIn("regular expression", self.assertRefused({"pattern": "a{99999999999}"}))
+
+    def test_annotations_have_no_effect(self):
+        annotated = {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "title": "T", "description": "D", "type": "object",
+            "properties": {"title": {"type": "string", "title": "inner", "description": "d"}},
+            "$defs": {"a": {"title": "A"}},
+        }
+        schema.check_schema(annotated)
+        self.assertEqual(schema.validate({"title": "x"}, annotated), [])
+        self.assertEqual(schema.validate({"title": 1}, annotated), ["/title: expected string"])
 
     def test_ref_cycle_without_progress_is_refused(self):
         self.assertRefused({"$ref": "#/$defs/a", "$defs": {"a": {"$ref": "#/$defs/b"},

@@ -1,0 +1,387 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from doughjo import errors, gitsource
+
+LIMITS = gitsource.Limits(max_files=50, max_bytes=10_000)
+
+
+class GitCase(unittest.TestCase):
+    """A temporary home with its own Git configuration, and helpers to build repositories."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tmp = Path(temp.name).resolve()
+        home = self.tmp / "home"
+        home.mkdir()
+        self.config = home / ".gitconfig"
+        self.config.write_text("[user]\n\tname = T\n\temail = t@example.invalid\n"
+                               "[init]\n\tdefaultBranch = main\n")
+        patch = mock.patch.dict(os.environ)
+        patch.start()
+        self.addCleanup(patch.stop)
+        for name in [n for n in os.environ if n.startswith(("GIT_", "DOUGHJO_", "SSH_"))]:
+            del os.environ[name]
+        os.environ.update(
+            HOME=str(home), XDG_CONFIG_HOME=str(home / "config"),
+            XDG_CACHE_HOME=str(home / "cache"), GIT_CONFIG_GLOBAL=str(self.config),
+            GIT_CONFIG_NOSYSTEM="1", DOUGHJO_ALLOW_FILE_GIT="1")
+
+    def git(self, repo, *args, input=None):
+        done = subprocess.run(["git", "-C", str(repo), *args], input=input,
+                              capture_output=True, check=True)
+        return done.stdout.decode().strip()
+
+    def repo(self, name, files=None):
+        path = self.tmp / "repos" / name
+        path.mkdir(parents=True)
+        self.git(path, "init", "--quiet")
+        if files is not None:
+            self.commit(path, files)
+        return path
+
+    def commit(self, repo, files, message="change"):
+        for name, body in files.items():
+            target = repo / name
+            if body is None:
+                target.unlink()
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(body if isinstance(body, bytes) else body.encode())
+        self.git(repo, "add", "--all")
+        self.git(repo, "commit", "--quiet", "--allow-empty", "-m", message)
+        return self.git(repo, "rev-parse", "HEAD")
+
+    def url(self, repo):
+        return f"file://{repo}"
+
+    def script(self, path, body):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/sh\n" + body)
+        path.chmod(0o755)
+        return path
+
+    def assertCode(self, code, call, *args, **kwargs):
+        with self.assertRaises(errors.DoughjoError) as caught:
+            call(*args, **kwargs)
+        self.assertEqual(caught.exception.code, code, caught.exception.message)
+        return caught.exception
+
+
+class CanonicalTest(GitCase):
+    def test_accepted_forms(self):
+        for url, expected in (
+                ("https://Example.ORG/a/b.git", "https://example.org/a/b.git"),
+                ("https://example.org:8443/a/", "https://example.org:8443/a"),
+                ("ssh://git@example.org:22/a/b", "ssh://git@example.org:22/a/b"),
+                ("ssh://example.org/~me/b", "ssh://example.org/~me/b"),
+                ("git@GitHub.com:skomp/doughjo.git", "git@github.com:skomp/doughjo.git"),
+                ("file:///srv/repo/", "file:///srv/repo")):
+            with self.subTest(url=url):
+                self.assertEqual(gitsource.canonical(url), expected)
+
+    def test_refused_forms(self):
+        for url in (
+                "http://example.org/a", "git://example.org/a", "ftp://example.org/a",
+                "ext::sh -c id", "ext::id", "fd::3", "x::https://example.org/a",
+                "https://user@example.org/a", "https://user:secret@example.org/a",
+                "ssh://user:secret@example.org/a", "user:secret@example.org:a",
+                "-oProxyCommand=id", "ssh://-oProxyCommand=id/a", "ssh://-u@example.org/a",
+                "-u@example.org:a", "git@-host:a", "git@example.org:-a", "git@example.org::a",
+                "ssh://example.org/-a", "https://exa mple.org/a", "https://example.org/a\n",
+                "https://example.org/a\x00", "https://example.org/a?token=secret",
+                "https://example.org/a#x", "https://%2d@example.org/a", "https:///a",
+                "https://example.org", "example.org:a", "/srv/repo", "../repo", "", None,
+                "https://exämple.org/a", "file://host/srv/repo"):
+            with self.subTest(url=url):
+                error = self.assertCode("invalid", gitsource.canonical, url)
+                self.assertNotIn("secret", error.message)
+
+    def test_file_urls_need_the_switch(self):
+        del os.environ["DOUGHJO_ALLOW_FILE_GIT"]
+        self.assertCode("invalid", gitsource.canonical, "file:///srv/repo")
+
+    def test_refs_and_paths(self):
+        for ref in ("HEAD", "main", "v1.0.0", "feature/x", "a" * 40):
+            self.assertEqual(gitsource.check_ref(ref), ref)
+        for ref in ("-x", "--upload-pack=id", "a b", "a\n", "a..b", "a:b", "a^", "+a", "a*",
+                    "a~1", "a@b", "a\\b", "/a", "a/", "", None):
+            with self.subTest(ref=ref):
+                self.assertCode("invalid", gitsource.check_ref, ref)
+        for given, expected in (("", "."), (".", "."), ("a/b/", "a/b"), ("./a", "a")):
+            self.assertEqual(gitsource.check_path(given), expected)
+        for path in ("..", "a/../b", "/a", "a\\b", "a\nb", "a@b", ".git", "a/.GIT/b",
+                     "a‮b", None):
+            with self.subTest(path=path):
+                self.assertCode("invalid", gitsource.check_path, path)
+
+
+class FetchExportTest(GitCase):
+    def setUp(self):
+        super().setUp()
+        self.cache = self.tmp / "cache.git"
+
+    def export(self, commit, subpath=".", limits=LIMITS):
+        destination = Path(tempfile.mkdtemp(dir=self.tmp)) / "out"
+        gitsource.export(self.cache, commit, subpath, destination, limits)
+        return {p.relative_to(destination).as_posix(): p.read_bytes()
+                for p in destination.rglob("*") if p.is_file()}
+
+    def test_fetches_the_head_a_branch_a_tag_and_a_commit(self):
+        repo = self.repo("r", {"a/b/f.txt": "one", "g.txt": "g"})
+        first = self.git(repo, "rev-parse", "HEAD")
+        self.git(repo, "tag", "-a", "v1", "-m", "v1")
+        second = self.commit(repo, {"a/b/f.txt": "two"})
+        for ref, expected in (("HEAD", second), ("main", second), ("v1", first), (first, first)):
+            with self.subTest(ref=ref):
+                self.assertEqual(gitsource.fetch(self.url(repo), ref, self.cache), expected)
+        self.assertEqual(self.export(first, "a"), {"b/f.txt": b"one"})
+        self.assertEqual(self.export(second), {"a/b/f.txt": b"two", "g.txt": b"g"})
+        self.assertEqual(gitsource.read_file(self.cache, second, "a/b/f.txt", 100), b"two")
+        self.assertFalse((self.cache / "a").exists(), "nothing is checked out")
+
+    def test_missing_things(self):
+        repo = self.repo("r", {"f.txt": "x"})
+        commit = gitsource.fetch(self.url(repo), "HEAD", self.cache)
+        for ref in ("no-such-branch", "0" * 40):
+            with self.subTest(ref=ref):
+                error = self.assertCode("source_error", gitsource.fetch,
+                                        self.url(repo), ref, self.cache)
+                self.assertEqual(error.details["status"], "unavailable")
+        for subpath in ("nope", "f.txt"):
+            with self.subTest(subpath=subpath):
+                self.assertCode("invalid", self.export, commit, subpath)
+        self.assertCode("invalid", gitsource.read_file, self.cache, commit, "nope.json", 100)
+
+    def test_a_lock_left_by_a_killed_fetch_does_not_block(self):
+        repo = self.repo("r", {"f.txt": "x"})
+        gitsource.fetch(self.url(repo), "HEAD", self.cache)
+        (self.cache / "shallow.lock").write_bytes(b"")
+        commit = self.commit(repo, {"f.txt": "y"})
+        self.assertEqual(gitsource.fetch(self.url(repo), "HEAD", self.cache), commit)
+
+    def refuses(self, repo, needle, subpath="."):
+        commit = gitsource.fetch(self.url(repo), "HEAD", self.cache)
+        destination = self.tmp / "refused"
+        error = self.assertCode("invalid", gitsource.export, self.cache, commit, subpath,
+                                destination, LIMITS)
+        self.assertIn(needle, error.message)
+        self.assertFalse(destination.exists(), "nothing may be written")
+
+    def test_symlink_entries(self):
+        repo = self.repo("r")
+        (self.tmp / "secret").write_text("private")
+        (repo / "b").mkdir()
+        os.symlink(self.tmp / "secret", repo / "b" / "link.md")
+        self.commit(repo, {})
+        # Control: a checkout would create the link and read through it.
+        self.git(self.tmp, "clone", "--quiet", str(repo), "clone")
+        self.assertEqual((self.tmp / "clone" / "b" / "link.md").read_text(), "private")
+        self.refuses(repo, "symlink", "b")
+        error = self.assertCode("invalid", gitsource.export, self.cache,
+                                self.git(repo, "rev-parse", "HEAD"), "b/link.md",
+                                self.tmp / "x", LIMITS)
+        self.assertIn("directory", error.message)
+
+    def test_submodule_and_executable_entries(self):
+        repo = self.repo("sub", {"f.txt": "x"})
+        head = self.git(repo, "rev-parse", "HEAD")
+        self.git(repo, "update-index", "--add", "--cacheinfo", f"160000,{head},inner")
+        self.git(repo, "commit", "--quiet", "-m", "submodule")
+        self.refuses(repo, "submodule")
+        other = self.repo("exe", {"f.txt": "x"})
+        self.git(other, "update-index", "--chmod=+x", "f.txt")
+        self.git(other, "commit", "--quiet", "-m", "executable")
+        self.refuses(other, "executable")
+
+    def tree(self, repo, *entries):
+        """A tree object written as given, however malformed: (mode, name, object)."""
+        body = b"".join(f"{mode} {name}".encode() + b"\0" + bytes.fromhex(oid)
+                        for mode, name, oid in entries)
+        return self.git(repo, "hash-object", "-t", "tree", "--literally", "-w", "--stdin",
+                        input=body)
+
+    def crafted(self, repo, tree):
+        commit = self.git(repo, "commit-tree", tree, "-m", "crafted")
+        self.git(repo, "update-ref", "refs/heads/main", commit)
+
+    def test_paths_that_escape_or_collide(self):
+        for number, (needle, names) in enumerate((
+                ("path", [("100644", "..")]), ("path", [("100644", "../x")]),
+                ("path", [("100644", "/etc")]), ("path", [("100644", ".GIT")]),
+                ("path", [("100644", "a\\b")]), ("path", [("100644", "a\nb")]),
+                ("case", [("100644", "A.md"), ("100644", "a.md")]))):
+            with self.subTest(names=names):
+                repo = self.repo(f"r{number}", {})
+                blob = self.git(repo, "hash-object", "-w", "--stdin", input=b"x")
+                self.crafted(repo, self.tree(repo, *((m, n, blob) for m, n in names)))
+                shutil.rmtree(self.cache, ignore_errors=True)
+                self.refuses(repo, needle)
+
+    def test_directories_that_differ_only_in_case(self):
+        repo = self.repo("r", {})
+        blob = self.git(repo, "hash-object", "-w", "--stdin", input=b"x")
+        one = self.tree(repo, ("100644", "f", blob))
+        two = self.tree(repo, ("100644", "g", blob))
+        self.crafted(repo, self.tree(repo, ("40000", "Dir", one), ("40000", "dir", two)))
+        self.refuses(repo, "case")
+
+    def test_limits_are_checked_before_content_is_read(self):
+        many = self.repo("many", {f"f{n}.txt": "" for n in range(51)})
+        big = self.repo("big", {"a.txt": "x" * 6000, "b.txt": "y" * 6000})
+        for repo, needle in ((many, "files"), (big, "bytes")):
+            with self.subTest(needle=needle):
+                with mock.patch("doughjo.gitsource._read_blobs") as read:
+                    self.refuses(repo, needle)
+                read.assert_not_called()
+
+    def test_a_tree_bomb_is_cut_off(self):
+        repo = self.repo("bomb", {})
+        blob = self.git(repo, "hash-object", "-w", "--stdin", input=b"")
+        tree = self.tree(repo, ("100644", "f", blob))
+        for _ in range(9):  # ten entries a level: a thousand million files
+            tree = self.tree(repo, *(("40000", f"d{n}", tree) for n in range(10)))
+        self.crafted(repo, tree)
+        started = time.monotonic()
+        self.refuses(repo, "files")
+        self.assertLess(time.monotonic() - started, 30)
+
+
+class GitEnvironmentTest(GitCase):
+    def setUp(self):
+        super().setUp()
+        self.cache = self.tmp / "cache.git"
+
+    def fake_ssh(self, body):
+        """A program named ssh that notes its arguments and environment, then runs ``body``."""
+        log = self.tmp / "ssh.log"
+        fake = self.script(self.tmp / "fake" / "ssh",
+                           f'echo "$@" > "{log}"\nenv > "{log}.env"\n{body}\n')
+        os.environ["GIT_SSH_COMMAND"] = f"{fake} -i mykey"
+        return log
+
+    def test_the_environment_of_git(self):
+        log = self.fake_ssh("exit 255")
+        os.environ.update(GIT_ASKPASS="/bin/echo", SSH_ASKPASS="/bin/echo", SSH_AUTH_SOCK="/s")
+        self.assertCode("source_error", gitsource.fetch,
+                        "ssh://git@example.invalid/r", "HEAD", self.cache)
+        arguments = log.read_text()
+        for needle in ("-i mykey", "-o BatchMode=yes", "-o ConnectTimeout="):
+            self.assertIn(needle, arguments)
+        env = dict(line.split("=", 1) for line in Path(f"{log}.env").read_text().splitlines()
+                   if "=" in line)
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        self.assertEqual(env["GIT_ASKPASS"], "")
+        self.assertNotIn("SSH_ASKPASS", env)
+        self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "https:ssh:file")
+        self.assertEqual(env["SSH_AUTH_SOCK"], "/s")
+
+    def test_a_configured_ssh_command_is_kept(self):
+        log = self.tmp / "configured.log"
+        fake = self.script(self.tmp / "c" / "ssh", f'echo "$@" > "{log}"\nexit 255\n')
+        with self.config.open("a") as handle:
+            handle.write(f"[core]\n\tsshCommand = {fake} -i configured\n")
+        self.assertCode("source_error", gitsource.fetch,
+                        "git@example.invalid:r", "HEAD", self.cache)
+        self.assertIn("-i configured", log.read_text())
+        self.assertIn("BatchMode=yes", log.read_text())
+
+    def test_the_callers_git_variables_are_ignored(self):
+        repo = self.repo("r", {"f.txt": "x"})
+        commit = self.git(repo, "rev-parse", "HEAD")
+        os.environ.update(
+            GIT_DIR=str(self.tmp / "elsewhere"), GIT_WORK_TREE=str(self.tmp / "tree"),
+            GIT_OBJECT_DIRECTORY=str(self.tmp / "objects"), GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0=f"url.file:///nowhere/.insteadOf", GIT_CONFIG_VALUE_0="file://")
+        # Control: plain Git obeys them.
+        plain = subprocess.run(["git", "ls-remote", self.url(repo)], capture_output=True)
+        self.assertNotEqual(plain.returncode, 0)
+        self.assertEqual(gitsource.fetch(self.url(repo), "HEAD", self.cache), commit)
+        self.assertFalse((self.tmp / "elsewhere").exists())
+        self.assertFalse((self.tmp / "objects").exists())
+
+    def test_hooks_do_not_run(self):
+        repo = self.repo("r", {"f.txt": "x"})
+        marker = self.tmp / "hook-ran"
+        self.script(self.tmp / "hooks" / "reference-transaction", f'touch "{marker}"\n')
+        with self.config.open("a") as handle:
+            handle.write(f"[core]\n\thooksPath = {self.tmp / 'hooks'}\n")
+        # Control: a plain fetch runs the hook.
+        self.git(self.tmp, "init", "--quiet", "--bare", "control.git")
+        self.git(self.tmp / "control.git", "fetch", "--quiet", self.url(repo), "HEAD:refs/x/y")
+        self.assertTrue(marker.exists())
+        marker.unlink()
+        gitsource.fetch(self.url(repo), "HEAD", self.cache)
+        self.assertFalse(marker.exists())
+
+    def test_the_ext_transport_is_blocked_even_past_the_url_check(self):
+        marker = self.tmp / "ext-ran"
+        url = f"ext::touch {marker}"
+        with self.config.open("a") as handle:
+            handle.write('[protocol "ext"]\n\tallow = always\n')
+        # Control: with this configuration plain Git runs the command.
+        subprocess.run(["git", "ls-remote", url], capture_output=True)
+        self.assertTrue(marker.exists())
+        marker.unlink()
+        self.assertCode("invalid", gitsource.fetch, url, "HEAD", self.cache)
+        with mock.patch("doughjo.gitsource.canonical", lambda value: value):
+            self.assertCode("invalid", gitsource.fetch, url, "HEAD", self.cache)
+        self.assertFalse(marker.exists())
+
+    def test_a_login_failure(self):
+        for message in ("git@example.invalid: Permission denied (publickey).",
+                        "Host key verification failed."):
+            with self.subTest(message=message):
+                self.fake_ssh(f"echo '{message}' >&2; exit 255")
+                error = self.assertCode("source_error", gitsource.fetch,
+                                        "git@example.invalid:r", "HEAD", self.cache)
+                self.assertEqual(error.details["status"], "auth_failed")
+
+    def test_not_found_may_mean_no_access(self):
+        self.fake_ssh("echo 'ERROR: Repository not found.' >&2; exit 1")
+        error = self.assertCode("source_error", gitsource.fetch,
+                                "git@example.invalid:r", "HEAD", self.cache)
+        self.assertEqual(error.details["status"], "unavailable")
+        self.assertIn("does not exist", error.message)
+        self.assertIn("no access", error.message)
+
+    def test_credentials_in_error_text_are_removed(self):
+        self.fake_ssh("echo 'fatal: https://me:hunter2@example.org/r?key=hunter3 broke' >&2; exit 1")
+        error = self.assertCode("source_error", gitsource.fetch,
+                                "git@example.invalid:r", "HEAD", self.cache)
+        self.assertIn("https://example.org/r broke", error.message)
+        self.assertNotIn("hunter", error.message + str(error.details))
+
+    def test_long_hostile_text_is_redacted_quickly(self):
+        for text in ("a" * 65_000, "://" * 20_000, "x://a?" * 10_000, "a:" * 30_000):
+            started = time.monotonic()
+            gitsource.redact(text)
+            self.assertLess(time.monotonic() - started, 2, text[:10])
+
+    def test_a_timeout_kills_the_whole_process_group(self):
+        pid = self.tmp / "sleeper.pid"
+        self.fake_ssh(f'sleep 30 &\necho $! > "{pid}"\nwait')
+        started = time.monotonic()
+        with mock.patch("doughjo.gitsource.TIMEOUT", 1.0):
+            error = self.assertCode("source_error", gitsource.fetch,
+                                    "git@example.invalid:r", "HEAD", self.cache)
+        self.assertEqual(error.details["status"], "timeout")
+        self.assertLess(time.monotonic() - started, 15)
+        sleeper = int(pid.read_text())
+        for _ in range(100):
+            status = Path(f"/proc/{sleeper}/status")
+            if not status.exists() or "State:\tZ" in status.read_text():
+                return
+            time.sleep(0.05)
+        self.fail("the grandchild of git is still running")
+
+
+if __name__ == "__main__":
+    unittest.main()

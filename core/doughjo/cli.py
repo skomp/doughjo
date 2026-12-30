@@ -6,9 +6,11 @@ a function of the parsed arguments that returns the ``data`` of the answer.
 """
 
 import argparse
+import os
 import sys
+from pathlib import Path
 
-from . import bundle, calc, jsonio
+from . import bundle, calc, catalog, install, jsonio
 from .errors import EXIT_STATUS, DoughjoError
 
 
@@ -96,6 +98,39 @@ def _validate_bundle(args):
             "digest": loaded.digest, "findings": findings}
 
 
+def _root(args) -> Path:
+    """The ``.doughjo`` directory of the workspace; parent directories are never searched."""
+    return Path(args.workspace or os.environ.get("DOUGHJO_WORKSPACE") or ".") / ".doughjo"
+
+
+def _catalog_add(args):
+    data = read_input(args, ["id", "source"])
+    return catalog.add(data["id"], data["source"])
+
+
+def _register_catalog(subparsers):
+    group = subparsers.add_parser("catalog", help="catalogues of bundles")
+    commands = group.add_subparsers(dest="command", metavar="command", required=True)
+
+    def command(name, handler, summary):
+        parser = commands.add_parser(name, help=summary)
+        parser.set_defaults(handler=handler)
+        return parser
+
+    command("add", _catalog_add, "add a catalogue and refresh it").add_argument(
+        "--input", required=True, metavar="FILE",
+        help='{"id": ..., "source": {...}} as JSON, or - for standard input')
+    command("remove", lambda args: catalog.remove(args.id), "remove a catalogue").add_argument(
+        "id", metavar="ID")
+    command("list", lambda args: catalog.list(), "the configured catalogues")
+    command("status", lambda args: catalog.status(), "what the last refresh found")
+    command("refresh", lambda args: catalog.refresh(args.id), "fetch catalogues").add_argument(
+        "id", metavar="ID", nargs="?")
+    command("discover", lambda args: catalog.discover(args.offline),
+            "refresh and list the bundles on offer").add_argument(
+        "--offline", action="store_true", help="fetch nothing")
+
+
 def _register_bundle(subparsers):
     group = subparsers.add_parser("bundle", help="product bundles")
     commands = group.add_subparsers(dest="command", metavar="command", required=True)
@@ -103,8 +138,34 @@ def _register_bundle(subparsers):
     command.add_argument("path", metavar="PATH", help="directory that holds bundle.json")
     command.set_defaults(handler=_validate_bundle)
 
+    def command(name, handler, summary, *, bundle_id=True, catalog_option=False, trust=False):
+        parser = commands.add_parser(name, help=summary)
+        parser.set_defaults(handler=handler)
+        if bundle_id:
+            parser.add_argument("id", metavar="ID")
+        if catalog_option:
+            parser.add_argument("--catalog", metavar="C", help="the catalogue that lists it")
+        if trust:  # not required here: without it the answer states the string to pass
+            parser.add_argument("--trust-source", metavar="SOURCE",
+                                help="the source string that 'bundle inspect' prints")
 
-GROUPS = (_register_calc, _register_bundle)
+    command("list", lambda args: {"bundles": install.installed(_root(args))},
+            "installed bundles", bundle_id=False)
+    command("inspect", lambda args: install.inspect(_root(args), args.id, args.catalog),
+            "a catalogue entry, without fetching", catalog_option=True)
+    command("resolve", lambda args: install.resolve(args.id, args.catalog),
+            "fetch and check without installing", catalog_option=True)
+    command("install", lambda args: install.install(
+        _root(args), args.id, catalog_id=args.catalog, trust_source=args.trust_source),
+        "install from a trusted source", catalog_option=True, trust=True)
+    command("check-update", lambda args: install.check_update(_root(args), args.id),
+            "what the recorded source has changed")
+    command("update", lambda args: install.update(
+        _root(args), args.id, trust_source=args.trust_source),
+        "install the newer version beside the old one", trust=True)
+
+
+GROUPS = (_register_calc, _register_catalog, _register_bundle)
 
 
 def _parser() -> _Parser:

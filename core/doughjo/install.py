@@ -1,0 +1,373 @@
+"""Install verified snapshots of bundles into a workspace and check them for updates.
+
+``root`` is the ``.doughjo`` directory of a workspace. A snapshot is
+``bundles/<id>/<version>-<digest12>/`` with ``provenance.json`` and ``content/``. It is built
+under a staging name beside them and renamed into place, so it is there completely or not
+at all. Until the workspace has a lock, one lock file guards only the staging directories.
+"""
+
+import contextlib
+import fcntl
+import os
+import posixpath
+import re
+import shutil
+import stat
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+
+from . import bundle, catalog, gitsource, jsonio, paths
+from .errors import DoughjoError
+
+_STAGING = ".staging-"
+_LOCK = ".lock"
+_PROVENANCE = "provenance.json"
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+# --- the workspace directory -----------------------------------------------------------
+
+def _workspace(root) -> Path:
+    root = Path(root)
+    if not root.is_dir():
+        raise DoughjoError("not_found", f"there is no Doughjo workspace: {root} does not exist")
+    return root
+
+
+def _clean(root: Path) -> None:
+    """Remove the staging directories of installations that did not end, if none is running."""
+    bundles = paths.contained(root, "bundles")
+    stale = [*bundles.glob(f"{_STAGING}*")]
+    if not stale:
+        return
+    with open(bundles / _LOCK, "ab") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        for directory in stale:
+            shutil.rmtree(directory)
+
+
+@contextlib.contextmanager
+def _staging(root: Path):
+    """A new directory to build a snapshot in; gone afterwards unless it was renamed."""
+    bundles = paths.contained(root, "bundles")
+    bundles.mkdir(exist_ok=True)
+    _clean(root)
+    with open(bundles / _LOCK, "ab") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        directory = Path(tempfile.mkdtemp(prefix=_STAGING, dir=bundles))
+        try:
+            yield directory
+        finally:
+            if directory.exists():
+                shutil.rmtree(directory)
+
+
+def _sync(path: Path) -> None:
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _seal(directory: Path) -> None:
+    """Make every file read-only and everything durable."""
+    for current, _, files in os.walk(directory):
+        for name in files:
+            path = Path(current) / name
+            path.chmod(0o444)
+            _sync(path)
+        _sync(Path(current))
+
+
+# --- getting the files of a bundle -----------------------------------------------------
+
+def _copy(source: Path, destination: Path) -> None:
+    """Copy a local bundle, without the ``.git`` at its top."""
+    bundle.load(source)  # refuses links, special files and too much before anything is read
+    destination.mkdir()
+    for current, directories, files in os.walk(source.resolve()):
+        relative = Path(current).relative_to(source.resolve())
+        if relative == Path("."):
+            directories[:] = [name for name in directories if name != ".git"]
+            files = [name for name in files if name != ".git"]
+        for name in directories:
+            (destination / relative / name).mkdir()
+        for name in files:
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with os.fdopen(os.open(Path(current) / name, flags), "rb") as stream:
+                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                    raise DoughjoError("invalid", f"{name} is not a regular file")
+                (destination / relative / name).write_bytes(stream.read(bundle.MAX_BYTES + 1))
+
+
+def _materialise(location: dict, destination: Path) -> tuple:
+    """Put the files at ``location`` into ``destination``; the valid bundle and its commit."""
+    commit = None
+    if location["type"] == "git":
+        url = gitsource.canonical(location["url"])
+        cache = gitsource.cache_path(url)
+        commit = location.get("commit")
+        if commit is None:
+            commit = gitsource.fetch(url, location["ref"], cache)
+        elif not gitsource.has_commit(cache, commit):
+            gitsource.fetch(url, commit, cache)
+        limits = gitsource.Limits(bundle.MAX_FILES, bundle.MAX_BYTES)
+        gitsource.export(cache, commit, location["path"], destination, limits)
+    else:
+        if "within" in location:
+            source = paths.contained(location["within"], location["relative"])
+        else:
+            source = Path(location["path"])
+        _copy(source, destination)
+    return bundle.load(destination), commit
+
+
+def _check_id(loaded: bundle.Bundle, expected: str) -> None:
+    found = loaded.manifest["id"]
+    if found != expected:
+        raise DoughjoError("invalid", f"the source holds the bundle {found!r}, not {expected!r}")
+
+
+def _version_warnings(loaded: bundle.Bundle, record: dict) -> list:
+    version = loaded.manifest["version"]
+    if version == record["version"]:
+        return []
+    return [f"the catalogue says version {record['version']}, the bundle is {version}"]
+
+
+def _require_trust(given, source: str, location: dict) -> None:
+    if given != source:
+        raise DoughjoError(
+            "untrusted_source",
+            "this source is not trusted yet. If you trust it, pass --trust-source with exactly "
+            f"this string: {source}",
+            {"source": source, "url": location.get("url"), "ref": location.get("ref"),
+             "path": location["path"]})
+
+
+# --- snapshots -------------------------------------------------------------------------
+
+def _provenance(catalog_id: str, loaded: bundle.Bundle, location: dict, commit) -> dict:
+    git = location["type"] == "git"
+    return {
+        "schema_version": 1,
+        "bundle": {"id": loaded.manifest["id"], "version": loaded.manifest["version"],
+                   "digest": loaded.digest},
+        "catalog": catalog_id, "source": catalog.source_string(location),
+        "type": location["type"], "url": location.get("url") if git else None,
+        "ref": location.get("ref") if git else None, "commit": commit,
+        "path": location["path"],
+        "installed_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+    }
+
+
+def _read_provenance(snapshot: Path) -> dict:
+    """The provenance of a snapshot directory; ``corrupt`` unless it is consistent."""
+    corrupt = DoughjoError("corrupt", f"the provenance in {snapshot} is damaged")
+    try:
+        record = jsonio.load(paths.contained(snapshot, _PROVENANCE))
+        named = record["bundle"]
+        git = record["type"] == "git"
+        strings = [record["source"], record["path"], record["catalog"], record["installed_at"],
+                   named["id"], named["version"], named["digest"]]
+        if git:
+            strings += [record["url"], record["ref"], record["commit"]]
+        sound = (
+            record["type"] in ("git", "local") and record["schema_version"] == 1
+            and all(isinstance(value, str) for value in strings)
+            and (git or (record["url"], record["ref"], record["commit"]) == (None, None, None))
+            and record["source"] == catalog.source_string(record)
+            and snapshot.name == f"{named['version']}-{named['digest'][:12]}"
+            and snapshot.parent.name == named["id"])
+    except (DoughjoError, KeyError, TypeError):
+        raise corrupt from None
+    if not sound:
+        raise corrupt
+    return record
+
+
+def _snapshot(root: Path, bundle_id: str, version: str, digest: str) -> Path:
+    paths.check_id(bundle_id, "a bundle id")
+    if not isinstance(version, str) or not bundle._SEMVER.fullmatch(version):
+        raise DoughjoError("invalid", f"not a version: {version!r}")
+    if not isinstance(digest, str) or not _DIGEST.fullmatch(digest):
+        raise DoughjoError("invalid", f"not a digest: {digest!r}")
+    return paths.contained(root, f"bundles/{bundle_id}/{version}-{digest[:12]}")
+
+
+def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
+    """The installed bundle, after checking that its files are still those of ``digest``."""
+    snapshot = _snapshot(_workspace(root), bundle_id, version, digest)
+    if not snapshot.is_dir():
+        raise DoughjoError("not_found", f"{bundle_id} {version} is not installed")
+    corrupt = DoughjoError(
+        "corrupt", f"the installed bundle in {snapshot} was changed after its installation")
+    if _read_provenance(snapshot)["bundle"]["digest"] != digest:
+        raise corrupt
+    try:
+        loaded = bundle.load(snapshot / "content")
+    except DoughjoError:
+        raise corrupt from None
+    if loaded.digest != digest:
+        raise corrupt
+    return loaded
+
+
+def _publish(root: Path, staging: Path, record: dict) -> tuple:
+    """Rename the staged snapshot into place; ``(provenance, whether it was there already)``."""
+    key = [record["bundle"][name] for name in ("id", "version", "digest")]
+    target = _snapshot(root, *key)
+    if target.exists():
+        load(root, *key)
+        return _read_provenance(target), True
+    jsonio.write_atomic(staging / _PROVENANCE, record)
+    _seal(staging)
+    if not target.parent.is_dir():
+        target.parent.mkdir(exist_ok=True)
+        _sync(target.parent.parent)
+    os.rename(staging, target)
+    _sync(target.parent)
+    return record, False
+
+
+def installed(root) -> list:
+    """The provenance of every snapshot; a damaged one is listed with its ``problem``."""
+    root = _workspace(root)
+    _clean(root)
+    found = []
+    for snapshot in sorted(paths.contained(root, "bundles").glob("*/*")):
+        if snapshot.parent.name.startswith("."):
+            continue
+        try:
+            found.append(_read_provenance(snapshot))
+        except DoughjoError as error:
+            found.append({"bundle": {"id": snapshot.parent.name}, "installed_at": "",
+                          "directory": str(snapshot), "problem": error.message})
+    return sorted(found, key=lambda r: (r["bundle"]["id"], r["installed_at"]))
+
+
+def _latest(root: Path, bundle_id: str) -> dict:
+    records = [r for r in installed(root) if r["bundle"]["id"] == bundle_id]
+    if not records:
+        raise DoughjoError("not_found", f"the bundle {bundle_id!r} is not installed")
+    if "problem" in records[-1]:  # sorted by time, and a damaged one has none
+        raise DoughjoError("corrupt", records[-1]["problem"])
+    return records[-1]
+
+
+# --- commands --------------------------------------------------------------------------
+
+def inspect(root, bundle_id: str, catalog_id: str | None = None) -> dict:
+    """A catalogue entry and whether its source is installed; nothing is fetched."""
+    records = installed(root)
+    entry = catalog.find(bundle_id, catalog_id)
+    del entry["location"]
+    here = [{**r["bundle"], "installed_at": r["installed_at"]} for r in records
+            if r.get("source") == entry["source"] and r["bundle"]["id"] == bundle_id]
+    return {**entry, "installed": bool(here), "installations": here}
+
+
+def resolve(bundle_id: str, catalog_id: str | None = None) -> dict:
+    """Fetch and validate the bundle of an entry, and keep nothing."""
+    entry = catalog.find(bundle_id, catalog_id)
+    with tempfile.TemporaryDirectory(prefix="doughjo-") as directory:
+        loaded, commit = _materialise(entry["location"], Path(directory) / "content")
+        _check_id(loaded, bundle_id)
+        return {"id": bundle_id, "version": loaded.manifest["version"], "digest": loaded.digest,
+                "commit": commit, "source": entry["source"], "catalog": entry["catalog"],
+                "warnings": _version_warnings(loaded, entry)}
+
+
+def install(root, bundle_id: str, *, catalog_id: str | None = None, trust_source) -> dict:
+    """Install the bundle of a catalogue entry whose source the user agreed to."""
+    root = _workspace(root)
+    entry = catalog.find(bundle_id, catalog_id)
+    _require_trust(trust_source, entry["source"], entry["location"])
+    with _staging(root) as staging:
+        loaded, commit = _materialise(entry["location"], staging / "content")
+        _check_id(loaded, bundle_id)
+        warnings = _version_warnings(loaded, entry)
+        record = _provenance(entry["catalog"], loaded, entry["location"], commit)
+        kept, reused = _publish(root, staging, record)
+    if kept["source"] != record["source"]:
+        warnings.append(f"these files were installed before, from {kept['source']}")
+    return {**kept, "reused": reused, "warnings": warnings}
+
+
+def _recorded_location(record: dict) -> dict:
+    keys = ("type", "url", "ref", "path") if record["type"] == "git" else ("type", "path")
+    return {key: record[key] for key in keys}
+
+
+def _files(loaded: bundle.Bundle) -> dict:
+    return {path.relative_to(loaded.root).as_posix(): path.read_bytes()
+            for path in loaded.root.rglob("*")
+            if path.is_file() and path.relative_to(loaded.root).parts[0] != ".git"}
+
+
+def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
+    """The files that differ, by what the manifest of either version calls them."""
+    kinds = {}
+    for manifest in (old.manifest, new.manifest):
+        for kind, names in (("recipes", manifest["baseline_recipes"]),
+                            ("workflow", [manifest["workflow"]]),
+                            ("knowledge", manifest["knowledge"]),
+                            ("schemas", [manifest["recipe_schema"],
+                                         manifest["evaluation_schema"]])):
+            for name in names:
+                kinds[posixpath.normpath(PurePosixPath(name).as_posix())] = kind
+    before, after = _files(old), _files(new)
+    changes = {kind: {"added": [], "changed": [], "removed": []}
+               for kind in ("recipes", "workflow", "knowledge", "schemas", "other")}
+    for name in sorted(before.keys() | after.keys()):
+        if before.get(name) == after.get(name):
+            continue
+        how = "added" if name not in before else "removed" if name not in after else "changed"
+        changes[kinds.get(name, "other")][how].append(name)
+    return changes
+
+
+def _comparison(record: dict, old: bundle.Bundle, new: bundle.Bundle, commit) -> dict:
+    return {
+        "id": record["bundle"]["id"], "source": record["source"],
+        "installed": {"version": record["bundle"]["version"], "digest": old.digest,
+                      "commit": record["commit"]},
+        "available": {"version": new.manifest["version"], "digest": new.digest, "commit": commit},
+        "up_to_date": old.digest == new.digest,
+        "changes": _changes(old, new),
+    }
+
+
+def check_update(root, bundle_id: str) -> dict:
+    """Compare the newest snapshot with what its own recorded source holds now."""
+    root = _workspace(root)
+    record = _latest(root, bundle_id)
+    old = load(root, *(record["bundle"][name] for name in ("id", "version", "digest")))
+    with tempfile.TemporaryDirectory(prefix="doughjo-") as directory:
+        new, commit = _materialise(_recorded_location(record), Path(directory) / "content")
+        _check_id(new, bundle_id)
+        return _comparison(record, old, new, commit)
+
+
+def update(root, bundle_id: str, *, trust_source) -> dict:
+    """Install what the recorded source holds now, beside the versions already there."""
+    root = _workspace(root)
+    record = _latest(root, bundle_id)
+    location = _recorded_location(record)
+    _require_trust(trust_source, record["source"], location)
+    old = load(root, *(record["bundle"][name] for name in ("id", "version", "digest")))
+    with _staging(root) as staging:
+        new, commit = _materialise(location, staging / "content")
+        _check_id(new, bundle_id)
+        result = _comparison(record, old, new, commit)
+        if result["up_to_date"]:
+            provenance = record
+        else:
+            entry = _provenance(record["catalog"], new, location, commit)
+            provenance = _publish(root, staging, entry)[0]
+    return {**result, "provenance": provenance}

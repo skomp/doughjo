@@ -50,6 +50,7 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 
 - `doughjo [--workspace DIR] <group> <command> [args]`. Output is one JSON object on stdout:
   `{"ok": true, "data": ...}` or `{"ok": false, "error": {"code", "message", "details"}}`.
+  `--help` is the one exception and prints plain text.
 - Workspace: `--workspace`, else `$DOUGHJO_WORKSPACE`, else the current directory. Parent and
   home directories are never searched.
 - Structured input: `--input FILE` or `--input -`. User text is never put in arguments that a
@@ -63,7 +64,9 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 
 `type` (including a list), `properties`, `required`, `additionalProperties` (boolean or schema),
 `items`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `minLength`, `minItems`,
-`pattern`, and `$ref` to `#/$defs/<name>`. An unknown keyword is an error, not ignored.
+`pattern`, and `$ref` to `#/$defs/<name>`. `$defs` is allowed at the root. `title`, `description`
+and `$schema` are annotations with no effect. Any other keyword is an error, not ignored.
+In `pattern`, a final `$` matches only the end of the text, not a position before a newline.
 `true` is not an integer. NaN and Infinity are refused on load and on dump.
 
 ## Bundle format, `schema_version` 1

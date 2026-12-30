@@ -225,7 +225,7 @@ class ScheduleTest(unittest.TestCase):
         late = plan.timing_findings(steps, [preparation("p", 15, "a", "bake")])[0]
         self.assertEqual(late["values"], {
             "item": "p", "step": "bake", "minutes": 15, "available_minutes": 10,
-            "start_at": None})
+            "start_at": None, "overrides": None})
         for facts, code, values in (
             ({"available": True, "max_temperature_c": 200}, "temperature_exceeds_rating",
              {"item": "tray", "rating": 200, "temperature": 220}),
@@ -385,6 +385,29 @@ class CreateTest(PlanCase):
         message = self.create()["findings"][0]["message"]
         pasted = json.loads(message[message.index("{"):message.rindex("}") + 1])
         self.assertEqual(self.create(pasted)["findings"], [])
+
+    def test_the_printed_overrides_keep_what_the_plan_changed_already(self):
+        def late(workflow):
+            workflow["preparations"][1]["start_at"]["step"] = "prove"
+        self.edit(BOIL, "workflows/main.json", late)
+        self.selected()
+        self.kitchen()
+        note = "für Oma {ohne Salz}"
+        changed = {"note": note, "step_overrides": {
+            "bake": {"settings": {"temperature_c": 210}},
+            "heat-oven": {"settings": {"temperature_c": 210}}}}
+        first = self.create(changed)
+        message = first["findings"][0]["message"]
+        pasted = json.loads(message[message.index("{"):message.rindex("}") + 1])
+        self.assertEqual(pasted, {"note": note, "step_overrides": {
+            "bake": {"settings": {"temperature_c": 210}},
+            "heat-oven": {"settings": {"temperature_c": 210},
+                          "start_at": {"step": "prepare", "offset_minutes": 6}}}})
+        self.assertEqual(first["findings"][0]["values"]["overrides"], pasted)
+        second = self.create(pasted, plan_id=first["id"])
+        self.assertEqual((second["findings"], second["note"]), ([], note))
+        self.assertEqual(second["steps"][3]["settings"]["temperature_c"], 210)
+        self.assertEqual(first["overrides"], changed["step_overrides"])
 
     def test_every_finding_carries_values(self):
         self.tries = 0
@@ -713,6 +736,18 @@ class ApproveTest(PlanCase):
         self.assertEqual(self.approve(approved)["findings"], [])
         self.assertEqual(plan.validate(self.ws, open_one["id"], 1)["findings"], [])
         self.assertCode("not_found", self.approve, open_one)
+
+    def test_an_approved_plan_is_validated_without_reading_its_bundle(self):
+        self.kitchen()
+        approved, open_one = self.create({"step_overrides": {
+            "heat-oven": {"duration_minutes": 26}}}), self.create()
+        self.approve(approved)
+        for path in (self.ws.root / "bundles").rglob("main.json"):
+            path.chmod(0o600)
+            path.write_text("{")
+        self.assertEqual(found(plan.validate(self.ws, approved["id"], 1)["findings"]),
+                         [("warning", "preparation_shortened", ["heat-oven"])])
+        self.assertCode("corrupt", plan.validate, self.ws, open_one["id"], 1)
 
     def test_validate_uses_the_profile_of_now(self):
         self.kitchen()

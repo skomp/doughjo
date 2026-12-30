@@ -140,26 +140,35 @@ def _heated(name: str, declared: dict) -> bool:
     return declared.get(name, {}).get("heated", True)
 
 
-def _way_to_be_ready(starts: dict, steps: list, served: int, ident: str, needed) -> tuple:
-    """``(sentence, start_at)``: what can be done about a preparation that cannot be ready.
+def _way_to_be_ready(starts: dict, steps: list, served: int, ident: str, needed,
+                     overrides: dict) -> tuple:
+    """``(sentence, start_at, overrides)``: what to do about a preparation that comes too late.
 
     ``start_at`` is the latest start that works at the earliest times, in whole minutes after
-    a step; ``None`` if no step begins early enough.
+    a step; ``None`` if no step begins early enough. The ``overrides`` returned are those
+    given with that start put in, since the overrides of a new revision replace the old ones.
     """
     order = [step["id"] for step in steps]
     latest = starts[order[served]]["earliest"] - needed
     before = [s for s in order[:served + 1] if starts[s]["earliest"] <= latest]
     if not before:
         return (f"No step is early enough for that, so the steps before {order[served]!r} "
-                "would have to take longer", None)
+                "would have to take longer", None, None)
     start_at = {"step": before[-1],
                 "offset_minutes": int(latest - starts[before[-1]]["earliest"])}
-    overrides = json.dumps({"step_overrides": {ident: {"start_at": start_at}}})
-    return f"Start it earlier, as these overrides do: {overrides}", start_at
+    changes = overrides.get("step_overrides", {})
+    overrides = {**overrides, "step_overrides": {
+        **changes, ident: {**changes.get(ident, {}), "start_at": start_at}}}
+    return ("Start it earlier, as these overrides do: "
+            f"{json.dumps(overrides, ensure_ascii=False)}", start_at, overrides)
 
 
-def timing_findings(steps: list, preparations: list, declared: dict | None = None) -> list:
-    """Preparations that cannot be ready in time, or are not set as their step needs."""
+def timing_findings(steps: list, preparations: list, declared: dict | None = None,
+                    overrides: dict | None = None) -> list:
+    """Preparations that cannot be ready in time, or are not set as their step needs.
+
+    ``overrides`` are those the plan was made with, as ``create`` takes them.
+    """
     starts, declared = _offsets(steps), declared or {}
     order = [step["id"] for step in steps]
     findings = []
@@ -179,15 +188,16 @@ def timing_findings(steps: list, preparations: list, declared: dict | None = Non
                     f"{order[served]!r} cannot be told, because a step in between has no "
                     "duration", [ident], item=ident, step=order[served], minutes=needed))
             else:
-                way, start_at = _way_to_be_ready(
-                    starts, steps, served, ident, _decimal(needed))
+                way, start_at, proposed = _way_to_be_ready(
+                    starts, steps, served, ident, _decimal(needed), overrides or {})
                 available = max(available, Decimal(0))
                 findings.append(_finding(
                     "error", "preparation_too_late",
                     f"{ident!r} takes {_number(needed)} minutes, but {order[served]!r} can "
                     f"begin {_number(available)} minutes after it is started. {way}",
                     [ident], item=ident, step=order[served], minutes=needed,
-                    available_minutes=available, start_at=start_at))
+                    available_minutes=available, start_at=start_at,
+                    overrides=proposed))
         temperature = preparation["settings"].get("temperature_c")
         if temperature is None:
             continue
@@ -376,9 +386,12 @@ def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
     """
     steps, preparations = plan["steps"], plan["preparations"]
     declared = plan["equipment"]
+    overrides = {"step_overrides": plan["overrides"]}
+    if plan["note"] is not None:
+        overrides["note"] = plan["note"]
     return _errors_first(
         _piece_findings(plan["recipe"])
-        + timing_findings(steps, preparations, declared)
+        + timing_findings(steps, preparations, declared, overrides)
         + equipment_findings(steps, preparations, equipment, declared, language)
         + [f for f in plan["findings"] if f["code"] in _FROM_THE_WORKFLOW]
         + _version_findings(plan))
@@ -606,17 +619,19 @@ def validate(ws: Workspace, plan_id: str, revision: int | None = None,
              language: str = "en") -> dict:
     """The findings of a plan with the equipment the profile names now.
 
-    Without its bundle, those about its overrides are the ones it was made with.
+    Those about the overrides of an approved plan are the ones it was made with, since its
+    digest protects them; so are those of a plan whose bundle is gone.
     """
     record = get(ws, plan_id, revision)
     plan = record["plan"]
     profile = workspaces.profile_get(ws)
-    try:
-        workflow = _workflow_of(ws, plan)
-    except DoughjoError as error:
-        if error.code != "not_found":
-            raise
-        workflow = None
+    workflow = None
+    if record["approval"] is None:
+        try:
+            workflow = _workflow_of(ws, plan)
+        except DoughjoError as error:
+            if error.code != "not_found":
+                raise
     findings = _checked_findings(plan, profile["data"].get("equipment", {}), workflow, language)
     return {"id": plan_id, "revision": plan["revision"],
             "approved": record["approval"] is not None,

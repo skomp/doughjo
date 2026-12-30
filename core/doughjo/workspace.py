@@ -255,13 +255,26 @@ def profile_update(workspace: Workspace, patch, expect_revision: int | None = No
         history = workspace.directory("profile-history")
         newest = max([revision, *revisions(workspace, "profile-history")])
         if revision:  # there already, unless the update that wrote it was cut short
-            jsonio.write_once(history / f"{revision}.json", current)
+            _keep_profile(history / f"{revision}.json", current, workspace.root / "profile.json")
         record = {"revision": newest + 1, "data": data}
         jsonio.write_atomic(workspace.root / "profile.json", record)
         # Not a failure of the update: the next one writes what is missing here.
         with contextlib.suppress(OSError, DoughjoError):
             jsonio.write_once(history / f"{newest + 1}.json", record)
     return record
+
+
+def _keep_profile(kept: Path, current: dict, profile: Path) -> None:
+    try:
+        jsonio.write_once(kept, current)
+    except DoughjoError as error:
+        if error.code != "conflict":
+            raise
+        raise DoughjoError(
+            "conflict", f"{profile} was changed outside doughjo: it is not what was kept as "
+            f"revision {current['revision']}, and nothing was changed now. To go back, copy "
+            f"{kept} over it. To keep the change, do that too, and then make the change with "
+            "'doughjo profile update'") from None
 
 
 def _check_patch(value, at: str, top: bool = False, removable: bool = True):

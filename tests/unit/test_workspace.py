@@ -264,6 +264,20 @@ class ProfileTest(WorkspaceCase):
             self.assertCode("invalid", workspace.profile_update, self.ws, patch, 1)
         self.assertEqual(files(self.ws.root), before)
 
+    def test_a_profile_edited_by_hand_names_both_ways_out(self):
+        workspace.profile_update(self.ws, {"a": 1})
+        path = self.ws.root / "profile.json"
+        path.write_text(json.dumps({"revision": 1, "data": {"a": 2}}))
+        before = files(self.ws.root)
+        error = self.assertCode("conflict", workspace.profile_update, self.ws, {"b": 1}, 1)
+        for text in ("changed outside doughjo", str(self.ws.root / "profile-history" / "1.json"),
+                     str(path), "profile update"):
+            self.assertIn(text, error.message)
+        self.assertEqual(files(self.ws.root), before)
+        shutil.copy(self.ws.root / "profile-history" / "1.json", path)
+        self.assertEqual(workspace.profile_update(self.ws, {"b": 1}, 1),
+                         {"revision": 2, "data": {"a": 1, "b": 1}})
+
     def test_a_profile_damaged_by_hand_is_corrupt(self):
         path = self.ws.root / "profile.json"
         for body in ("[]", "{", '{"revision": 1, "data": {"equipment": []}}'):

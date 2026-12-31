@@ -36,7 +36,10 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
             continue
         entry, start = state["preparations"][item["id"]], item["start_at"]
         if entry["status"] == "done":  # still at its temperature
-            item = {**item, "duration_minutes": 0}
+            if entry["ready_known"]:
+                item = {**item, "duration_minutes": 0}
+            else:  # it was switched off since
+                unsure.append(item["id"])
             start = {"step": state["current"], "offset_minutes": 0}
         elif entry["status"] == "started":
             spent = states.since(entry["started"], state, now)["minutes"]
@@ -148,32 +151,63 @@ def _check_changes(run_plan: dict, state: dict, changes: list, clock: Clock, equ
 
 
 def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: str) -> list:
-    """Equipment that is not there for what is left to do, and equipment that is used above its
-    rating by it, or is that hot still.
+    """Equipment that is off or not there for what is left to do, and equipment that is used
+    above its rating by it, or is that hot still.
     """
-    # What was said of a later step alone is no word that a thing was turned down.
-    heated = {change["step_id"]: change["to"] for change in state["changes"] if "heat" in change}
-    not_applied = [change for change in state["not_applied"]
-                   if change["field"] != states.TEMPERATURE
-                   or change["to"] > heated.get(change["step_id"], float("-inf"))]
-    changes = sorted(state["changes"] + not_applied, key=lambda change: change["seq"])
-    steps, preparations = plans.with_changes(run_plan, changes)
-    heat, hot = states.heat_now(state, run_plan), []
+    steps, preparations = plans.with_changes(run_plan, state["changes"])
+    live, reported = states.heat_now(state, run_plan), {}
+    # What was said of a step still to come is not applied, but it may be how hot it will be.
+    for change in state["not_applied"]:
+        if change["field"] == states.TEMPERATURE:
+            reported.setdefault(change["step_id"], []).append(change["to"])
+    left = [step for step in steps if not states.is_over(state, step["id"])]
+    to_do = [item for item in preparations if not states.is_settled(state, run_plan, item["id"])]
+    planned = {item["id"]: item["settings"].get("temperature_c")
+               for item in (*run_plan["steps"], *run_plan["preparations"])}
+    heated = {}
+
+    def at_most(item):
+        """``item`` at the highest temperature that anything known says it is or will be at."""
+        hottest, _ = states.heats_of(item, run_plan, live)
+        found = [*reported.get(item["id"], ()), item["settings"].get("temperature_c")]
+        if hottest and planned[item["id"]] is not None:
+            heated[item["id"]] = hottest[1]["temperature_c"]
+            found.append(heated[item["id"]])
+        found = [degrees for degrees in found if degrees is not None]
+        return {**item, "settings": {**item["settings"], "temperature_c": max(found)}} if (
+            found) else item
+    hot = [at_most(item) for item in to_do]
     for item in preparations:
-        used = states.hottest(item, run_plan, heat)
-        if used and states.is_settled(state, run_plan, item["id"]):
-            if _in_use(item, run_plan, state, steps):
-                hot.append({**item, "settings": {
-                    **item["settings"], "temperature_c": used[1]["temperature_c"]}})
-        elif _still_hot(item, run_plan, state, steps, changes):
-            hot.append(item)
-    to_do = [item for item in preparations
-             if not states.is_settled(state, run_plan, item["id"])]
-    steps = [step for step in steps if not states.is_over(state, step["id"])]
+        if item in to_do or not _in_use(item, run_plan, state, steps):
+            continue
+        if _still_hot(item, run_plan, state, steps, live):
+            hot.append(at_most(item))
+        elif states.heats_of(item, run_plan, live)[0]:
+            hot.append(at_most({**item, "settings": {}}))
+    users = [at_most(step) for step in left]
     return [warning(f["code"], f["message"], **f["values"])
             for code, items in ((_MISSING, to_do), (_RATING, hot))
-            for f in _of_equipment(code, run_plan, (steps, items), equipment, language)] + (
-        _unknown_ratings(run_plan, heated, (steps, hot), equipment, language))
+            for f in _of_equipment(code, run_plan, (users, items), equipment, language)] + (
+        _unknown_ratings(run_plan, heated, (users, hot), equipment, language)
+        + _off(run_plan, state, live, (*left, *to_do), language))
+
+
+def _off(run_plan: dict, state: dict, live: dict, items: tuple, language: str) -> list:
+    """What was switched off and is needed at a temperature by ``items``."""
+    needed_by = {}
+    for item in items:
+        for name in states.without_heat(item, state, run_plan, live):
+            needed_by.setdefault(name, []).append(item)
+    said = []
+    for name, found in needed_by.items():
+        title = plans._text(run_plan["equipment"].get(name, {}).get("title", name), language)
+        users = ", ".join(f"{item['id']!r} at {plans._number(item['settings']['temperature_c'])} °C"
+                          for item in found)
+        said.append(warning(
+            "heat_is_off", f"{title!r} was reported as switched off, and it is needed: {users}. "
+            "If it is on again, report what it is set to as heat", equipment=name,
+            needed_by=[item["id"] for item in found]))
+    return said
 
 
 def _unknown_ratings(run_plan: dict, heated: dict, items: tuple, equipment: dict,
@@ -201,19 +235,20 @@ def _in_use(item: dict, run_plan: dict, state: dict, steps: list) -> bool:
                    for ident in (item["before_step"], *_users(item, run_plan, steps)))
 
 
-def _still_hot(item: dict, run_plan: dict, state: dict, steps: list, changes: list) -> bool:
-    """Whether what the preparation ``item`` heats still is, or will be, at its temperature.
+def _still_hot(item: dict, run_plan: dict, state: dict, steps: list, live: dict) -> bool:
+    """Whether what the preparation ``item``, done and in use, heated is still as hot as it says.
 
-    That lasts until the last step that uses the same things is over. Once they are hot, a
-    temperature set later for one of those steps takes its place.
+    Once a step that uses the same things has begun, a temperature set later for it takes the
+    place of its own, and so does what was reported of one of the things.
     """
-    if not _in_use(item, run_plan, state, steps):
+    begun = [ident for ident in _users(item, run_plan, steps)
+             if ident == state["current"] or states.is_over(state, ident)]
+    last = states.last_said(state, (item["id"], *begun))
+    if last is not None and last["step_id"] != item["id"]:
         return False
-    if not states.is_settled(state, run_plan, item["id"]):
-        return True
-    set_last = [change["step_id"] for change in changes if change["field"] == states.TEMPERATURE
-                and change["step_id"] in (item["id"], *_users(item, run_plan, steps))]
-    return not set_last or set_last[-1] == item["id"]
+    used = states.heated_by(item, run_plan)
+    return not any(name in used and (last is None or states.counts_before(entry, last))
+                   for name, entry in live.items())
 
 
 def _reported_for_one_step(run_plan: dict, state: dict, data: dict) -> list:

@@ -14,6 +14,8 @@ from .events import out_of_range, warning
 from .workspace import Workspace, is_unknown
 
 RECENT = 5  # observations shown
+_SWITCHED_OFF = ("what it heats was switched off after that, so it is not known when it is ready "
+                 "again")
 MAX_NOTE = 300  # characters of a note shown; --full has all of it
 
 
@@ -160,9 +162,16 @@ class _View:
         underway = index and self.state["steps"][ids[index - 1]].get("basis") == "reconciled"
         for item in self.preparations:
             entry = self.state["preparations"][item["id"]]
-            if entry["status"] == "done":
-                continue
             served = item["before_step"]
+            off = states.heats_of(item, self.plan, states.heat_now(self.state, self.plan))[1]
+            if entry["status"] == "done":
+                if not entry["ready_known"] and (
+                        ids.index(served) > index or off and served == self.current):
+                    outstanding.append({
+                        **self.named(item["id"]), "before_step": self.named(served),
+                        "status": "done", "ready_in_minutes": None, "ready_precision": "unknown",
+                        "ready_reason": _SWITCHED_OFF})
+                continue
             if ids.index(served) <= index:
                 warnings.append(warning(
                     "preparation_not_recorded", f"{self.said(item['title'])!r} was never "
@@ -174,7 +183,7 @@ class _View:
             shown = {**self.named(item["id"]), "before_step": self.named(served)}
             if entry["status"] == "started":
                 outstanding.append({**shown, "status": "started",
-                                    **self.under_way(item, entry["started"])})
+                                    **self.under_way(item, entry["started"], bool(off))})
                 continue
             waits = self.waits(item, ids)
             if waits is None:
@@ -201,15 +210,15 @@ class _View:
         return None if left <= 0 else {
             "due_in_minutes": left, "due_precision": self.elapsed["precision"]}
 
-    def under_way(self, item: dict, started: dict) -> dict:
+    def under_way(self, item: dict, started: dict, off: bool) -> dict:
         passed = states.since(started, self.state, self.now)
         shown = {"started": self.clock_of(started), "elapsed": passed,
                  "duration_minutes": item["duration_minutes"], "ready_at_earliest": None,
                  "ready_precision": started["time_precision"]}
         if not self.state["preparations"][item["id"]]["ready_known"]:
             return {**shown, "ready_in_minutes": None, "ready_precision": "unknown",
-                    "ready_reason": "its temperature was changed after it was started, and how "
-                    "long it takes then is not known"}
+                    "ready_reason": _SWITCHED_OFF if off else "its temperature was changed "
+                    "after it was started, and how long it takes then is not known"}
         if states.when(started) is not None:
             shown["ready_at_earliest"] = self.clock(
                 self.after(started, item["duration_minutes"]))
@@ -243,7 +252,7 @@ class _View:
         """What was reported to be set, in the plan's order; nothing else is known to be."""
         live = states.heat_now(self.state, self.plan) if self.active else {}
         return [{"equipment": name, "title": self.equipment([name])[0],
-                 "temperature_c": live[name]["temperature_c"],
+                 **{key: live[name][key] for key in ("temperature_c", "off") if key in live[name]},
                  "since": self.clock_of(live[name]["said"]),
                  "precision": live[name]["said"]["time_precision"]}
                 for name in states.heat_users(self.plan) if name in live]

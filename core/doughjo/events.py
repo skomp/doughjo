@@ -194,14 +194,16 @@ def _data(plan: dict, kind: str, data) -> dict:
 
 
 def _check_heat(plan: dict, heat) -> None:
-    if not isinstance(heat, dict) or set(heat) != {"equipment", "temperature_c"}:
-        raise invalid("heat is an object with equipment and temperature_c: what is set now, and "
-                      "to how many °C")
+    if not isinstance(heat, dict) or set(heat) not in (
+            {"equipment", "temperature_c"}, {"equipment", "off"}) or (
+            heat.get("off", True) is not True):
+        raise invalid('heat is an object with equipment and temperature_c, what is set now and to '
+                      'how many °C, or with equipment and "off": true if it was switched off')
     possible = sorted(states.heat_users(plan))
     if heat["equipment"] not in possible:
         raise invalid(f"no step uses {heat['equipment']!r:.80} at a temperature; the equipment "
                       f"that is heated here is {', '.join(possible) or 'none'}")
-    if not schema.is_number(heat["temperature_c"]):
+    if "temperature_c" in heat and not schema.is_number(heat["temperature_c"]):
         raise invalid("temperature_c of heat must be a number")
 
 

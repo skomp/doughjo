@@ -242,9 +242,13 @@ def _follows_from_masses(plan: dict, item: str, value) -> bool:
 
 
 def _as_planned(plan: dict, reported: dict) -> bool:
-    """Whether a report only says that a thing is set to what the plan sets it to."""
+    """Whether a report only says that a thing is set to what the plan sets it to, or was
+    switched off when nothing needed it any more.
+    """
     if "heat" not in reported or reported["changes"]:
         return False
+    if "off" in reported["heat"]:
+        return reported["as_usual"]
     users = states.heat_users(plan)[reported["heat"]["equipment"]]
     return {item["settings"]["temperature_c"] for item in (*plan["steps"], *plan["preparations"])
             if item["id"] in users} == {reported["heat"]["temperature_c"]}

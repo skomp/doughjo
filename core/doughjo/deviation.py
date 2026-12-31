@@ -343,6 +343,15 @@ def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after:
                 + ", ".join(f"{c['field']} of {c['step_id']!r}" for c in later),
                 changes=later))
         return said
+    if record["type"] == "step_reopened":
+        lost = [change for change in after["not_applied"] if change not in before["not_applied"]]
+        return [warning(
+            "report_not_applied", "what was reported does not count any more, since the step is "
+            "still to come again: "
+            + ", ".join(f"{change['field']} of {change['step_id']!r}" for change in lost)
+            + ". If it still holds once that step has begun, record it again",
+            changes=[{key: change[key] for key in ("step_id", "field")} for change in lost])
+        ] if lost else []
     limits = record["type"] == "observation" and out_of_range(run_plan, data)
     if limits:
         return [warning("out_of_range", f"{data['kind']} {data['value']} {data['unit']} is "

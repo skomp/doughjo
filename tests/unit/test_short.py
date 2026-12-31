@@ -11,7 +11,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from doughjo import bundle, cli, history, reading, run
+from doughjo import bundle, cli, history, reading, run, state
 from doughjo.errors import DoughjoError
 from tests import ROOT
 from tests.unit.test_help import commands
@@ -238,32 +238,41 @@ class CorrectTest(ShortCase):
     """``run at --correct``: another time for the beginning of the current step."""
 
     def correct(self, step_id, *argv):
-        """The answer, and the two records it made."""
+        """The answer, and the one record it made."""
         before = len(self.records())
         answer = self.data("run", "at", self.id, "--step", step_id, "--correct", *argv)
-        made = self.records()[before:]
-        self.assertEqual([r["batch"] for r in made], [[1, 2], [2, 2]])
-        self.assertEqual((answer["current_step"]["id"], made[0]["type"]),
-                         (step_id, "step_reopened"))
+        made, = self.records()[before:]
+        self.assertEqual((answer["current_step"]["id"], made["step_id"], made["type"]),
+                         (step_id, step_id, "beginning_corrected"))
         return answer, made
 
     def test_after_a_step_that_was_done(self):
         self.done("prepare", "10:20")
         self.tell("observation", clock="10:25", occurred_at="now", data={"kind": "a"})
         self.at("10:30")
-        answer, (opened, again) = self.correct("prove", "--minutes-ago", "18", "--reason",
-                                               "Ich hatte mich vertan")
-        self.assertEqual((opened["step_id"], opened["data"]),
-                         ("prepare", {"reason": "Ich hatte mich vertan"}))
-        self.assertEqual((again["type"], again["step_id"], again["data"]),
-                         ("reconciled", "prove", {"reason": NOT_SAID}))
+        answer, made = self.correct("prove", "--minutes-ago", "18", "--reason",
+                                    "Ich hatte mich vertan")
+        self.assertEqual(made["data"], {"reason": "Ich hatte mich vertan"})
         self.assertEqual(answer["elapsed"]["minutes"], 18.0)
         self.assertEqual(answer["previous_step"]["status"], "completed")
+        self.assertEqual(self.state()["steps"]["prepare"]["basis"], "user_confirmed")
         answer, _ = self.correct("prove", "--at", "now")  # and once more
         self.assertEqual(answer["elapsed"]["minutes"], 0.0)
-        answer, (opened, _) = self.correct("prove")
+        answer, made = self.correct("prove")
         self.assertIsNone(answer["elapsed"]["minutes"])
-        self.assertEqual(opened["data"], {"reason": run.CORRECTED})
+        self.assertEqual(made["data"], {"reason": NOT_SAID})
+
+    def test_the_wrong_time_is_not_held_against_a_later_record(self):
+        self.done("prepare", "10:20")
+        self.at("10:30")
+        self.correct("prove", "--at", "now")
+        self.correct("prove", "--minutes-ago", "20")
+        self.short("advance", "--step", "prove", "--basis", "user_reported", "--minutes-ago", "15")
+        self.assertEqual(self.see()["elapsed"]["minutes"], 15.0)
+        self.short("reopen", "--step", "prove", "--reason", "x")
+        self.assertEqual(self.see()["elapsed"]["minutes"], 20.0)
+        self.short("reopen", "--step", "prepare", "--reason", "x")
+        self.assertEqual(self.see()["elapsed"]["minutes"], 30.0)
 
     def test_completely_or_not_at_all(self):
         self.done("prepare", "10:20")
@@ -273,6 +282,14 @@ class CorrectTest(ShortCase):
             self.refused("invalid", "at", "--step", "prove", "--correct", *argv)
         self.assertEqual(self.see()["elapsed"]["minutes"], 10.0)
 
+    def test_not_before_the_end_of_an_earlier_step(self):
+        self.done("prepare", "10:20")
+        self.done_sometime("prove", "10:30")
+        self.done("boil", "10:40")
+        self.refused("invalid", "at", "--step", "bake", "--correct", "--minutes-ago", "21",
+                     words=("'bake' began", self.time("10:20")))
+        self.correct("bake", "--minutes-ago", "20")
+
     def test_only_the_current_step(self):
         self.refused("illegal_transition", "at", "--step", "prepare", "--correct", "--at", "now",
                      words=("the first step",))
@@ -281,20 +298,30 @@ class CorrectTest(ShortCase):
             self.refused("illegal_transition", "at", "--step", step_id, "--correct",
                          words=("the current step is 'prove'",))
         self.refused("invalid", "at", "--step", "fry", "--correct", words=("there is no step",))
+        self.refused("illegal_transition", "at", "--step", "prove",
+                     words=("beginning_corrected",))
         self.tell("abandoned")
         self.refused("illegal_transition", "at", "--step", "prove", "--correct")
+
+    def test_not_once_every_step_is_over(self):
+        for step_id in STEPS:
+            self.done(step_id)
+        self.refused("illegal_transition", "at", "--step", "cool", "--correct",
+                     words=("every step is over",))
 
     def test_several_steps_over_at_once_keep_what_was_said_of_them(self):
         self.at("11:00")
         self.tell("reconciled", "bake", occurred_at="now", data={
             "reason": "was away", "times": {"prepare": {
                 "occurred_at": self.time("10:10"), "time_precision": "approximate"}}})
-        _, (opened, again) = self.correct("bake", "--minutes-ago", "10")
-        self.assertEqual((opened["step_id"], again["data"]["reason"]), ("prepare", "was away"))
-        steps = run.load(self.ws, self.id).state["steps"]
-        self.assertEqual([steps[s]["ended"]["occurred_at"] for s in STEPS[:3]],
+        self.correct("bake", "--minutes-ago", "10")
+        found = self.state()
+        self.assertEqual([found["steps"][s]["ended"]["occurred_at"] for s in STEPS[:3]],
                          [self.time("10:10"), None, self.time("10:50")])
-        self.assertEqual(steps["prepare"]["ended"]["time_precision"], "approximate")
+        self.assertEqual(found["steps"]["prepare"]["ended"]["time_precision"], "approximate")
+        # The last known time is that of a step before it, once nobody knows this one.
+        self.correct("bake")
+        self.assertEqual(state.latest_known(self.state())["occurred_at"], self.time("10:10"))
         # The end of the last one may have been given in times.
         self.short("reopen", "--step", "prepare", "--reason", "x")
         self.tell("reconciled", "bake", data={"reason": "y", "times": {"boil": {
@@ -305,11 +332,10 @@ class CorrectTest(ShortCase):
     def test_a_skipped_step_stays_skipped(self):
         self.short("skip", "--step", "prepare", "--reason", "nothing to do", "--at", "now")
         self.at("10:30")
-        answer, (_, again) = self.correct("prove", "--minutes-ago", "20")
-        self.assertEqual((again["type"], again["data"]), (
-            "step_skipped", {"reason": "nothing to do"}))
+        answer, _ = self.correct("prove", "--minutes-ago", "20")
         self.assertEqual((answer["previous_step"]["status"], answer["elapsed"]["minutes"]),
                          ("skipped", 20.0))
+        self.assertEqual(self.state()["steps"]["prepare"]["reason"], "nothing to do")
 
     def test_a_repeat(self):
         self.done("prepare", "10:20")
@@ -327,17 +353,66 @@ class CorrectTest(ShortCase):
         self.refused("conflict", "at", "--step", "prove", "--correct", "--event-id", "b")
         self.refused("conflict", "at", "--step", "prove", "--correct", "--expect-version", "1")
 
-    def test_what_was_reported_of_the_step_has_to_be_said_again(self):
+    def test_what_was_reported_of_the_step_still_counts(self):
+        self.done("prepare", "10:10")
+        self.at("10:20")
+        self.tell("deviation_reported", data={"statement": "it is cold", "changes": [
+            {"step_id": "prove", "field": "duration_minutes", "to": {"min": 90, "max": 100}}]})
+        self.assertEqual(self.see()["current_step"]["earliest_due"], self.time("11:40"))
+        answer, _ = self.correct("prove", "--minutes-ago", "11")
+        self.assertEqual(answer["current_step"]["earliest_due"], self.time("11:39"))
+        self.assertNotIn("report_not_applied", self.codes(answer))
+
+    def test_a_preparation_that_is_due_stays_due(self):
+        for step_id in STEPS[:3]:
+            self.done(step_id, "10:20")
+        self.at("10:30")
+        before = self.see()
+        self.assertEqual([p["id"] for p in before["preparations_due_now"]], ["heat-oven"])
+        answer, _ = self.correct("bake", "--minutes-ago", "8")
+        for key in ("preparations_due_now", "preparations_outstanding", "warnings"):
+            self.assertEqual(answer[key], before[key], key)
+
+    def test_only_words_of_the_person_are_left_out_of_an_export(self):
+        self.done("prepare", "10:20")
+
+        def words():
+            _, told = self.run_cli("export", "run", self.id, "--to", str(
+                self.tmp / f"out-{len(self.records())}"))
+            return next((e["count"] for e in told["data"]["left_out"]
+                         if e["what"] == "free notes"), 0)
+        before = words()
+        self.correct("prove", "--at", "now")
+        self.assertEqual(words(), before)
+        self.correct("prove", "--at", "now", "--reason", "vertan")
+        self.assertEqual(words(), before + 1)
+
+    def test_a_clock_that_is_set_back_makes_only_its_own_time_unknown(self):
+        stated = ("--at", self.time("10:25"), "--precision", "exact")
+        for given, known in ((("--minutes-ago", "5"), None), (stated, self.time("10:25"))):
+            with self.subTest(given=given):
+                self.done("prepare", "10:20")
+                self.at("10:30")
+                self.correct("prove", *given)
+                self.at("10:22")
+                self.short("note", "--text", "x")
+                ended = self.state()["steps"]["prepare"]["ended"]
+                self.assertEqual(ended["occurred_at"], known)
+                self.tell("abandoned")
+                self.begin()
+
+
+class ReopenedReportTest(ShortCase):
+    def test_what_no_longer_counts_is_named_once(self):
         self.done("prepare", "10:20")
         self.tell("deviation_reported", data={"statement": "without the lid", "changes": [
             {"step_id": "prove", "field": "instruction", "to": "No lid."}]})
-        self.short("heat", "--equipment", "oven", "--temperature", "200", "--at", "now")
-        answer, _ = self.correct("prove", "--at", "now")
+        answer, _ = self.short("reopen", "--step", "prepare", "--reason", "too early")
         said, = [w for w in answer["warnings"] if w["code"] == "report_not_applied"]
         self.assertEqual(said["values"]["changes"], [{"step_id": "prove", "field": "instruction"}])
-        self.assertEqual(answer["heat_now"][0]["temperature_c"], 200)
-        answer, _ = self.correct("prove", "--at", "now")
-        self.assertNotIn("report_not_applied", self.codes(answer))  # said once
+        self.done("prepare", "10:30")
+        answer, _ = self.short("reopen", "--step", "prepare", "--reason", "again")
+        self.assertNotIn("report_not_applied", self.codes(answer))
 
 
 class TextTest(ShortCase):

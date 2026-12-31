@@ -149,6 +149,7 @@ _DATA = {
     "step_skipped": ({}, {"reason": text, **_NOTE}),
     "reconciled": ({"reason": _text_or_unknown}, {"times": None, **_NOTE}),
     "step_reopened": ({"reason": text}, _NOTE),
+    "beginning_corrected": ({"reason": _text_or_unknown}, _NOTE),
     "preparation_started": ({"preparation_id": None}, _NOTE),
     "preparation_done": ({"preparation_id": None}, _NOTE),
     "observation": ({"kind": text}, {"value": _value, "unit": text, "corrects": text, **_NOTE}),
@@ -162,7 +163,8 @@ _DATA = {
 }
 _KEYS = ("id", "type", "step_id", "late", "data", "occurred_at", "time_precision", "minutes_ago")
 _TIME_KEYS = ("occurred_at", "time_precision", "minutes_ago")
-_NAMES_A_STEP = ("step_completed", "step_skipped", "reconciled", "step_reopened")
+_NAMES_A_STEP = ("step_completed", "step_skipped", "reconciled", "step_reopened",
+                 "beginning_corrected")
 
 
 def _data(plan: dict, kind: str, data) -> dict:

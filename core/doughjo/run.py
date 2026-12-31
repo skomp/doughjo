@@ -29,7 +29,7 @@ from .deviation import said_about
 from .errors import DoughjoError
 from .events import (Clock, contradicts, invalid, is_repeat, request_of, resolved, stated_time,
                      text, warning)
-from .workspace import Workspace, unknown
+from .workspace import Workspace
 
 MAX_RECORD = 64 * 1024
 MAX_ATTACHMENT = 25 * 1024 * 1024
@@ -276,75 +276,6 @@ def append(ws: Workspace, run_id: str, events, expect_version: int | None = None
     An event whose id is there already with the same content has no effect.
     """
     return _append(ws, run_id, events, expect_version)
-
-
-CORRECTED = "to correct when the step after it began"  # the reason if no other is given
-
-
-def correct_start(ws: Workspace, run_id: str, step_id: str, given: dict,
-                  reason: str | None = None, expect_version: int | None = None) -> dict:
-    """Give the beginning of the current step another time, or none, completely or not at all.
-
-    What ended the step before it is taken back and recorded again with the time in ``given``,
-    which may also have an ``id``. A step that was skipped stays skipped.
-    """
-    run = load(ws, run_id)
-    state, current = run.state, run.state["current"]
-    if step_id not in states.order(run.plan):
-        raise invalid(f"there is no step {step_id!r:.80}; the steps are "
-                       f"{', '.join(states.order(run.plan))}")
-    known = next((r for r in run.records if r["id"] == given.get("id")), None)
-    if known is not None:  # it has no effect if it asks for the same
-        if known.get("batch") != [2, 2] or run.records[known["seq"] - 2][
-                "type"] != "step_reopened":
-            raise DoughjoError("conflict", f"the event id {known['id']!r} is used already, for "
-                               "something else")
-        again = {"type": known["type"], "data": _asked_for(known["data"]), "step_id": (
-            step_id if known["type"] == "reconciled" else known["step_id"])}
-        return append(ws, run_id, {**given, **again})
-    version = state["state_version"]
-    if expect_version not in (None, version):
-        raise DoughjoError("conflict", f"the run is at version {version}, not {expect_version}; "
-                           "read its status again")
-    if not run.unfinished or current is None:
-        raise DoughjoError("illegal_transition", "no step is under way")
-    if step_id != current:
-        raise DoughjoError("illegal_transition", f"the current step is {current!r}, and only "
-                           "when it began can be corrected")
-    if not state["ends"]:
-        raise DoughjoError("illegal_transition", f"{current!r} is the first step and began with "
-                           "the run; record an observation of kind 'correction' instead")
-    last = state["ends"][-1]
-    ended = run.records[last["seq"] - 1]
-    if ended["type"] == "step_skipped":
-        again = {"type": "step_skipped", "step_id": ended["step_id"], "data": ended["data"]}
-    else:
-        data = {"reason": unknown("not_asked")}
-        if ended["type"] == "reconciled":
-            data = _asked_for(ended["data"])
-            data.get("times", {}).pop(last["steps"][-1], None)  # it is what is corrected
-        again = {"type": "reconciled", "step_id": current, "data": data}
-    result = append(ws, run_id, [
-        {"type": "step_reopened", "step_id": last["steps"][0],
-         "data": {"reason": reason or CORRECTED}}, {**given, **again}], version)
-    lost = [change for change in load(ws, run_id).state["not_applied"]
-            if change["step_id"] == current and change not in state["not_applied"]]
-    if lost:
-        result["warnings"].append(warning(
-            "report_not_applied", f"what was reported of {current!r} before does not count for "
-            "it any more: " + ", ".join(change["field"] for change in lost)
-            + ". If it still holds, record it again",
-            changes=[{key: change[key] for key in ("step_id", "field")} for change in lost]))
-    return result
-
-
-def _asked_for(data: dict) -> dict:
-    """The data of a record in the form in which it can be asked for again."""
-    if "times" not in data:
-        return dict(data)
-    return {**data, "times": {
-        step_id: {key: value[key] for key in ("occurred_at", "time_precision")}
-        for step_id, value in data["times"].items() if value["occurred_at"] is not None}}
 
 
 def _append(ws: Workspace, run_id: str, events, expect_version=None, attachment=None) -> dict:

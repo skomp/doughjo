@@ -98,7 +98,7 @@ def advance(state: dict, plan: dict, record: dict) -> dict:
         _check_order(state, plan, record)
         _EFFECTS[record["type"]](state, plan, record)
         _follow_heat(state, plan)
-        if not record.get("late"):
+        if not record.get("late") and record["type"] != "beginning_corrected":
             _know(state, record)
     state["state_version"] = record["seq"]
     return state
@@ -164,7 +164,7 @@ def _check_order(state: dict, plan: dict, record: dict) -> None:
     last = latest_known(state)
     given, known = when(record), when(last)
     if given is None or known is None or given >= known or record.get("late") or (
-            record["type"] == "reconciled"):
+            record["type"] in ("reconciled", "beginning_corrected")):
         return
     ident = record["data"].get("preparation_id")
     if "heat" in record["data"] or any(item["id"] == ident and "temperature_c" in item["settings"]
@@ -236,7 +236,8 @@ def _reconciled(state, plan, record):
     if current is None or ids.index(named) < ids.index(current):
         raise _illegal(f"{named!r} is over already. {_CORRECTION}")
     if named == current:
-        raise _illegal(f"{named!r} is the current step already")
+        raise _illegal(f"{named!r} is the current step already. If it began at another time, "
+                       "record 'beginning_corrected'")
     passed = ids[ids.index(current):ids.index(named)]
     times = record["data"].get("times", {})
     other = sorted(set(times) - set(passed))
@@ -285,6 +286,34 @@ def _reopened(state, plan, record):
     state["times"] = [known for known in state["times"] if known["seq"] != last["seq"]]
     state["current"] = named
     _take_back_reports(state)
+
+
+def _beginning_corrected(state, plan, record):
+    """The current step began at another time: only the end of the step before it changes."""
+    current, named, ids = state["current"], record["step_id"], order(plan)
+    if current is None:
+        raise _illegal("every step is over, so no beginning is corrected any more")
+    if named != current:
+        raise _illegal(f"the current step is {current!r}, and only when it began can be "
+                       "corrected")
+    if not state["ends"]:
+        raise _illegal(f"{current!r} is the first step and began with the run; record an "
+                       "observation of kind 'correction' instead")
+    entry = state["steps"][ids[ids.index(current) - 1]]
+    entry["ended"] = None
+    given, before = when(record), max(_known_ends(state), key=when, default=None)
+    if given is not None and before is not None and given < when(before):
+        raise DoughjoError(
+            "invalid", f"the time {record['occurred_at']}, when {named!r} began, is before "
+            f"{before['occurred_at']}, when the run started or a step before it ended")
+    entry["ended"] = _held(record)
+    # The record that ended the steps before now says this time in place of the wrong one.
+    last = state["ends"][-1]
+    ends = [state["steps"][step_id]["ended"] for step_id in last["steps"]]
+    state["times"] = sorted(
+        [known for known in state["times"] if known["seq"] != last["seq"]]
+        + [{**end, "seq": last["seq"]} for end in ends if when(end) is not None],
+        key=lambda known: known["seq"])
 
 
 def _take_back_reports(state: dict) -> None:
@@ -631,6 +660,7 @@ def _started_again(state, plan, record):
 _EFFECTS = {
     "run_started": _started_again, "step_completed": _completed, "step_skipped": _skipped,
     "reconciled": _reconciled, "step_reopened": _reopened,
+    "beginning_corrected": _beginning_corrected,
     "preparation_started": _preparation("started"),
     "preparation_done": _preparation("done"), "observation": _nothing,
     "deviation_proposed": _proposed, "deviation_approved": _approved,

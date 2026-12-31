@@ -577,16 +577,9 @@ def _register_run(subparsers):
     not_said = workspace.unknown("not_asked")
 
     def at(args):
-        return {"type": "reconciled", "step_id": args.step,
+        kind = "beginning_corrected" if args.correct else "reconciled"
+        return {"type": kind, "step_id": args.step,
                 "data": {"reason": not_said, **words(args, "reason")}}
-
-    def at_or_corrected(args):
-        if not args.correct:
-            return noted(at)(args)
-        opened, reason = opened_for(args), words(args, "reason").get("reason")
-        result = run.correct_start(opened, args.run, args.step, given_by(args, id=args.event_id),
-                                   reason, args.expect_version)
-        return shown(opened, args, args.run, result)
 
     def changed(args):
         return {"type": "deviation_reported", "data": words(args, "statement"),
@@ -667,7 +660,7 @@ def _register_run(subparsers):
     advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
     advanced.add_argument("--basis", required=True, choices=("user_confirmed", "user_reported"),
                           help="whether they were asked and said yes, or told it themselves")
-    parser = answering("at", at_or_corrected, "they are at this step already, and those before it "
+    parser = answering("at", noted(at), "they are at this step already, and those before it "
                        "are over; the time is when it began", timed=True, examples=(
                            "--step prepare --minutes-ago 5",
                            "--step prepare --reason 'We began while we talked'",

@@ -210,6 +210,33 @@ class FormTest(ReviewCase):
         self.tell("abandoned")
         self.assertIn("fields", self.assertCode("invalid", review.form, self.ws, self.id).message)
 
+    def test_lists_inside_lists_have_an_end_too(self):
+        def inside(key):
+            return {f"d{n}": {"type": ["object", "array"], "items": {"$ref": f"#/$defs/d{n + 1}"},
+                              key: {"$ref": f"#/$defs/d{n + 1}"}} for n in range(9)}
+        self.evaluated({"type": "object", "properties": {"x": {"$ref": "#/$defs/d0"}},
+                        "$defs": {**inside("additionalProperties"), "d9": {"type": "string"}}})
+        self.begin()
+        self.tell("abandoned")
+        self.assertIn("500", self.assertCode("invalid", review.form, self.ws, self.id).message)
+
+    def test_names_of_ones_own_beside_those_asked_for(self):
+        self.asked({"look": {"title": "Its look", "type": "object",
+                             "properties": {"colour": {"type": "string"}},
+                             "additionalProperties": {"type": "integer", "maximum": 5}},
+                    "marks": {"type": "array", "items": {
+                        "type": "object", "properties": {"a": {"type": "string"}},
+                        "additionalProperties": True}},
+                    "closed": {"type": "object", "properties": {"a": {"type": "string"}},
+                               "additionalProperties": False}}, additionalProperties=True)
+        form = review.form(self.ws, self.id)
+        anything = {"types": ["object", "array", "string", "number", "boolean"]}
+        self.assertEqual(form["other_names"], [
+            {"path": [], "values": anything},
+            {"path": ["look"], "values": {"types": ["integer"], "maximum": 5}}])
+        self.assertEqual(next(f for f in form["fields"] if f["path"] == ["marks"])[
+            "items"]["values"], anything)
+
     def test_every_limit_that_save_enforces(self):
         fields = self.asked({
             "code": {"type": "string", "pattern": "^[a-z]+$", "minLength": 2},

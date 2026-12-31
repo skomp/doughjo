@@ -201,14 +201,17 @@ def form(ws: Workspace, run_id: str, language: str | None = None) -> dict:
     """What a review of a run that is over asks for, one field at a time.
 
     Texts are in the language asked for where the bundle has it. ``path`` says where in
-    ``evaluation`` an answer goes.
+    ``evaluation`` an answer goes. ``other_names`` says where the bundle lets the person add
+    names of their own beside those asked for, and what their values may be.
     """
     language = plans.language_of(ws, language)
     run = _run_to_review(ws, run_id)
     plan = run.plan
+    asked = _Form(plan["evaluation_schema"], language)
+    fields = asked.all()
     return {"run_id": run_id, "language": language,
             "target": plans._text(plan["recipe"]["goal"], language),
-            "fields": _Form(plan["evaluation_schema"], language).fields(plan["evaluation_schema"]),
+            "fields": fields, "other_names": asked.other_names,
             "measurements": _measured(ws, run, language)}
 
 
@@ -226,7 +229,33 @@ class _Form:
     def __init__(self, evaluation: dict, language: str):
         self.language = language
         self.defs = evaluation.get("$defs", {})
-        self.left = MAX_FIELDS
+        self.evaluation, self.left, self.other_names = evaluation, MAX_FIELDS, []
+
+    def all(self) -> list:
+        self.others(self.evaluation, frozenset(), ())
+        return self.fields(self.evaluation)
+
+    def count(self):
+        self.left -= 1
+        if self.left < 0:
+            raise invalid(f"the evaluation schema has more than {MAX_FIELDS} fields, too "
+                          "many to ask for; look at it in the bundle")
+
+    def others(self, rules: dict, inside: frozenset, path: tuple):
+        """Note what the bundle says of names other than the ``properties`` at ``path``."""
+        values = self.of_others(rules, inside)
+        if values:
+            self.other_names.append({"path": list(path), "values": values})
+
+    def of_others(self, rules: dict, inside: frozenset) -> dict | None:
+        extra = rules.get("additionalProperties")
+        if extra is True:
+            return {"types": _ANYTHING}
+        return self.nested(extra, inside) if isinstance(extra, dict) else None
+
+    def nested(self, entry: dict, inside: frozenset) -> dict:
+        self.count()
+        return self.shape(*self.followed(entry, inside))
 
     def fields(self, rules: dict, inside: frozenset = frozenset(), path: tuple = (), group=None):
         """Each property that is not an object with properties: what is required first, in that
@@ -246,12 +275,10 @@ class _Form:
                     "required": name in required}
             at = (*path, name)
             if entry.get("properties") and not again:
+                self.others(entry, within, at)
                 found += self.fields(entry, within, at, said)
                 continue
-            self.left -= 1
-            if self.left < 0:
-                raise invalid(f"the evaluation schema has more than {MAX_FIELDS} fields, too "
-                              "many to ask for; look at it in the bundle")
+            self.count()
             found.append({
                 "path": list(at), **said, **self.shape(entry, within, again),
                 "null_if_unknown": not schema.validate(None, {**entry, "$defs": self.defs}),
@@ -271,10 +298,11 @@ class _Form:
         shown |= {key: entry[key] for key in _LIMITS if key in entry}
         if again:
             return shown
-        for key, name in (("items", "items"), ("additionalProperties", "values")):
-            if isinstance(entry.get(key), dict):
-                inner = self.followed(entry[key], inside)
-                shown[name] = self.shape(*inner)
+        if isinstance(entry.get("items"), dict):
+            shown["items"] = self.nested(entry["items"], inside)
+        values = self.of_others(entry, inside)
+        if values:
+            shown["values"] = values
         if entry.get("properties"):
             shown["fields"] = self.fields(entry, inside)
         if set(shown.get("items", ())) == {"types", "choices"}:  # one list to choose from

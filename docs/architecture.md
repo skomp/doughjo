@@ -248,12 +248,15 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   temperature can only be reported, and then warns while the equipment is in use. A known rating
   counts even if the item is marked unavailable. A needed item that is unavailable is a warning in
   `run status`.
-- `deviation_reported` may carry `heat` (`equipment`, `temperature_c`): what the thing is set to
-  now. It counts for every step and preparation that is not over and uses the thing at a
-  temperature, and its rating warnings appear at once. It ends with another report about the thing,
-  an approved temperature of the current step or of a preparation not done, or the end of the run.
-  An approved temperature of a later step takes over when that step begins or is passed over.
-  `step_reopened` leaves the heat as it is. Status lists it in `heat_now`.
+- `deviation_reported` may carry `heat`: `equipment` with `temperature_c`, or with `off: true`. It says
+  what the thing is set to now, counts for every step and preparation that is not over and uses the
+  thing at a temperature, and its rating warnings appear at once. Status lists it in `heat_now`.
+- Only a report that is certainly newer, or an approval, ends a heat. If the order of two reports
+  cannot be known, the higher one counts. An approved temperature of a later step takes over when
+  that step begins or is passed over. `step_reopened` leaves the heat as it is.
+- A lower value in `changes`, or for a later step, never ends an excess warning while the heat stands.
+- After `off`, `heat_is_off` names the steps and preparations that still need the thing. A
+  preparation it had heated is outstanding again, with unknown readiness, even if it was done.
 - A temperature reported in `changes` counts for its step only, and warns (`reported_for_one_step`)
   if other steps with the same equipment keep another one.
 - `proposal_exceeds_rating` is about a proposal: nothing is set yet, and it cannot be approved.

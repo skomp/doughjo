@@ -67,6 +67,7 @@ step needs something not ready yet, use `ready_in_minutes` and the bundle's advi
 | `code` | What to do |
 |---|---|
 | `temperature_exceeds_rating` | say it before all else, with the way back, see the contract. Once it is turned down, `run heat` |
+| `heat_left_on` | the run is over, and by the record something is still on. Say that first and ask whether it is off. If so, record it: `doughjo run heat RUN --equipment HEATED --off --at now` |
 | `proposal_exceeds_rating` | nothing is that hot. See "A change" |
 | `rating_unknown` | nobody knows whether the thing can stand this heat. Go back to the plan's temperature, or find the limit on it |
 | `heat_is_off` | say what still needs it, and ask whether it should go on again |
@@ -77,6 +78,8 @@ step needs something not ready yet, use `ready_in_minutes` and the bundle's advi
 | `not_counted_as_heat` | it is written down, but only as words. Use `run heat` for the temperature |
 | `report_not_applied` | it no longer counts, since that step is still to come. If it still holds once the step has begun, record it then |
 | `kind_not_in_plan` | it is kept, but a review does not count it. If they meant one of `kinds`, record it again under that one |
+| `rating_kept` | an old limit still stands. If the thing is another one than before, store its limit as `unknown` and ask for the new one |
+| `rating_implausible` | hardly anything can stand that much. Ask whether it is °F, and store it again in °C |
 | `equipment_unavailable` | say what is missing before the step that needs it. Look for a safe substitute in the bundle |
 | `preparation_not_recorded` | if the current step depends on it, ask whether it is done. Else let it go |
 | `preparation_too_late`, `preparation_timing_unknown` | say that it may not be ready in time, and what to do until then |
@@ -104,9 +107,13 @@ compares less well. If they do it, `run changed` with the amount, or "amount unk
 
 - **Break or end of the conversation:** first say what must not be forgotten: heat that is on, and
   when to look next. Nothing hot stays alone. Then `doughjo run pause RUN`.
-- **Last step done** (`can_finish`): `doughjo run finish RUN`. Then `/doughjo:review`, once the bundle's
-  time for judging has come. Things noticed later can still be added.
-- **Give up:** first make sure that heat is off. Ask for a clear yes, say that the notes stay, then:
+- **Last step done** (`can_finish`): if the bake used heat and nobody reported it as off, first ask
+  only whether it is off, by the name of the thing, and record the answer with `run heat`. If it is
+  still on, it is switched off first. Then `doughjo run finish RUN`. If the answer has `heat_left_on`,
+  say that before all else. Then `/doughjo:review`, once the bundle's time for judging has come. Things
+  noticed later can still be added.
+- **Give up:** first make sure that heat is off, and record it. Ask for a clear yes, say that the
+  notes stay, then:
 
   ```sh
   doughjo run abandon RUN --input - <<'JSON'

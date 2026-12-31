@@ -17,6 +17,9 @@ Danger first, before any command. Then send again what could not be recorded, th
 
 - **`active` or `paused`:** do what "Coming back" in the last guide says, then go on with "For each
   message".
-- **Exit 3, or `finished` or `abandoned`:** nothing is open. Say what the last run was, if there is
+- **`finished` or `abandoned` with the warning `heat_left_on`:** something is still on by the record.
+  Say that first and ask whether it is off. If so, record it:
+  `doughjo run heat RUN --equipment HEATED --off --at now`.
+- **Exit 3, or else `finished` or `abandoned`:** nothing is open. Say what the last run was, if there is
   one, and offer `/doughjo:review` or `/doughjo:plan`.
 - **Exit 7:** the contract says what to do.

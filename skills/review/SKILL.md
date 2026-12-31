@@ -2,7 +2,7 @@
 description: Judge a finished Doughjo bake against what you wanted, and choose one change for next time.
 argument-hint: "[first impression]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo run heat *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
 
 # Review
@@ -12,9 +12,18 @@ First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-pro
 and step is not used here.
 
 1. `doughjo run status`.
-   - **`active` or `paused`:** with `can_finish` true only the end is missing: ask whether it is over,
-     then `doughjo run finish RUN`, and go on with point 2. With `can_finish` false steps are still
-     open: go back to `/doughjo:bake`.
+   - **`active` or `paused`:** with `can_finish` true only the end is missing. If heat was used and
+     nobody reported it as off, first ask only whether it is off, and record the answer:
+
+     ```sh
+     doughjo run heat RUN --equipment HEATED --off --at now
+     ```
+
+     If it is on, it is switched off before you go on. Then ask whether the bake is over,
+     `doughjo run finish RUN`, and go on with point 2. With `can_finish` false steps are still open:
+     go back to `/doughjo:bake`.
+   - **Warning `heat_left_on`,** here or after `run finish`: before anything else, say what is still on
+     by the record and ask whether it is off. Record that in the same way.
    - **Anything else:** `doughjo history list`. Take the newest run that is over; ask if another could
      be meant. If it has `reviews` already, `doughjo review show RUN`: ask whether they want to add to
      it or change it. A changed review is kept beside the earlier one. It is not a new bake.

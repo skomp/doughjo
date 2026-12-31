@@ -52,12 +52,16 @@ that last case, skip points 2 and 3.
    - The first is for a thing in the kitchen, with the name the bundle's instructions use. What it can
      stand is a number in °C or `unknown`. Leave out what was not said. With the warning
      `equipment_not_in_bundle` no plan looks at it: if one of `known` is meant, store it under that name.
+   - **Another thing than before,** such as a new one: the old limit does not hold for it. If they have
+     not read the new one, store `--max-temperature-c unknown` now, then ask for it. `rating_kept` warns
+     that an old limit still stands. `rating_implausible`: ask whether it is °F.
    - The second is for the bundle's questions: `BUNDLE` is its id and `QUESTION` the id of the question.
    - The language to use from now on is `"language": "de"` at the top level.
    - Only what is given changes. `{"$remove": true}` as a value removes an entry.
    - Exit 4: the profile has changed. Read it again and repeat with the new revision.
 7. At the end say in two or three sentences what you know now, what is still unknown and whether
-   that matters.
+   that matters. Name at most two tools they lack that would make results easier to repeat, such as a
+   thermometer, and why. They are optional: nothing has to be bought.
 8. After a first start, offer once: "During a bake, Claude Code asks you before every note I write
    down. Shall I show you what to put into its settings so that it does not?" After a yes, do what
    `doughjo guide fewer-questions` says. After a no, leave it at that.

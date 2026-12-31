@@ -87,7 +87,7 @@ are called Phase, Jetzt tun, Als Nächstes and Rückmeldung.
 ## Requirements
 
 - Linux or macOS. Windows is not supported.
-- [Claude Code](https://code.claude.com)
+- [Claude Code](https://code.claude.com). Tested with version 2.1.358; others have not been tried.
 - Python 3.11 or newer, as `python3`. No packages are needed.
 - `git`, to fetch bundles
 
@@ -113,7 +113,8 @@ claude plugin marketplace add /path/to/doughjo
 claude plugin install doughjo@doughjo-local
 ```
 
-The checkout has to stay where it is.
+The checkout has to stay where it is. So far only the way for one session has been tried;
+`claude plugin install` has not.
 
 ## First steps
 

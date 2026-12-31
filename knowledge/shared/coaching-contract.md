@@ -31,6 +31,9 @@ before **and** after there is no loss, not even a rough one from planned weights
   command the person has to type, such as `/doughjo:plan`, and a path they need.
 - Findings and errors are in English. Say them in the person's language, with the numbers from
   `values`.
+- **Records are in °C and grams.** If a temperature could be meant in °F, ask which it is before you
+  store or use it. Convert it, (°F − 32) × 5 ÷ 9, and round what a thing can stand down. Record °C, and
+  tell the person their own unit, too.
 - Say how sure a number is: "about 40 minutes", "at most 40 minutes", "I don't know since when".
 - Bigger is not better. The person's own target decides what is good.
 

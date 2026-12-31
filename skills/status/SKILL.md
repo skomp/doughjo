@@ -19,10 +19,12 @@ This only reads. Record nothing here, not even a resume.
 - changes waiting for a yes;
 - what is missing or uncertain.
 
-A warning about heat above a limit comes first, with the way back. Leave out what is empty.
+A warning about heat above a limit comes first, with the way back. So does `heat_left_on`: the run is
+over, but by the record something is still on. Ask whether it is off; `/doughjo:resume` records the
+answer. Leave out what is empty.
 
 If the person reports something new in the same message, say where it stands and go on with
 `/doughjo:bake`.
 
-Exit 3 or a run that is over: say that nothing is going on, and what the last one was. Exit 7: a
-record is damaged. The contract has the choices.
+Exit 3, or a run that is over without `heat_left_on`: say that nothing is going on, and what the last
+one was. Exit 7: a record is damaged. The contract has the choices.

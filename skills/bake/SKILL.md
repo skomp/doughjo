@@ -16,6 +16,7 @@ Danger first, before any command. Then send again what could not be recorded, th
 - **`active`:** go on from there. Never start again, whatever the person calls it. If you have not
   seen this run in this conversation, begin with "Coming back" in the last guide.
 - **`paused`:** the same, and record `doughjo run resume RUN`.
+- **Warning `heat_left_on`:** say first what is still on by the record, and ask whether it is off.
 - **`finished` or `abandoned`, or exit 3 with "no run":** a new one can be started, see below.
 - **Exit 3 with "no Doughjo workspace", or exit 7:** the contract says what to do.
 

@@ -63,7 +63,7 @@ doughjo bundle validate PATH
   Words in capitals such as `RUN` stand for values. A new one, or a new kind of JSON fragment, has to
   be added to `tests/unit/test_skills.py`.
 - `allowed-tools` holds reading commands, and in `bake` and `resume` also the short commands that write
-  down what the person reports, in `review` only `run note`. Everything else keeps its prompt.
+  down what the person reports, in `review` only `run note` and `run heat`. Everything else keeps its prompt.
   That includes `run event`, and `profile equipment`: a wrong limit would silence warnings about heat.
 - Where there is a short command, no JSON is shown. Claude Code cannot check JSON in a here-document
   and asks each time.

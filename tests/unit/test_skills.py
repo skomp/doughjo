@@ -87,10 +87,11 @@ OTHER_NAMES = {"doughjo", "git", "http", "bundle.json", "allow", "cat", "cd", "e
 # They are looked up in the program instead.
 RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
-    "derived_from", "equipment_unavailable", "heat_reported_in_part", "invalid",
+    "derived_from", "equipment_unavailable", "heat_left_on", "heat_reported_in_part", "invalid",
     "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
     "not_counted_as_heat", "out_of_range", "paused", "preparation_timing_unknown",
-    "preparation_too_late", "proposal_exceeds_rating", "rating_unknown", "readiness_unknown",
+    "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
+    "rating_unknown", "readiness_unknown",
     "record_cut_off", "report_not_applied", "run_damaged", "several_changes", "single_change",
     "stale", "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed",
     "user_reported", "warning"}
@@ -358,7 +359,7 @@ class SkillsTest(unittest.TestCase):
                     match = re.fullmatch(r"Bash\(doughjo ([^*()]+?)( \*)?\)", rule)
                     self.assertIsNotNone(match)
                     allowed = (STEPPING if name in ("bake", "resume") else
-                               {"run note"} if name == "review" else set())
+                               {"run note", "run heat"} if name == "review" else set())
                     self.assertIn(match[1], READING | allowed)
 
     def test_every_skill_reads_the_contract_first_and_does_not_repeat_it(self):
@@ -915,6 +916,43 @@ class InputsTest(unittest.TestCase):
                 answer = self.type(shown.replace("EQUIPMENT", "stone"))
                 self.assertIn("tray", self.warning(answer, "equipment_not_in_bundle")["known"])
                 self.assertLessEqual({"equipment_not_in_bundle", "known"}, names_in(text))
+
+    def test_a_new_thing_does_not_keep_the_old_limit(self):
+        for name in ("setup", "plan"):
+            text = SKILLS[name].read_text("utf-8")
+            self.assertIn("**Another thing than before,**", text)
+            shown = next(c for c in commands(text) if "profile equipment" in c)
+            bare = re.sub(r" --max-temperature-c \S+", "", shown)
+            unknown = re.sub(r"(--max-temperature-c) \S+", r"\1 unknown", shown)
+            hot = re.sub(r"(--max-temperature-c) \S+", r"\1 1500", shown)
+            for command, code in ((bare, "rating_kept"), (hot, "rating_implausible")):
+                with self.subTest(name, code=code), self.fresh():
+                    self.assertIsNotNone(self.warning(self.type(command), code))
+                    self.assertIn(code, names_in(text))
+                    answer = self.type(unknown.replace(" N", " 2"))
+                    self.assertEqual(answer["warnings"], [])
+
+    def test_heat_that_is_still_on_after_the_end(self):
+        """The run is over, the thing is hot, and only the warning says so."""
+        off = next(c for c in commands(SKILLS["review"].read_text("utf-8")) if " heat " in c)
+        with self.fresh():
+            self.type(self.shown("run heat", "--temperature 220"))
+            self.type(_EVENT, json.dumps([
+                {"type": "reconciled", "step_id": "cool", "data": {"reason": "x"}},
+                {"type": "step_skipped", "step_id": "cool"}]))
+            self.assertTrue(self.type("doughjo run status")["can_finish"])
+            for command in ("doughjo run finish RUN", "doughjo run status"):
+                self.assertIsNotNone(self.warning(self.type(command), "heat_left_on"), command)
+            self.assertIsNone(self.warning(self.type(off), "heat_left_on"))
+            self.assertIsNone(self.warning(self.type("doughjo run status"), "heat_left_on"))
+        for name in ("bake", "resume", "status", "review"):
+            with self.subTest(name):
+                self.assertIn("heat_left_on", names_in(SKILLS[name].read_text("utf-8")))
+
+    def test_off_is_asked_before_the_end(self):
+        for text in (section(DURING, "Pause, end, give up").split("**Last step done**")[1],
+                     SKILLS["review"].read_text("utf-8")):
+            self.assertLess(text.index("only whether it is off"), text.index("run finish"))
 
     def test_the_approval_shown_keeps_their_words(self):
         shown = next(c for c in commands(SKILLS["plan"].read_text("utf-8")) if " approve " in c)

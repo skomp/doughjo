@@ -33,6 +33,20 @@ its own, and follow them.
    said. With the warning `equipment_not_in_bundle` no plan looks at it: if one of `known` is meant,
    store it under that name.
 
+   **Another thing than before,** such as a new one: the old limit does not hold for it. If they have not
+   read the new one, store `unknown` now, then ask for it. `rating_kept` warns that an old limit still
+   stands. `rating_implausible`: ask whether it is °F.
+6. What they tell you about today, such as how warm the kitchen is, goes into the profile if one of the
+   bundle's questions fits:
+
+   ```sh
+   doughjo profile update --expect-revision N --input - <<'JSON'
+   {"BUNDLE": {"QUESTION": "what they said, or the id of the option"}}
+   JSON
+   ```
+
+   If none fits, say that you use it for this plan only and do not keep it.
+
 ## Choose the way
 
 - **First bake:** the bundle's starting recipe unchanged, if it fits.

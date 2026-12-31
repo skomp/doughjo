@@ -38,6 +38,8 @@ may also start when you talk about your bake.
 - **Said too early?** "Sorry, I'm not there yet" takes the last step back.
 - **Want to change something?** Say so. The coach checks it and asks for your yes. If you have done it
   already, just tell.
+- **°C and grams.** All records are in these units. If you think in °F, say so: the coach converts and
+  tells you your own number as well. It does not store which unit you prefer.
 - **Something burns or smokes:** act first, write later.
 
 ### Fewer questions from Claude Code

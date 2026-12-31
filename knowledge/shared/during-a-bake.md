@@ -75,7 +75,8 @@ step needs something not ready yet, use `ready_in_minutes` and the bundle's advi
 | `readiness_unknown` | nobody knows whether it is hot. Ask, and let the step wait until it is known |
 | `late_heat_not_applied` | `counts` still holds. Ask what the thing is set to now, and report that as what holds now |
 | `not_counted_as_heat` | it is written down, but only as words. Use `run heat` for the temperature |
-| `report_not_applied` | what they had changed no longer counts for this step. Record it again |
+| `report_not_applied` | it no longer counts, since that step is still to come. If it still holds once the step has begun, record it then |
+| `kind_not_in_plan` | it is kept, but a review does not count it. If they meant one of `kinds`, record it again under that one |
 | `equipment_unavailable` | say what is missing before the step that needs it. Look for a safe substitute in the bundle |
 | `preparation_not_recorded` | if the current step depends on it, ask whether it is done. Else let it go |
 | `preparation_too_late`, `preparation_timing_unknown` | say that it may not be ready in time, and what to do until then |

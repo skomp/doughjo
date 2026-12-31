@@ -26,13 +26,12 @@ its own, and follow them.
    how hot things may get that the plan heats. Store each answer; `N` is the `revision` of the profile:
 
    ```sh
-   doughjo profile update --expect-revision N --input - <<'JSON'
-   {"equipment": {"EQUIPMENT": {"available": true, "max_temperature_c": 230}}}
-   JSON
+   doughjo profile equipment EQUIPMENT --available yes --max-temperature-c 230 --expect-revision N
    ```
 
-   Not known: `"max_temperature_c": {"value": null, "unknown_reason": "not_known"}`. Never the number
-   from the example.
+   Not known: `--max-temperature-c unknown`. Never the number from the example. Leave out what was not
+   said. With the warning `equipment_not_in_bundle` no plan looks at it: if one of `known` is meant,
+   store it under that name.
 
 ## Choose the way
 
@@ -107,12 +106,11 @@ So that someone can judge it without knowing the recipe. Keep this order:
 1. Just before asking: `doughjo plan validate PLAN`. It checks against the profile as it is now;
    `doughjo plan get PLAN` may show older findings. If something is new, say it.
 2. Ask: "Shall we do it exactly like this?"
-3. A clear yes to this plan: pass on their words exactly, with typing errors and all.
+3. A clear yes to this plan: pass on their words exactly, with typing errors and all, and
+   add nothing.
 
    ```sh
-   doughjo plan approve PLAN --revision N --input - <<'JSON'
-   {"statement": "yes, let's do it like this"}
-   JSON
+   doughjo plan approve PLAN --revision N --statement 'yes, let’s do it like this'
    ```
 
    `N` is the revision you have shown. "Looks good, but …", a condition or a question is not an

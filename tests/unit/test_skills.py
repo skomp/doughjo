@@ -76,7 +76,6 @@ _EVENT = "doughjo run event RUN --input -"
 # JSON in the running text, by its first key: the command it is for, and the input around it.
 FRAGMENTS = {
     "language": (_PROFILE, "{%s}"),
-    "max_temperature_c": (_PROFILE, '{"equipment": {"EQUIPMENT": {%s}}}'),
     "$remove": (_PROFILE, '{"equipment": {"EQUIPMENT": %s}}'),
     "type": ("doughjo catalog add --input -", '{"id": "CATALOG", "source": %s}'),
     "masses": ("doughjo review save RUN --input -",
@@ -249,12 +248,18 @@ def missing_guides(text: str) -> list:
 
 
 def needless_json(text: str) -> list:
-    """The events shown as JSON although a short command records the same."""
+    """What is shown as JSON although a short command records the same."""
     events = [line for language, body in blocks(text) if language == "jsonl"
               for line in body.splitlines()] + [body for _, body in heredocs(text)]
     found = []
     for event in (e for shown in events for e in _listed(json.loads(shown))):
         data = event.get("data", {})
+        things = event.get("equipment")
+        if set(event) == {"statement"}:
+            found.append("statement")
+        if isinstance(things, dict) and all(
+                set(thing) <= {"available", "max_temperature_c"} for thing in things.values()):
+            found.append("equipment")
         if event.get("type") in SHORT_FORMS or (
                 event.get("type") == "observation" and data.get("kind") != "correction"):
             found.append(event["type"])
@@ -303,6 +308,13 @@ class CheckersTest(unittest.TestCase):
                 "```sh\ndoughjo run status; echo $?\ndoughjo run note RUN --text 'a; b'\n```\n")
         self.assertEqual(needless_json(text), ["reconciled"])
         self.assertEqual(joined(text), ["doughjo run status; echo $?"])
+        text = "```sh\ndoughjo plan approve PLAN --input - <<'JSON'\n%s\nJSON\n```\n"
+        for data, found in (('{"statement": "yes"}', ["statement"]),
+                            ('{"equipment": {"x": {"available": true}}}', ["equipment"]),
+                            ('{"equipment": {"x": {"note": "old"}}}', []),
+                            ('{"BUNDLE": {"QUESTION": "x"}}', [])):
+            with self.subTest(data):
+                self.assertEqual(needless_json(text % data), found)
 
     def test_a_wrong_option_is_found(self):
         text = "`doughjo run start --plan PLAN --revision N`, or `--minutes-back 5`, `--at now`"
@@ -463,6 +475,8 @@ class CommandsTest(unittest.TestCase):
                 self.assertEqual(unquoted_paths(path.read_text("utf-8")), [])
 
     def test_every_skill_that_writes_shows_how(self):
+        self.assertIn("doughjo plan approve PLAN --revision N --statement",
+                      SKILLS["plan"].read_text("utf-8"))
         for name in ("setup", "catalog", "plan", "review"):
             with self.subTest(name):
                 self.assertTrue(heredocs(SKILLS[name].read_text("utf-8")))
@@ -848,9 +862,13 @@ class InputsTest(unittest.TestCase):
     def test_a_weight_told_in_a_review_is_found_by_the_comparison(self):
         shown = next(c for c in commands(SKILLS["review"].read_text("utf-8")) if " note " in c)
         with self.fresh("over"):
-            kinds = self.type("doughjo plan get PLAN --full")["plan"]["measurements"]
+            kinds = [k["kind"] for k in self.type("doughjo review form RUN")["kinds"]]
             self.assertIn(self.values["MEASUREMENT"], kinds)
-            self.type(shown.replace("702", "70"))
+            other = self.type(shown.replace("MEASUREMENT", "weight"))
+            self.assertEqual([k["kind"] for k in self.warning(other, "kind_not_in_plan")["kinds"]],
+                             kinds)
+            answer = self.type(shown.replace("702", "70"))
+            self.assertIsNone(self.warning(answer, "kind_not_in_plan"))
             self.type(shown.replace("RUN", "RUN_B").replace("702", "71"))
             found = self.type("doughjo history compare RUN_A RUN_B")["results"]["measurements"]
         self.assertEqual([(m["item"], m["a"], m["b"]) for m in found],
@@ -881,10 +899,29 @@ class InputsTest(unittest.TestCase):
     def test_unknown_can_be_stored_where_a_limit_is_asked_for(self):
         """Without the form for it, a model takes null, which is refused, or the example."""
         for name in ("setup", "plan"):
-            with self.subTest(name):
-                self.assertIn('"unknown_reason"', SKILLS[name].read_text("utf-8"))
-        with self.assertRaisesRegex(AssertionError, "exit 2"):
-            self.give(_PROFILE, '{"equipment": {"EQUIPMENT": {"max_temperature_c": null}}}')
+            text = SKILLS[name].read_text("utf-8")
+            shown = next(c for c in commands(text) if "profile equipment" in c)
+            self.assertIn("unknown", " ".join(s for s in (shown, *spans(text)) if "--max" in s))
+            for limit in (230, "unknown"):
+                command = re.sub(r"(--max-temperature-c) \S+", rf"\1 {limit}", shown)
+                with self.subTest(name, limit=limit), self.fresh():
+                    self.assertEqual(self.type(command)["warnings"], [])
+                    thing = self.type("doughjo profile get")["data"]["equipment"]["tray"]
+                    self.assertIs(thing["available"], True)
+                    stored = thing["max_temperature_c"]
+                    self.assertEqual(stored if limit == 230 else stored["value"],
+                                     limit if limit == 230 else None)
+            with self.subTest(name, thing="stone"), self.fresh():
+                answer = self.type(shown.replace("EQUIPMENT", "stone"))
+                self.assertIn("tray", self.warning(answer, "equipment_not_in_bundle")["known"])
+                self.assertLessEqual({"equipment_not_in_bundle", "known"}, names_in(text))
+
+    def test_the_approval_shown_keeps_their_words(self):
+        shown = next(c for c in commands(SKILLS["plan"].read_text("utf-8")) if " approve " in c)
+        with self.fresh() as folder:
+            self.in_a_shell(self.filled(shown), folder)
+            plan = self.type("doughjo plan get PLAN --full")
+        self.assertIn(re.search(r"--statement '(.*)'", shown)[1], words_of(plan))
 
     def test_a_path_with_a_space_survives_a_real_shell(self):
         attach = next(c for c in commands(DURING.read_text("utf-8")) if " attach " in c)
@@ -922,7 +959,9 @@ class InputsTest(unittest.TestCase):
                         known |= words_of(self.type(line))
         with self.fresh():
             started = self.shown("--started", "--at now")
-            for command in (started, self.shown("run at", "LATER_STEP")):
+            for command in (started, self.shown("run at", "LATER_STEP"),
+                            "doughjo run note RUN --kind other --value 1 --text x",
+                            "doughjo profile equipment stone --available yes --expect-revision N"):
                 known |= words_of(self.type(command))
             late = self.shown("run heat", "--temperature 240").replace("240", "200")
             answer = self.type(late.replace("--at now", "--late --minutes-ago 5"))

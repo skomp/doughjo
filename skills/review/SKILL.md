@@ -26,9 +26,10 @@ and step is not used here.
    doughjo run note RUN --kind MEASUREMENT --value 702 --text 'All nine together' --at now
    ```
 
-   A later comparison finds it only under a `kind` of the plan: the keys of `measurements` in
-   `doughjo plan get PLAN --full`. Another word is accepted, but not found. If none fits, leave `--kind`
-   and `--value` out and put the number into the text. Leave `--at now` out if it was not now.
+   `MEASUREMENT` is a `kind` from `kinds` in the form. If none fits, leave `--kind` and `--value` out
+   and put the number into the text. The warning `kind_not_in_plan` means that it is kept, but not
+   counted: if one of `kinds` fits, record it again under that one. Leave `--at now` out if it was not
+   now.
 4. Read what the bundle's instructions say about judging. If it wants something cooled first, ask
    how long ago it was finished. Too early: say from when on it counts, note warm impressions as
    warm, and offer to go on later.

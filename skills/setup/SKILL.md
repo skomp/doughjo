@@ -40,15 +40,19 @@ that last case, skip points 2 and 3.
    if it is 0.
 
    ```sh
+   doughjo profile equipment EQUIPMENT --available yes --max-temperature-c unknown --expect-revision N
+   ```
+
+   ```sh
    doughjo profile update --expect-revision N --input - <<'JSON'
-   {"BUNDLE": {"QUESTION": "what they said, or the id of the option"},
-    "equipment": {"EQUIPMENT": {"available": true,
-                                "max_temperature_c": {"value": null, "unknown_reason": "not_known"}}}}
+   {"BUNDLE": {"QUESTION": "what they said, or the id of the option"}}
    JSON
    ```
 
-   - `BUNDLE` is the id of the bundle and `QUESTION` the id of its question. Things in the kitchen go
-     under `equipment`, with the names the bundle's instructions use.
+   - The first is for a thing in the kitchen, with the name the bundle's instructions use. What it can
+     stand is a number in °C or `unknown`. Leave out what was not said. With the warning
+     `equipment_not_in_bundle` no plan looks at it: if one of `known` is meant, store it under that name.
+   - The second is for the bundle's questions: `BUNDLE` is its id and `QUESTION` the id of the question.
    - The language to use from now on is `"language": "de"` at the top level.
    - Only what is given changes. `{"$remove": true}` as a value removes an entry.
    - Exit 4: the profile has changed. Read it again and repeat with the new revision.

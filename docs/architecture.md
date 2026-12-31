@@ -257,11 +257,16 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   temperature approved since took over. `step_reopened` leaves the heat as it is.
 - `changes` of `deviation_reported` refuses a temperature for equipment that is heated: `heat` is the
   only way to report it.
-- After `off`, `heat_is_off` names the steps and preparations that still need the thing.
-- Whether a heated preparation is ready is known only from a start or end that was not told late, with
-  nothing else said about its thing since. Otherwise `ready_reason_code` says why, and
-  `readiness_unknown` warns until the first step that uses the heat is over, or the preparation is
-  recorded as started or done anew. A heat report alone does not end it.
+- After `off`, `heat_is_off` names the steps and preparations that still need the thing. A late heat
+  does not undo it, and counts for the ratings only. `heat_reported_in_part` warns when only another
+  thing of a step was reported lower than planned.
+- Whether a heated preparation is ready is known only from a start or end that is said to be now, or
+  from one not told late if nothing was said about its thing before in this run: no report, and no
+  approved temperature. Otherwise `ready_reason_code` says why.
+- Until the first step that uses the heat is over, `readiness_unknown` or `preparation_not_ready`
+  warns. The first ends only when the preparation is recorded as started or done anew; a heat report
+  alone does not end it.
+- An approval is refused if even the stated start of a preparation leaves too little time.
 - `proposal_exceeds_rating` is about a proposal: nothing is set yet, and it cannot be approved.
   `temperature_exceeds_rating` in a run is about a report or the plan now above a rating.
 - After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay

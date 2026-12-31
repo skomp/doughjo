@@ -14,7 +14,7 @@ Where the two differ, the differences are listed in **Divergences from the brief
 | JSON files and a JSONL journal, not SQLite | Records stay readable and recoverable without the tool |
 | POSIX only in the first release (`fcntl` locks) | One locking implementation; Windows is a known gap |
 | Fetched repositories are read with `git ls-tree` and `git cat-file`, never checked out | No hooks, filters, submodules or symlinks can take effect |
-| No licence chosen | The brief reserves it for the maintainer |
+| MIT licence | The maintainer wanted a permissive one; the belay repositories use it too |
 
 ## Layers
 

@@ -184,5 +184,4 @@ Everything is JSON or text that you can read without Doughjo. `.doughjo` tells G
 
 ## Licence
 
-No licence has been chosen yet. Until there is one, no permission to use, copy or change this code
-is given beyond what the law allows.
+[MIT](LICENSE).

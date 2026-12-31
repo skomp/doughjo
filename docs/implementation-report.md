@@ -61,8 +61,8 @@ At commit 00b576b, on Linux (arm64), with `doughjo-bundles` at c897d1c:
 | `make.py --check` | the same 26 files |
 | macOS | **not tested** |
 
-At b797153 the validation also noted that the plugin directory would refuse the plugin without a
-licence, that there is no icon, and that claude.ai refuses plugins with files in `bin/`.
+The validation also noted at b797153 that there is no icon, and that claude.ai refuses plugins with
+files in `bin/`.
 
 The end-to-end tests run every command as a process of its own. They cover a catalogue and a bundle in
 two Git repositories; a new bundle version during a bake, which keeps its own; a move to another
@@ -181,13 +181,13 @@ An early warning about usage limits is doughjo#2. Smaller gaps are doughjo#3, do
   covered.
 - The coach cannot remind anybody, and how well it keeps to its rules depends on the model.
 
-## Open questions
+## Decided by the maintainer
 
-- **Licence.** None has been chosen, for either repository.
-- **Will both repositories become public?** Both are private now. The built-in catalogue uses HTTPS, so
-  other people cannot install the bundle until `doughjo-bundles` is public.
-- **[brief.md](brief.md), section 8, describes a real earlier experiment**, with product names and
-  measurements. It was written to be anonymous. Should it be public?
+- **Licence:** MIT, for both repositories.
+- **Both repositories become public.** Until `doughjo-bundles` is, other people cannot install the
+  bundle, because the built-in catalogue uses HTTPS.
+- **[brief.md](brief.md), section 8, stays.** It describes a real earlier experiment, without personal
+  data.
 
 ## The next real bake: to take into the kitchen
 

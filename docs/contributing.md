@@ -1,7 +1,7 @@
 # Contributing
 
-No licence has been chosen yet, so the terms for contributions are open too. Please ask before you
-put work into a change.
+Doughjo is under the [MIT licence](../LICENSE), and so is what you contribute. For a larger change,
+please open an issue first.
 
 ## Layout
 

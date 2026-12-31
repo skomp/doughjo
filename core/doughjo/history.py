@@ -253,12 +253,12 @@ def _words(reported: dict) -> str:
 
 
 def _as_planned(plan: dict, reported: dict) -> bool:
-    """Whether a report only says that a thing is set to what the plan sets it to, or was
-    switched off when nothing needed it any more.
+    """Whether a report only says that a thing is set to what the plan sets it to, was switched
+    off when nothing needed it any more, or came after the end.
     """
     if "heat" not in reported or reported["changes"]:
         return False
-    if "off" in reported["heat"]:
+    if reported["as_usual"] or "off" in reported["heat"]:
         return reported["as_usual"]
     users = states.heat_users(plan)[reported["heat"]["equipment"]]
     return {item["settings"]["temperature_c"] for item in users} == {

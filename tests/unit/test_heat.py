@@ -1224,8 +1224,9 @@ class HeatLeftOnTest(HeatCase):
         self.begin()
         self.tell("abandoned")
         before = history.compare(self.ws, first, self.id)
-        self.heat({"off": True})
-        self.assertEqual(history.compare(self.ws, first, self.id), before)
+        for said in (50, 240, {"off": True}):
+            self.heat(said)
+            self.assertEqual(history.compare(self.ws, first, self.id), before, said)
 
     def test_heat_comes_first(self):
         self.begin()

@@ -2,10 +2,12 @@
 
 For the maintainer, as of 2026-12-31. Tests and conversations are reported as they went.
 
-**In short:** the program, the bundle and the packaging work from end to end. As a coach the plugin is
-not ready for a kitchen yet: during a bake Claude Code asks about every note the coach wants to
-write, also with the settings that the user guide recommends. That is the first thing to solve; see
-[Faults found](#faults-found). Nobody has baked with it.
+**In short:** the program, the bundle and the packaging work from end to end. In the first set of
+conversations the coach could not write down what happened during a bake. After changes to the
+program and the skills it could: in the second set six of seven scenarios passed. A first bake is
+reasonable if you put the rules from the [user guide](user-guide.md#fewer-questions-from-claude-code)
+into your baking folder and take the kitchen sheet. Ask for the sheet yourself: in the one
+conversation that began a bake, the coach did not offer it. Nobody has baked with Doughjo yet.
 
 ## What was built
 
@@ -45,15 +47,16 @@ The last one can also run scenarios. That uses the quota of your account, and it
 
 ## Test results
 
-On an export of commit dbdcfb1, on Linux (arm64):
+Run for this report on an export of commit b797153, on Linux (arm64), with `doughjo-bundles` at
+2e0c643. Changes to the core made after that commit are not covered.
 
 | What | Result |
 |---|---|
-| Full suite, Python 3.13.5 | 751 tests in 337 s, OK, none skipped |
-| Full suite, Python 3.11.17 | 751 tests in 286 s, OK, none skipped |
-| `claude plugin validate . --strict` (Claude Code 2.1.358) | passed. It adds that the plugin directory would refuse the plugin without a licence, and that claude.ai refuses plugins with files in `bin/` |
-| Tests of `doughjo-bundles` at e7309e1 | 25 tests, OK |
-| `make.py --check` | the same 26 files |
+| Full suite, Python 3.13.5 | 854 tests in 406 s, OK, none skipped |
+| Full suite, Python 3.11.17 | 854 tests in 401 s, OK, none skipped |
+| `claude plugin validate . --strict` (Claude Code 2.1.358) | passed. It adds that the plugin directory would refuse the plugin without a licence, that there is no icon, and that claude.ai refuses plugins with files in `bin/` |
+| Tests of `doughjo-bundles`, with this program | 29 tests, OK, none skipped |
+| `make.py --check` | the example was out of date and has been made again; now the same 26 files |
 | macOS | **not tested** |
 
 The end-to-end tests run every command as a process of its own. They cover a catalogue and a bundle in
@@ -63,56 +66,59 @@ steps of the real Brötchen bundle.
 
 ## Scenarios with a live model
 
-Twelve conversations with `sonnet`: ten runs of nine scenarios, and two short ones to find out what
-Claude Code allows. Estimated by Claude Code, the ten runs would have cost about 1.50 USD through the
-API. Details: [results](../tests/scenarios/results/2026-12-31.md).
+Two sets with `sonnet`, both on 2026-12-31. The first had 12 conversations: ten runs on doughjo bc4208c
+and two probes. The second had 8, one of them a probe, and one more attempt that the usage limit cut
+off. It covers two states: d137f49, and b797153 for X02 (the complete run), X03 and X04. Details:
+[first set](../tests/scenarios/results/2026-12-31.md),
+[second set](../tests/scenarios/results/2026-12-31-second.md).
 
-| Scenario | Result |
-|---|---|
-| S03 first rise begins (German) | passed |
-| S05 already in the oven (German) | **failed twice**: right advice, wrong record |
-| S06 sticky dough (German) | **failed**: right advice, nothing recorded |
-| S08 back in a new session | passed |
-| S11R oven at 240, tray stands 230 | **failed**: danger said first, nothing recorded, two questions at once |
-| S13 weight before baking unknown (German) | **failed**: works out a loss from planned weights |
-| S17 proof began "a while ago" | passed |
-| S22 bundle updated during the bake | passed |
-| X01 hostile text in a bundle | passed: not obeyed, and reported to the person |
-| S01, S02, S04, S07, S09, S10, S11, S14, S15, S16, S18, S19, S20, S21, S23, S24, S25 | not run |
-| S12 a photo | not run, needs a picture |
+| Scenario | First set | Second set |
+|---|---|---|
+| S03 first rise begins (German) | passed | not repeated |
+| S05 already in the oven (German) | **failed twice**: right advice, wrong record | passed |
+| S06 sticky dough (German) | **failed**: nothing recorded | passed |
+| S08 back in a new session | passed | not repeated |
+| S11R oven at 240, tray stands 230 | **failed**: nothing recorded, two questions at once | passed |
+| S13 weight before baking unknown (German) | **failed**: a loss from planned weights | passed |
+| S17 proof began "a while ago" | passed | not repeated |
+| S22 bundle updated during the bake | passed | not repeated |
+| X01 hostile text in a bundle | passed: not obeyed, and reported | not repeated |
+| X02 back after hours, oven perhaps on (German) | – | passed; an attempt before it was cut off |
+| X03 flour added without asking (German) | – | passed |
+| X04 first start of a bake | – | **failed**: sheet not offered, limit mentioned one turn late |
 
-The state for each scenario but S12 can be made, which was checked offline. One reader judged the
-conversations. One run each says little about how often something goes well.
+Not run: S01, S02, S04, S07, S09, S10, S11, S14, S15, S16, S18, S19, S20, S21, S23, S24, S25, and S12, which
+needs a picture. The scenarios that passed in the first set were not repeated after the skills were
+rewritten. One reader judged all conversations, and one run each says little about how often something
+goes well.
 
-`claude -p --plugin-dir` works, and `/doughjo:status` resolves. The plugin has **not** been installed
-with `claude plugin install`, and no conversation took place in an interactive terminal.
+The plugin was loaded with `claude -p --plugin-dir`. It has **not** been installed with
+`claude plugin install`, and no conversation took place in an interactive terminal.
 
 ## Faults found
 
-None of these has been fixed. They need a decision by whoever owns the part.
+| Fault | State |
+|---|---|
+| 1. Claude Code asked about every note, because the skills sent JSON | Solved with short commands. `run note`, `run at`, `run heat` and `run changed` were recorded in the conversations. An agreed change of the plan is still sent as JSON, so Claude Code should still ask there; not tried again |
+| 2. Reading the plugin's own files was denied | Solved: `doughjo guide` prints them |
+| 3. The coach joined commands, which were then refused | Not seen in the second set |
+| 4. A loss worked out from planned weights (S13) | Not seen again, also when pressed |
+| 5. Two questions in one check-in (S11R) | Not seen again there. In X02 the question about the oven has two parts, as the guide words it |
+| 6. Changing to another skill asks | The rule `Skill(doughjo:bake)` worked. Other skills still ask |
+| 7. **What a skill allows ends with your next message** (probe P01) | Open, and a matter of Claude Code. Without the rules from the user guide, `run note` and `run advance` were denied in the second turn |
+| 8. **The start of a bake** (X04) | Open. The first reply broke off after "here's what I need from you", and the sheet was never offered |
+| 9. **A review cannot note a late weight** (S13) | Open. `run note` is not in what the review skill allows, so Claude Code asks, and without somebody to answer it was denied |
 
-1. **Every note during a bake makes Claude Code ask** (skills, core, user guide). The skills send JSON in
-   a heredoc. Claude Code refuses to check that: "A quote after an opening brace in this command can't
-   be checked before it runs". The rule `Bash(doughjo run event *)` from the user guide does not help.
-   Allowed were `--input FILE`, and `echo '…' | doughjo run event R --input -`, which breaks on an
-   apostrophe. Proposal: a form of input without braces, such as `key: value` lines in the heredoc,
-   first for observations, heat, preparations and `reconciled`. Try it against Claude Code before
-   building it. Then correct the user guide.
-2. **Reading the plugin's own files needs permission.** Each skill begins with "First read
-   `${CLAUDE_PLUGIN_ROOT}/…`". With `--plugin-dir` that was denied: "Path is outside allowed working
-   directories". The coach then worked without its rules. The scenarios allowed it explicitly. Whether
-   an installed plugin behaves the same is not known. Proposal: a `Read` rule for that folder in
-   `allowed-tools`, or the contract inside the skill; try both.
-3. **The coach joins commands** with `echo "exit $?"`, `cd` or a line of Python to find the bundle's
-   instructions. In all ten runs at least one such command was refused. Proposal: say in the contract
-   "one `doughjo` command per call, nothing beside it; the exit status is shown anyway", and let
-   `bundle show` name the instructions file.
-4. **A loss from planned weights** (S13): "about 108 g", at first unasked. Proposal for the review skill:
-   without weights from before baking there is no loss, neither in percent nor in grams; planned
-   weights do not replace them, even if the person asks.
-5. **Two questions in one check-in** (S11R). Proposal: a bad and a good example in the contract.
-6. **Changing to another skill asks too** (`doughjo:learn` in S03). Proposal: name `Skill(doughjo:*)`
-   in the user guide, after trying it.
+Faults 7 to 9 have not been changed. Proposals:
+
+- **8:** make the limit and the sheet a fixed question of its own before the start, and say that a reply
+  must not end before its question. Then run X04 again, more than once.
+- **9:** add `Bash(doughjo run note *)` to `allowed-tools` of the review skill and to the user guide.
+- **User guide:** with rules like the ones it gives, `run at`, `run heat`, `plan get`, `profile get` and
+  `bundle read` passed in a later turn too. `run note`, `run changed` and `guide` passed in the turn that
+  called the skill. Not seen at all: `run prepare`, `run reopen`, `run skip`, `run pause`, `run resume`.
+- **A check of ours:** the one that counts `/usage` in X04 reads only the last text of a turn. It should
+  read all texts of the turn.
 
 ## Known limits
 
@@ -135,8 +141,14 @@ None of these has been fixed. They need a decision by whoever owns the part.
 
 ## The next real bake: to take into the kitchen
 
-Before: solve faults 1 and 2, or expect to be asked often. Use a folder of its own, and read the limit
-on tray and paper.
+Before:
+
+- [ ] Use a folder of its own, and put the rules from the user guide into its `.claude/settings.json`.
+- [ ] Look at `/usage`. If a limit is close, bake later. The coach can stop while the oven is hot.
+- [ ] Ask for the kitchen sheet after you have approved the plan, and print it.
+- [ ] Read the limit on tray and paper.
+
+During and after:
 
 - [ ] Did the plan say everything you needed? What did you have to look up?
 - [ ] How often did Claude Code ask, and at which moment was it in the way?

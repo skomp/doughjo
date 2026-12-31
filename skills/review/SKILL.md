@@ -2,21 +2,23 @@
 description: Judge a finished Doughjo bake against what you wanted, and choose one change for next time.
 argument-hint: "[first impression]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
+allowed-tools: Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo findings list)
 ---
 
 # Review
 
 First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md`,
 `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/measurement-and-provenance.md` and
-`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them. The form with phase and step is not
-used here.
+`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them. The form with
+phase and step is not used here.
 
-1. `doughjo history list`. Take the newest run that is over; ask if another could be meant. If it has
-   `reviews` already, `doughjo review show RUN`: ask whether they want to add to it or change it. A
-   changed review is kept beside the earlier one. It is not a new bake.
-2. `doughjo review form RUN`. Exit 5: the run is not over. Read `doughjo run status`. If only the end is
-   missing, ask and then `doughjo run finish RUN`. Else go back to `/doughjo:bake`.
+1. `doughjo run status`. If a run is `active` or `paused` and `can_finish` is true, only the end is
+   missing: ask whether it is over, then `doughjo run finish RUN`. If `can_finish` is false, steps
+   are still open: go back to `/doughjo:bake`. Else `doughjo history list`: take the newest run that
+   is over; ask if another could be meant. If it has `reviews` already, `doughjo review show RUN`:
+   ask whether they want to add to it or change it. A changed review is kept beside the earlier one.
+   It is not a new bake.
+2. `doughjo review form RUN`. Exit 5: the run is not over, see point 1.
 3. Read what the bundle's instructions say about judging. If it wants something cooled first, ask
    how long ago it was finished. Too early: say from when on it counts, note warm impressions as
    warm, and offer to go on later.
@@ -72,7 +74,7 @@ used here.
 10. The next plan is `/doughjo:plan`. The recipe itself is not changed by a review.
 
 Later impressions and pictures can be added at any time, as an `observation` or with
-`doughjo run attach RUN FILE`.
+`doughjo run attach RUN 'FILE'`.
 
 Never call a result a failure, praise it against the person's own words, or read crispness, smell or
 taste from a picture.

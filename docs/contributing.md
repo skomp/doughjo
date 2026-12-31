@@ -57,10 +57,13 @@ doughjo bundle validate PATH
 - How the coach speaks and acts is in `knowledge/shared/coaching-contract.md` and only there. A skill
   points to it.
 - No product knowledge. It belongs in a bundle.
-- Every command shown is parsed by the tests, and every input shown is run. In commands, words in
-  capitals such as `RUN` stand for values. A new one has to be added to `tests/unit/test_skills.py`.
-- `allowed-tools` holds reading commands only. Installing, approving, recording, giving up and
-  exporting keep their prompt.
+- The tests parse every command and look up every option. In skills and shared knowledge they also run
+  every input, JSON in the running text included, and compare names in backticks with real answers
+  (a few rare values, listed in the test, with the program).
+  Words in capitals such as `RUN` stand for values. A new one, or a new kind of JSON fragment, has to
+  be added to `tests/unit/test_skills.py`.
+- `allowed-tools` holds reading commands, and in `bake` and `resume` also `run advance`, `run pause` and
+  `run resume`. Everything else keeps its prompt, `run event` included.
 - A plugin is copied when it is installed: refer to its files by `${CLAUDE_PLUGIN_ROOT}`, and to
   nothing outside it.
 - Documents use plain words and make no claim that has not been checked.

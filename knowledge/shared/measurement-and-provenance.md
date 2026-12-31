@@ -48,19 +48,21 @@ JSON
 ```
 
 **The beginning of the current step turns out to be known, or was wrong.** It is the end of the step
-before. Take that end back and record it again with the time the person gives:
+before. Take that end back, and say with the time the person gives that they are at the current step:
 
 ```sh
 doughjo run event RUN --input - <<'JSON'
 [{"type": "step_reopened", "step_id": "LAST_STEP", "data": {"reason": "The time was wrong"}},
- {"type": "step_completed", "step_id": "LAST_STEP", "occurred_at": "2026-01-31T09:30:00+01:00",
-  "time_precision": "approximate", "data": {"basis": "user_reported"}}]
+ {"type": "reconciled", "step_id": "STEP", "occurred_at": "2026-01-31T09:30:00+01:00",
+  "time_precision": "approximate", "data": {"reason": "Began at half past nine"}}]
 JSON
 ```
 
-`LAST_STEP` is `previous_step` of the status. If several steps were passed over with one
-`reconciled`, reopen the first of them (the error message names it), and then record `reconciled` again with the time. If the time
-is refused, nothing was recorded: leave it unknown.
+`LAST_STEP` is `previous_step` of the status. If several steps were passed over at once, it is the
+first of them; the error message names it.
+
+If the time is refused, nothing was recorded and **the old, wrong time still stands**. Do not
+calculate from it. Send both events again without the time, so that it becomes unknown.
 
 ## Everything else
 
@@ -78,14 +80,17 @@ the current step. A time goes beside `type`, as above.
 {"type": "step_reopened", "step_id": "LAST_STEP", "data": {"reason": "Reported by mistake"}}
 {"type": "deviation_proposed", "data": {"reason": "Browns too fast", "impact": "Takes longer", "changes": [{"step_id": "LATER_STEP", "field": "settings.temperature_c", "to": 200}]}}
 {"type": "deviation_approved", "data": {"proposal_id": "PROPOSAL", "statement": "yes, do that"}}
-{"type": "deviation_rejected", "data": {"proposal_id": "PROPOSAL", "statement": "no, leave it"}}
-{"type": "deviation_reported", "data": {"statement": "I turned it down to 200", "changes": [{"step_id": "STEP", "field": "settings.temperature_c", "to": 200}]}}
+{"type": "deviation_rejected", "data": {"proposal_id": "PROPOSAL"}}
+{"type": "deviation_reported", "occurred_at": "now", "data": {"statement": "I set it to 240", "heat": {"equipment": "HEATED", "temperature_c": 240}}}
+{"type": "deviation_reported", "occurred_at": "now", "data": {"statement": "I switched it off", "heat": {"equipment": "HEATED", "off": true}}}
+{"type": "deviation_reported", "data": {"statement": "I added a spoon of water, amount unknown"}}
 ```
 
 - **A measurement** uses a `kind` from `measurements` of the step and its unit. Do not turn "warm"
   into a number. Not measured? Record nothing, unless its absence matters later. Then the value is
   `{"value": null, "unknown_reason": "not_measured"}`.
-- **`observation`** never moves the run. It is also right after the end of a run.
+- **`observation`** is for everything seen, felt, smelled or tasted, also when nothing is changed. It
+  never moves the run. It is also right after the end of a run.
 - **`reconciled`**: the person is further on than the record. Name the step they are in now. Its
   time is when that step *began*, so never use "now" for "it is already in". Give a time only if
   the person gave one. Known ends of steps passed over go into `data` as
@@ -96,11 +101,43 @@ the current step. A time goes beside `type`, as above.
   `settings.<name>`, `duration_minutes` or `instruction`. The answer lists it in `open_deviations`
   with its id, and says in `warnings` what speaks against it. After a yes, record
   `deviation_approved` with the person's words. A change is agreed only then.
-- **`deviation_reported`**: it was done already. Leave `changes` out if it is not about a setting,
-  a duration or an instruction, for example an extra ingredient; put the amount into `statement`,
-  or that it is unknown. For a step still to come, propose it as well.
+- **`deviation_rejected`**: with their words as `statement` if they said no. Leave `statement` out if
+  it was not possible in the first place.
+- **`deviation_reported`**: it was done already. An extra ingredient goes into `statement`, with the
+  amount or that it is unknown. A setting other than heat, a duration or an instruction of the
+  current step goes into `changes`, as in a proposal. For a step still to come, propose it as well.
 - A wrong record is never edited. Correct it with a `correction` that names the event, or with
   `step_reopened`.
+
+## Heat
+
+What a heated thing is set to is reported with `heat`, whichever step the person is at. It then counts
+for every step and preparation that uses the thing, and the answer says at once what cannot stand it.
+
+- `HEATED` is the id of **the thing that is set**, not of what lies in it or on it. The ids are the
+  keys of `equipment` in `doughjo plan get PLAN`; a wrong one is refused with a list of the right
+  ones.
+- Turned up, down or back to the plan: a new report with the new number. It is never part of
+  `changes` in a `deviation_reported`.
+- The newest report counts. If you are not sure that it still holds, ask: "What is it set to now?"
+  Add `"late": true`, with its time, only for something that was so earlier and is no longer so.
+- Switched off: `"off": true`. Switched on again: first the heat, then the preparation, in one list.
+  The other way round, nobody knows when it is ready:
+
+```sh
+doughjo run event RUN --input - <<'JSON'
+[{"type": "deviation_reported", "occurred_at": "now",
+  "data": {"statement": "On again, at 220", "heat": {"equipment": "HEATED", "temperature_c": 220}}},
+ {"type": "preparation_started", "occurred_at": "now", "data": {"preparation_id": "PREPARATION"}}]
+JSON
+```
+
+- `heat_now` lists what was reported, with the thing, its temperature or `off`, and since when. An
+  empty list means that nobody said anything, not that everything is off.
+- After "off" or another temperature, `ready_in_minutes` can be null: nobody knows whether it is hot
+  enough. Do not name a time. Before a step that needs it, ask whether it is on, at what temperature
+  and since when. If the person does not know, the step waits for the sign that it is hot, such as
+  its own signal.
 
 ## Three kinds of statement
 

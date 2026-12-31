@@ -26,18 +26,19 @@ First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and fol
 3. Then one of these:
 
    ```sh
-   doughjo export recipe RECIPE --to DIR
-   doughjo export run RUN --to DIR
-   doughjo export review RUN --to DIR
-   doughjo export profile --to DIR
+   doughjo export recipe RECIPE --to 'DIR'
+   doughjo export run RUN --to 'DIR'
+   doughjo export review RUN --to 'DIR'
+   doughjo export profile --to 'DIR'
    ```
 
    Use `--include-personal` only if the person asked for their personal data to be in it, after
-   hearing what that is. Quote the path if it has spaces.
+   hearing what that is.
 4. Say where the files are and what was left out (`left_out`). The words of a personal recipe stay in
    a run. If it is to be shared, suggest reading the Markdown file first.
 
 Exit 4: the folder exists already. Take a new name, never delete the old one. Exit 3: there is no
-such record. Exit 2: the folder cannot be written there.
+such record, or the folder in which the new one should be does not exist; the message says which.
+Exit 2: nothing can be written there.
 
 Never send the files anywhere. Exporting is a copy; the records stay as they are.

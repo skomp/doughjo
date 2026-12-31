@@ -38,8 +38,9 @@ may also start when you talk about your bake.
 
 ### Fewer questions from Claude Code
 
-Claude Code asks before it runs a command that writes. Reading commands are allowed for the message
-with which a skill starts. To allow reading and note-taking for a whole bake, put this into
+Claude Code asks before it runs a command that writes. The skills lift that for reading, and `bake` and
+`resume` also for "step done", "pause" and "go on". According to the documentation of Claude Code this
+lasts only until your next message. To allow it for a whole bake, put this into
 `.claude/settings.json` in your baking folder before you begin:
 
 ```json
@@ -48,8 +49,8 @@ with which a skill starts. To allow reading and note-taking for a whole bake, pu
     "allow": [
       "Bash(doughjo run status *)",
       "Bash(doughjo plan get *)",
+      "Bash(doughjo bundle show *)",
       "Bash(doughjo run advance *)",
-      "Bash(doughjo run event *)",
       "Bash(doughjo run pause *)",
       "Bash(doughjo run resume *)"
     ]
@@ -57,9 +58,14 @@ with which a skill starts. To allow reading and note-taking for a whole bake, pu
 }
 ```
 
-The coach can then write into the record of your bake without a prompt, changes to the plan that you
-agreed to included. Better leave the prompt in place for installing, for approving a plan, for giving
-up a bake and for exporting.
+If you add `"Bash(doughjo run event *)"`, the coach can also write notes, measurements and
+corrections without asking. Know what else that covers: **changes to the plan of the bake that is
+going on, and the record that you agreed to them.** It cannot end a bake or give it up, and it cannot
+approve a new plan. The coach passes such notes as text over several lines. The documentation does not
+say whether a rule covers that, so Claude Code may still ask.
+
+Better leave the prompt in place for installing, for approving a plan, for giving up a bake and for
+exporting.
 
 ## Your own recipes
 
@@ -84,8 +90,9 @@ Private repositories work if `git` in your terminal can read them. Doughjo never
 ## Language
 
 Write in your language. The coach answers in it, and it is stored when you set up the folder. To
-change it for good, tell `/doughjo:setup`. Texts of a bundle come in your language if the bundle has
-it, otherwise the coach translates from English.
+change it for good, tell `/doughjo:setup`. The time zone cannot be changed after the folder has been
+set up. If you move to another one, your times are still right, but shown in the old zone. Texts of
+a bundle come in your language if the bundle has it, otherwise the coach translates from English.
 
 ## Backup, moving, taking your data out
 
@@ -96,8 +103,8 @@ it, otherwise the coach translates from English.
 - **Taking data out:** `/doughjo:export` writes Markdown to read and JSON to process. The export of a
   bake leaves out profile, pictures and free notes, unless you ask for them. Reviews and the profile
   are exported whole.
-- **Without Doughjo:** all records are JSON files. In `.doughjo/runs/<date>-<number>`, `plan.json` is the
-  plan and `events.jsonl` what happened, one line each. Do not change these files by hand.
+- **Without Doughjo:** all records are JSON files. In `.doughjo/runs/<date>-<number>`, `plan.json`
+  is the plan and `events.jsonl` what happened, one line each. Do not change these files by hand.
 
 ## Removing Doughjo
 
@@ -107,8 +114,8 @@ claude plugin marketplace remove doughjo-local
 ```
 
 Your notes stay. Delete `.doughjo` in your baking folder only if you do not want them any more. What
-else there is: `~/.config/doughjo` (your catalogues) and `~/.cache/doughjo` (fetched copies). If you have
-set `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, look there.
+else there is: `~/.config/doughjo` (your catalogues) and `~/.cache/doughjo` (fetched copies). If you
+have set `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, look there.
 
 ## If something does not work
 

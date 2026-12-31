@@ -2,7 +2,7 @@
 description: Plan the next bake with Doughjo, check it against the kitchen and have it approved.
 argument-hint: "[what you want to bake or change]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
+allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
 
 # Plan
@@ -33,10 +33,22 @@ First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and
   the recipe or an earlier plan, and what may be changed together from the bundle's instructions.
 - **Other ingredients or amounts, or a change to keep:** a recipe of their own. Start from
   `doughjo recipe get RECIPE` and change only what is meant. Give it an `id` that starts with `my-`,
-  `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from` with the
-  `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a new id, else
-  the revision it follows. Amounts come from `doughjo calc scale --input -`, not from your head.
+  `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from`
+  with the `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a
+  new id, else the revision it follows. Amounts come from the calculation below, not from your head.
   Send it to `doughjo recipe validate --input -`, then to `doughjo recipe create --input -`.
+
+For another number or size of pieces, with `id`, `role` and `mass_g` of every ingredient as in the
+recipe:
+
+```sh
+doughjo calc scale --input - <<'JSON'
+{"ingredients": [{"id": "INGREDIENT", "role": "ROLE", "mass_g": 500}],
+ "pieces": 6, "piece_g": 90, "rounding_g": 1}
+JSON
+```
+
+Instead of the pieces a total can be given, see `doughjo calc scale --help`.
 
 One main change per bake.
 
@@ -55,9 +67,9 @@ doughjo plan create --recipe RECIPE --input - <<'JSON'
 JSON
 ```
 
-To change a plan that exists, add `--plan PLAN`. That makes its next revision, from the recipe and
-what you give now. Earlier `step_overrides` and the note are not carried over, so give all of them
-again (`doughjo plan get PLAN --full` shows them as `overrides` and `note`).
+To change a plan that exists (`doughjo plan list`), add `--plan PLAN`. That makes its next revision,
+from the recipe and what you give now. Earlier `step_overrides` and the note are not carried over,
+so give all of them again (`doughjo plan get PLAN --full` shows them as `overrides` and `note`).
 
 Read `findings`:
 

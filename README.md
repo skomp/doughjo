@@ -107,7 +107,7 @@ The checkout has to stay where it is.
    installs the bundle, it shows where it comes from and asks whether you trust that source.
 3. `/doughjo:plan` makes the plan. Read it, ask, change it, then say yes.
 4. `/doughjo:bake` starts. From then on, just say what you have done.
-5. `/doughjo:review` when the rolls have cooled.
+5. When the last step is done, the coach ends the bake. Then comes `/doughjo:review`, with cooled rolls.
 
 If you come back later: `/doughjo:resume`. All commands are in the [user guide](docs/user-guide.md).
 

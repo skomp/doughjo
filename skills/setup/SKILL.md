@@ -2,7 +2,7 @@
 description: Set up Doughjo in this folder, or bring the kitchen profile up to date. Asks a few questions, one at a time.
 argument-hint: "[what has changed]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
+allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo bundle show *), Bash(doughjo recipe list), Bash(doughjo catalog list)
 ---
 
 # Set up
@@ -18,6 +18,7 @@ that last case, skip points 2 and 3.
    their notes would be kept in it in `.doughjo`, and ask whether that is right. If it looks like a
    software project, say so and advise a folder of its own. Find the time zone with
    `readlink /etc/localtime` and name it in the same question, because it cannot be changed later.
+   If that prints nothing, ask for the nearest large city.
    After a yes, with their language:
 
    ```sh
@@ -26,9 +27,9 @@ that last case, skip points 2 and 3.
 
    Exit 4: there is one already. Use it.
 3. If `selected_bundle` is null, or they want another product, let the person choose what they want
-   to bake. Read `${CLAUDE_PLUGIN_ROOT}/skills/bundle/SKILL.md` and do what "Install" says there. Ask
-   even if only one is on offer. If nothing on offer fits the wish, say that it is not supported yet, and do not make up a
-   recipe.
+   to bake. Read `${CLAUDE_PLUGIN_ROOT}/skills/bundle/SKILL.md` and do what "Install" says there.
+   Ask even if only one is on offer. If nothing on offer fits the wish, say that it is not supported
+   yet, and do not make up a recipe.
 4. `doughjo profile get`. Then read the bundle's instructions and its questions (the contract says
    where they are). Leave out what the profile answers already.
 5. Ask one question at a time, in the person's words and language. Choose by what the bundle's

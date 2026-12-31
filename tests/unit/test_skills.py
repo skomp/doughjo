@@ -4,6 +4,8 @@ What a coach is told to type is parsed by the real parser, and every input shown
 real command in a temporary workspace. Words in capitals stand for values; ``VALUES`` has them.
 """
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -12,7 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -31,8 +33,10 @@ KNOWN_KEYS = {"description", "argument-hint", "disable-model-invocation", "user-
 READING = {
     "workspace show", "profile get", "calc", "catalog list", "catalog status",
     "catalog discover --offline", "bundle list", "bundle inspect", "recipe list", "recipe get",
-    "recipe validate", "plan get", "plan validate", "run status", "review form", "review show",
-    "findings list", "history list", "history compare"}
+    "recipe validate", "plan list", "plan get", "plan validate", "run status", "review form",
+    "review show", "findings list", "history list", "history compare", "bundle show"}
+# These write to the local record. During a bake a prompt for each step is in the way.
+STEPPING = {"run advance", "run pause", "run resume"}
 # These belong to a bundle. ``doughjo`` is one word and does not count.
 PRODUCT = re.compile(
     r"\b(dough\w*|proof\w*|proving|knead\w*|scor(e[sd]?|ing)|ovens?|yeasts?|flours?|br(ö|oe)tchen|"
@@ -40,6 +44,7 @@ PRODUCT = re.compile(
 PRODUCT_EXCEPTIONS = {"doughjo"}
 
 SKILLS = {name: ROOT / "skills" / name / "SKILL.md" for name in NAMES}
+RECORDING = ROOT / "knowledge/shared/measurement-and-provenance.md"
 KNOWLEDGE = sorted((ROOT / "knowledge").rglob("*.md"))
 GUIDES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs" / "user-guide.md",
           ROOT / "docs" / "contributing.md"]
@@ -53,12 +58,44 @@ NOT_COMMANDS = {"doughjo [--workspace DIR] <group> <command> [args]"}
 VALUES = {
     "RUN": "2026-01-31-1", "RUN_A": "2026-01-31-1", "RUN_B": "2026-01-31-2", "PLAN": "plan-1",
     "N": "1", "STEP": "prove", "LAST_STEP": "prepare", "LATER_STEP": "bake",
-    "PREPARATION": "heat-water", "MEASUREMENT": "water_temperature", "PROPOSAL": "proposal-1",
+    "PREPARATION": "heat-oven", "MEASUREMENT": "water_temperature", "PROPOSAL": "proposal-1",
     "EVENT": "event-1", "RECIPE": "baseline", "BUNDLE": "boil-and-bake", "ID": "boil-and-bake",
     "CATALOG": "mine", "C": "mine", "SOURCE": "local:/bundles/boil-and-bake",
     "VERSION": "0.1.0", "V": "0.1.0", "PREFIX": "0a1b", "QUESTION": "stove",
-    "EQUIPMENT": "tray", "FIELD": "chew", "DIR": "out", "PATH": "bundles/x", "FILE": "photo.png",
+    "EQUIPMENT": "tray", "HEATED": "oven", "FIELD": "chew", "DIR": "out", "PATH": "bundles/x",
+    "FILE": "photo.png", "INGREDIENT": "main", "ROLE": "flour",
 }
+_PROFILE = "doughjo profile update --expect-revision N --input -"
+_EVENT = "doughjo run event RUN --input -"
+_REPORT = ('{"type": "deviation_reported", "data": {"statement": "x", '
+           '"heat": {"equipment": "HEATED", %s}}}')
+# JSON in the running text, by its first key: the command it is for, and the input around it.
+FRAGMENTS = {
+    "language": (_PROFILE, "{%s}"),
+    "$remove": (_PROFILE, '{"equipment": {"EQUIPMENT": %s}}'),
+    "type": ("doughjo catalog add --input -", '{"id": "CATALOG", "source": %s}'),
+    "masses": ("doughjo review save RUN --input -",
+               '{"target": "x", "cooling_minutes": 60, "evaluation": {"FIELD": 3}, %s}'),
+    "occurred_at": (_EVENT, '{"type": "observation", "data": {"kind": "note", "note": "x"}, %s}'),
+    "minutes_ago": (_EVENT, '{"type": "observation", "data": {"kind": "note", "note": "x"}, %s}'),
+    "late": (_EVENT, '{"type": "observation", "minutes_ago": 55, '
+                     '"data": {"kind": "note", "note": "x"}, %s}'),
+    "value": (_EVENT, '{"type": "observation", "data": {"kind": "MEASUREMENT", "value": %s}}'),
+    "times": (_EVENT, '{"type": "reconciled", "step_id": "LATER_STEP", '
+                      '"data": {"reason": "x", %s}}'),
+    "off": (_EVENT, _REPORT),
+}
+# In backticks, but not a name from an answer or an input.
+OTHER_NAMES = {"doughjo", "git", "http", "bundle.json"}
+# Values that need a rare situation, and two optional fields that the test bundle does not use.
+# They are looked up in the program instead.
+RARE = {
+    "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
+    "derived_from", "equipment_unavailable", "invalid", "later_step_not_changed", "no_known_change",
+    "not_asked", "out_of_range", "paused", "preparation_timing_unknown", "preparation_too_late",
+    "proposal_exceeds_rating", "rating_unknown", "record_cut_off", "run_damaged", "several_changes",
+    "single_change", "stale", "supported", "temperature_exceeds_rating", "unavailable",
+    "user_confirmed", "warning"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
@@ -125,15 +162,65 @@ def fault_of(command: str) -> str | None:
     if len(words) == 1 and words[0] in _groups():
         return None  # a group is named, not a command
     try:
-        cli._parser().parse_args(words)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli._parser().parse_args(words)
     except DoughjoError as error:
         return error.message
+    except SystemExit:
+        pass  # --help
     return None
 
 
 def _groups() -> dict:
     action = next(a for a in cli._parser()._actions if a.dest == "group")
     return action.choices
+
+
+def fragments(text: str) -> list:
+    """Every piece of JSON in the running text."""
+    return [span for span in spans(text) if re.match(r'\{?"\$?\w+": ', span)]
+
+
+def around(fragment: str) -> tuple:
+    """``(command, input)`` with which ``fragment`` can be run."""
+    command, frame = FRAGMENTS[re.search(r'"(\$?\w+)"', fragment)[1]]
+    return command, frame.replace("%s", fragment)
+
+
+def options_of(command: str) -> set:
+    """The options that the real parser knows for the command that ``command`` begins with."""
+    parser = cli._parser()
+    for word in filled(command).split()[1:3]:
+        choices = next((a.choices for a in parser._actions if isinstance(a.choices, dict)), {})
+        parser = choices.get(word, parser)
+    return {option for action in parser._actions for option in action.option_strings}
+
+
+def unknown_options(text: str) -> list:
+    """The options named on their own that no command shown in ``text`` has."""
+    known = set().union(*(options_of(command) for command in commands(text)))
+    named = [span.split()[0] for span in spans(text) if span.startswith("--")]
+    return [option for option in named if option not in known]
+
+
+def names_in(text: str) -> set:
+    """The names in backticks, such as those of a field; a path counts as its parts."""
+    whole = {span for span in spans(text) if re.fullmatch(r"[a-z]+(_[a-z]+)*(\.[a-z_]+)*", span)}
+    return {part for span in whole - OTHER_NAMES for part in span.split(".")}
+
+
+def words_of(value) -> set:
+    """Every key and every string in ``value``, however deep."""
+    if isinstance(value, dict):
+        return set(value).union(*map(words_of, value.values()))
+    if isinstance(value, list):
+        return set().union(*map(words_of, value))
+    return {value} if isinstance(value, str) else set()
+
+
+def unquoted_paths(text: str) -> list:
+    """The commands in which a path of the person stands without single quotes."""
+    return [c for c in commands(text) if re.search(r"(?<!')\b(FILE|DIR)\b(?!')", c)]
 
 
 def missing_paths(text: str, root: Path) -> list:
@@ -167,6 +254,23 @@ class CheckersTest(unittest.TestCase):
         text = "`${CLAUDE_PLUGIN_ROOT}/knowledge/none.md` `${CLAUDE_PLUGIN_ROOT}/../x`"
         self.assertEqual(missing_paths(text, ROOT), ["knowledge/none.md", "../x"])
 
+    def test_a_wrong_option_is_found(self):
+        text = "`doughjo run start --plan PLAN --revision N`, or `--minutes-back 5`, `--at now`"
+        self.assertEqual(unknown_options(text), ["--minutes-back"])
+
+    def test_json_in_the_text_is_found(self):
+        self.assertEqual(fragments('`"late": true` `{"$remove": true}` `x` "a": 1'),
+                         ['"late": true', '{"$remove": true}'])
+
+    def test_names_are_found(self):
+        self.assertEqual(names_in("`can_finish` `elapsed.minutes` `git` `run-x` `a b`"),
+                         {"can_finish", "elapsed", "minutes"})
+
+    def test_a_path_without_quotes_is_found(self):
+        self.assertEqual(unquoted_paths("`doughjo run attach RUN FILE`"),
+                         ["doughjo run attach RUN FILE"])
+        self.assertEqual(unquoted_paths("`doughjo run attach RUN 'FILE'`"), [])
+
     def test_a_product_word_is_found(self):
         self.assertTrue(PRODUCT.search("Knead the dough"))
         self.assertFalse(PRODUCT.search("bake, heat and time"))
@@ -185,13 +289,14 @@ class SkillsTest(unittest.TestCase):
                 self.assertEqual(head.get("disable-model-invocation"),
                                  "true" if name in ONLY_BY_HAND else None)
 
-    def test_only_reading_commands_run_without_a_prompt(self):
+    def test_what_runs_without_a_prompt(self):
         for name, path in SKILLS.items():
             for rule in frontmatter(path.read_text("utf-8"))["allowed-tools"].split(", "):
                 with self.subTest(name, rule=rule):
                     match = re.fullmatch(r"Bash\(doughjo ([^*()]+?)( \*)?\)", rule)
                     self.assertIsNotNone(match)
-                    self.assertIn(match[1], READING)
+                    allowed = STEPPING if name in ("bake", "resume") else set()
+                    self.assertIn(match[1], READING | allowed)
 
     def test_every_skill_reads_the_contract_first_and_does_not_repeat_it(self):
         for name, path in SKILLS.items():
@@ -218,7 +323,8 @@ class SkillsTest(unittest.TestCase):
 
     def test_the_warnings_named_in_bake_exist(self):
         table = SKILLS["bake"].read_text("utf-8").split("## Warnings")[1].split("\n## ")[0]
-        codes = re.findall(r"`([a-z]+_[a-z_]+)`", re.sub(r"`deviation_reported`", "", table))
+        codes = [code for row in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
+                 for code in re.findall(r"`([a-z_]+)`", row)][1:]
         core = "".join(p.read_text("utf-8") for p in (ROOT / "core/doughjo").glob("*.py"))
         self.assertGreater(len(codes), 5)
         self.assertEqual([code for code in codes if f'"{code}"' not in core], [])
@@ -274,6 +380,16 @@ class CommandsTest(unittest.TestCase):
                     self.assertIsNone(fault_of(command))
         self.assertGreater(total, 100)
 
+    def test_every_option_named_alone_belongs_to_a_command_of_the_same_file(self):
+        for path in (*SKILLS.values(), *KNOWLEDGE, *GUIDES):
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(unknown_options(path.read_text("utf-8")), [])
+
+    def test_a_path_is_always_quoted(self):
+        for path in (*SKILLS.values(), *KNOWLEDGE, *GUIDES):
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(unquoted_paths(path.read_text("utf-8")), [])
+
     def test_every_skill_that_writes_shows_how(self):
         for name in ("setup", "catalog", "plan", "bake", "review"):
             with self.subTest(name):
@@ -286,8 +402,7 @@ class CommandsTest(unittest.TestCase):
             parts += [line for language, body in blocks(text) if language == "jsonl"
                       for line in body.splitlines()]
             parts += [body for _, body in heredocs(text)]
-            parts += [span for span in spans(text) if span.startswith('{"')]
-            parts += [f"{{{span}}}" for span in spans(text) if span.startswith('"') and ": " in span]
+            parts += [span if span[0] == "{" else f"{{{span}}}" for span in fragments(text)]
             for part in parts:
                 with self.subTest(path.relative_to(ROOT), part=part[:60]):
                     json.loads(part)
@@ -300,9 +415,8 @@ class CommandsTest(unittest.TestCase):
         for rule in rules:
             group, command = re.fullmatch(r"Bash\(doughjo (\w+) (\w+) \*\)", rule).groups()
             with self.subTest(rule):
-                self.assertEqual("get" if group == "plan" else group,
-                                 command if group == "plan" else "run")
-                self.assertNotIn(command, ("start", "abandon", "approve"))
+                self.assertIn(f"{group} {command}", READING | STEPPING)
+        self.assertNotIn("run event *", " ".join(rules))
 
 
 class InputsTest(unittest.TestCase):
@@ -322,6 +436,7 @@ class InputsTest(unittest.TestCase):
         patch.start()
         cls.addClassCleanup(patch.stop)
         cls.values = dict(VALUES)
+        cls.given = {}
         cls._prepare()
 
     @classmethod
@@ -357,7 +472,8 @@ class InputsTest(unittest.TestCase):
         waiting = cls.call("plan", "create", "--recipe", recipe)["id"]
         run = cls.call("run", "start", "--plan", approved, "--revision", "1",
                        "--minutes-ago", "60")["run_id"]
-        cls.values.update(RECIPE=recipe, RUN=run, PLAN=waiting, DIR=str(cls.temp / "out"))
+        cls.values.update(RECIPE=recipe, RUN=run, RUN_A=run, RUN_B=f"{run[:-1]}2",
+                          PLAN=waiting, DIR=str(cls.temp / "out"))
         cls.call("run", "event", run, "--input", "-", data=[
             {"type": "observation", "id": "event-1", "minutes_ago": 50,
              "data": {"kind": "water_temperature", "value": 24}},
@@ -368,9 +484,13 @@ class InputsTest(unittest.TestCase):
                     {"step_id": "bake", "field": "settings.temperature_c", "to": 210}]}}])
         shutil.copytree(cls.made["active"], cls.made["over"])
         os.environ["DOUGHJO_WORKSPACE"] = str(cls.made["over"])
-        cls.call("run", "event", run, "--input", "-", data=[
-            {"type": "reconciled", "step_id": "cool", "data": {"reason": "x"}},
-            {"type": "step_skipped", "step_id": "cool"}, {"type": "finished"}])
+        for number in (1, 2):
+            if number == 2:
+                run = cls.call("run", "start", "--plan", approved, "--revision", "1")["run_id"]
+            cls.call("run", "event", run, "--input", "-", data=[
+                {"type": "reconciled", "step_id": "cool", "data": {"reason": "x"}},
+                {"type": "step_skipped", "step_id": "cool"}])
+            cls.call("run", "finish", run)
 
     def filled(self, text):
         text = _PLACEHOLDER.sub(lambda match: self.values[match[1]], text)
@@ -380,15 +500,53 @@ class InputsTest(unittest.TestCase):
 
     def give(self, command, data):
         """Run ``command`` with ``data`` in a fresh copy of the workspace that suits it."""
-        words = shlex.split(self.filled(command))[1:]
-        kind = "over" if words[0] in ("review", "findings") else "active"
+        if (command, data) not in self.given:
+            self.given[command, data] = self._give(command, data)
+        return self.given[command, data]
+
+    def _give(self, command, data):
+        with self.fresh("over" if command.split()[1] in ("review", "findings") else "active"):
+            return self.type(command, data)
+
+    def type(self, command, data=None):
+        return self.call(*shlex.split(self.filled(command))[1:],
+                         data=None if data is None else self.filled(data))
+
+    @contextlib.contextmanager
+    def fresh(self, kind="active"):
+        """A copy of a prepared workspace, in which commands can follow each other."""
         with tempfile.TemporaryDirectory() as fresh:
             shutil.copytree(self.made[kind], fresh, dirs_exist_ok=True)
             unreachable = {"failure": {"kind": "unavailable", "message": "no network in tests"}}
             with mock.patch.dict(os.environ, {"DOUGHJO_WORKSPACE": fresh,
                                               "XDG_CONFIG_HOME": f"{fresh}/config"}), \
                     mock.patch.object(catalog, "_fetch_git", lambda item: unreachable):
-                return self.call(*words, data=self.filled(data))
+                yield Path(fresh)
+
+    def in_a_shell(self, script, folder):
+        """What ``script`` answers when a real shell runs it in ``folder``."""
+        done = subprocess.run(
+            ["sh", "-c", script], capture_output=True, text=True, timeout=60, cwd=folder,
+            env={**os.environ, "PATH": f"{ROOT / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+        answer = json.loads(done.stdout)
+        self.assertTrue(answer["ok"], answer)
+        return answer["data"]
+
+    def event_like(self, *words):
+        """The one line in the list of events that has all ``words`` in it."""
+        found = [line for line in self.event_lines() if all(word in line for word in words)]
+        self.assertEqual(len(found), 1, words)
+        return found[0]
+
+    def event_lines(self):
+        return [line for language, body in blocks(RECORDING.read_text("utf-8"))
+                if language == "jsonl" for line in body.splitlines()]
+
+    def recording(self, word):
+        """The here-document in the file on recording that has ``word`` in it."""
+        found = [data for _, data in heredocs(RECORDING.read_text("utf-8")) if word in data]
+        self.assertEqual(len(found), 1, word)
+        return found[0]
 
     def test_every_here_document_is_accepted(self):
         for path in EVERYTHING:
@@ -397,9 +555,7 @@ class InputsTest(unittest.TestCase):
                     self.give(command, data)
 
     def test_every_event_in_the_list_is_accepted(self):
-        path = ROOT / "knowledge/shared/measurement-and-provenance.md"
-        lines = [line for language, body in blocks(path.read_text("utf-8"))
-                 if language == "jsonl" for line in body.splitlines()]
+        lines = self.event_lines()
         self.assertGreater(len(lines), 10)
         for line in lines:
             with self.subTest(line):
@@ -412,15 +568,122 @@ class InputsTest(unittest.TestCase):
         note = json.loads(heredocs(text)[0][1])["data"]["note"]
         for character in ('"', "$", "'", "\n"):
             self.assertIn(character, note)
-        with tempfile.TemporaryDirectory() as fresh:
-            shutil.copytree(self.made["active"], fresh, dirs_exist_ok=True)
-            done = subprocess.run(
-                ["sh", "-c", self.filled(script)], capture_output=True, text=True, timeout=60,
-                env={**os.environ, "DOUGHJO_WORKSPACE": fresh,
-                     "PATH": f"{ROOT / 'bin'}{os.pathsep}{os.environ['PATH']}"})
-        answer = json.loads(done.stdout)
-        self.assertTrue(answer["ok"], answer)
-        self.assertEqual(answer["data"]["recent_observations"][-1]["note"], note)
+        with self.fresh() as folder:
+            answer = self.in_a_shell(self.filled(script), folder)
+        self.assertEqual(answer["recent_observations"][-1]["note"], note)
+
+    def test_json_in_the_running_text_is_accepted(self):
+        total = 0
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            for fragment in fragments(path.read_text("utf-8")):
+                if fragment == '"ok": true':
+                    continue  # from an answer; every call here reads it
+                total += 1
+                with self.subTest(path.relative_to(ROOT), fragment=fragment):
+                    self.give(*around(fragment))
+        self.assertGreater(total, 8)
+
+    def test_the_heat_of_a_thing_from_too_hot_to_off_and_on_again(self):
+        """With the lines of the text only, while the step at hand uses no heat."""
+        hot = self.event_like('"heat"', '"temperature_c": 240')
+        with self.fresh():
+            self.call("profile", "update", "--expect-revision", "1", "--input", "-",
+                      data={"equipment": {"tray": {"max_temperature_c": 230}}})
+            answer = self.type(_EVENT, hot)
+            self.assertNotEqual(answer["current_step"]["id"], "bake")
+            warning = self.warning(answer, "temperature_exceeds_rating")
+            self.assertEqual((warning["item"], warning["temperature"]), ("tray", 240))
+            self.assertEqual(self.heat(answer), {"oven": 240})
+            answer = self.type(_EVENT, hot.replace("240", "220"))
+            self.assertIsNone(self.warning(answer, "temperature_exceeds_rating"))
+            answer = self.type(_EVENT, self.event_like('"off": true'))
+            self.assertIn("bake", self.warning(answer, "heat_is_off")["needed_by"])
+            self.assertEqual(self.heat(answer), {"oven": "off"})
+            answer = self.type(_EVENT, self.recording("On again"))
+            self.assertIsNone(self.warning(answer, "heat_is_off"))
+            self.assertEqual(self.heat(answer), {"oven": 220})
+            ready = {p["id"]: p["ready_in_minutes"] for p in answer["preparations_outstanding"]}
+            self.assertIsNotNone(ready["heat-oven"])
+            answer = self.type(_EVENT, self.event_like('"reconciled"').replace("STEP", "bake")
+                               .replace("LATER_bake", "bake"))
+            self.assertEqual(answer["current_step"]["settings"]["temperature_c"], 220)
+
+    @staticmethod
+    def warning(answer, code):
+        return next((w["values"] for w in answer["warnings"] if w["code"] == code), None)
+
+    @staticmethod
+    def heat(answer):
+        return {h["equipment"]: "off" if h.get("off") else h["temperature_c"]
+                for h in answer["heat_now"]}
+
+    def test_a_proposal_over_a_limit_is_put_away_without_words_of_the_person(self):
+        propose = self.event_like("deviation_proposed").replace("200", "400")
+        reject = self.event_like("deviation_rejected")
+        self.assertNotIn("statement", reject)
+        with self.fresh():
+            self.type(_EVENT, reject)  # the one the workspace was made with
+            answer = self.type(_EVENT, propose)
+            self.assertIsNotNone(self.warning(answer, "proposal_exceeds_rating"))
+            proposal = answer["open_deviations"][0]["id"]
+            answer = self.type(_EVENT, reject.replace("PROPOSAL", proposal))
+            self.assertIsNone(self.warning(answer, "proposal_exceeds_rating"))
+            self.assertEqual(answer["open_deviations"], [])
+
+    def test_a_wrong_beginning_is_corrected_although_something_was_recorded_after_it(self):
+        correct = self.recording("step_reopened")
+        self.assertIn("2026-01-31T09:30:00+01:00", correct)
+        earlier = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat(timespec="seconds")
+        with self.fresh():
+            self.type(_EVENT, self.event_like("preparation_done"))
+            answer = self.type(_EVENT, correct.replace("2026-01-31T09:30:00+01:00", earlier))
+            self.assertEqual(answer["current_step"]["id"], self.values["STEP"])
+            self.assertAlmostEqual(answer["elapsed"]["minutes"], 30, delta=1)
+            without = json.loads(correct)
+            del without[1]["occurred_at"], without[1]["time_precision"]
+            answer = self.type(_EVENT, json.dumps(without))
+            self.assertIsNone(answer["elapsed"]["minutes"])
+
+    def test_a_path_with_a_space_survives_a_real_shell(self):
+        attach = next(c for c in commands(SKILLS["bake"].read_text("utf-8")) if " attach " in c)
+        export = next(c for c in commands(SKILLS["export"].read_text("utf-8")) if " recipe " in c
+                      and " export " in c)
+        with self.fresh() as folder:
+            (folder / "Foto 1.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(16))
+            self.in_a_shell(self.filled(attach.replace("FILE", "Foto 1.png")), folder)
+            self.in_a_shell(self.filled(export.replace("DIR", "Mein Export")), folder)
+            self.assertTrue((folder / "Mein Export").is_dir())
+
+    def test_the_names_in_backticks_are_in_real_answers(self):
+        core = "".join(p.read_text("utf-8") for p in (ROOT / "core/doughjo").rglob("*.py"))
+        self.assertEqual([v for v in RARE if f'"{v}"' not in core], [])
+        known = self.known_names() | RARE
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(sorted(names_in(path.read_text("utf-8")) - known), [])
+
+    def known_names(self):
+        """What real answers and accepted inputs have in them."""
+        known = set()
+        for command, data in [pair for path in (*SKILLS.values(), *KNOWLEDGE)
+                              for pair in heredocs(path.read_text("utf-8"))]:
+            known |= words_of(json.loads(data)) | words_of(self.give(command, data))
+        for line in self.event_lines():
+            known |= words_of(json.loads(line)) | words_of(self.give(_EVENT, line))
+        with self.fresh("over"):
+            for command in ("review form RUN", "findings list", "history compare RUN_A RUN_B",
+                            "export recipe RECIPE --to 'DIR'"):
+                known |= words_of(self.type(f"doughjo {command}"))
+        for kind in ("active", "over"):
+            with self.fresh(kind):
+                folder = Path(self.type("doughjo bundle show BUNDLE")["path"])
+                known |= words_of(json.loads((folder / "bundle.json").read_text("utf-8")))
+                for command in ("workspace show", "bundle list", "bundle show BUNDLE",
+                                "bundle check-update BUNDLE", "catalog discover", "plan list",
+                                "plan get PLAN", "plan get PLAN --full", "recipe get RECIPE",
+                                "run status", "history list", "profile get"):
+                    known |= words_of(self.type(f"doughjo {command}"))
+        return known
 
 
 if __name__ == "__main__":

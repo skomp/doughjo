@@ -562,6 +562,7 @@ class ReadinessTest(HeatCase):
 
     def test_an_approval_that_shortens_the_wait_says_that_it_is_not_known(self):
         self.begin()
+        self.tell("preparation_done", data={"preparation_id": "heat-water"})
         self.oven("started", "10:01", **NOW)
         self.heat(240)
         told = self.agree(("prove", "duration_minutes", {"min": 12, "max": 20}))

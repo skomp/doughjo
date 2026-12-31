@@ -42,8 +42,15 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 | `install.py` | resolve, materialise, select, update preview |
 | `workspace.py` | workspace, lock, profile, recipes |
 | `plan.py` | create, validate, approve |
-| `run.py` | journal, replay, transitions, status |
-| `review.py` | reviews, findings, history, comparison, export |
+| `journal.py` | append, sync, read and recover the event journal |
+| `events.py` | what an event may say; clock times and stated times |
+| `state.py` | replay of the journal into a state |
+| `deviation.py` | the planner's checks for a change during a run; rating warnings |
+| `run.py` | storage of runs, recording, attachments, giving up a damaged run |
+| `status.py` | the answer of `run status` |
+| `review.py` | review form, reviews, findings |
+| `history.py` | list and compare runs |
+| `export.py` | Markdown and JSON exports |
 | `cli.py` | argument parsing and JSON output |
 
 ## CLI conventions
@@ -222,9 +229,10 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `run_started` | the first step is current |
 | `step_completed` | must name the current step; `data.basis` is `user_confirmed` or `user_reported` |
 | `step_skipped` | optional step, or any step with a reason |
-| `reconciled` | user reports being further on; steps passed over are completed with unknown times |
+| `reconciled` | user reports being further on; steps passed over are completed, with unknown times unless given in `times`. Its own time is when the named step began |
+| `step_reopened` | a step was recorded as over by mistake: it is current again with its earlier start. Needs a reason; refused once a later step is completed |
 | `preparation_started`, `preparation_done` | recorded; no step change |
-| `observation` | recorded; never advances or resets anything |
+| `observation` | recorded; never advances or resets anything. Also allowed after the end, marked `after_run` |
 | `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
 | `deviation_reported` | the user already did it; recorded without claiming prior approval |
 | `paused`, `resumed` | the conversation; physical time keeps running |
@@ -236,15 +244,35 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 - `--expect-version` differing from the state version is a `conflict`.
 - An approved deviation carries `changes` (`step_id`, `field`, `to`) for steps that are not
   complete. It is checked against equipment ratings again. `plan.json` never changes.
+- No approval sets a temperature above a known rating, even if it lowers an existing excess. Such a
+  temperature can only be reported, and then warns while the equipment is in use.
 - `finish` needs every step completed or skipped.
+- `run advance` needs `--basis`; a confirmation is never assumed.
 - An incomplete last journal line is moved to `events.torn-<n>` on the next write and reported.
   Damage anywhere else is `corrupt`, and nothing is written.
 - Elapsed time runs from the previous step's completion time. If that is unknown, elapsed time is
-  null with a reason. It is never estimated from `recorded_at`.
+  null with a reason, and `at_most` gives a bound if one can be proven from step ends and the run
+  start. It is never estimated from `recorded_at`.
+- A time in the future by more than 2 minutes is refused. So is one before the last known time,
+  unless the record is marked `late`; a late record never changes the current step's elapsed time.
+  `reconciled` may not name a time before the run start or a known step end.
+- `exact` means read from this computer's clock. If the clock is set back during a run, times read
+  from it before that are treated as unknown from the next record on, until the user states a time.
+  A slow clock that is set forward cannot be recognised.
+- `run abandon` on a run whose journal is damaged writes `abandoned.json` beside it and leaves the
+  journal untouched. The run then counts as abandoned, even if the journal is repaired.
 
 `run status` returns `run_id`, `status`, `state_version`, `phase`, `step_number`, `step_total`,
 `current_step` (with approved changes applied), `next_step`, `preparations_due_now`,
-`preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`.
+`preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`. Due and
+ready times carry their own precision (`due_precision`, `ready_precision`).
+
+`review form` returns the bundle's evaluation fields, ready to ask one at a time. It is in English
+where the bundle has no other language, and the coach translates.
+
+`export run` includes only fields on an allow-list and names the rest in `left_out`: profile data,
+attachments and free notes stay out unless `--include-personal` is given. A personal recipe keeps
+its own words. `export review` exports the whole review.
 
 ## Divergences from the brief
 

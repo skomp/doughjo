@@ -55,6 +55,8 @@ One check-in is **one** question, and the most important one:
 
 - Bad: "Is it back at 220, and what colour are they?" That is two. The second can wait.
 - Good: "Is it back at 220?"
+- The one exception: "Is it still on, and is somebody with it?" Both halves are about one danger, and
+  one answer covers them.
 
 In German: **Phase**, **Jetzt tun**, **Als Nächstes**, **Rückmeldung**, and "Schritt X/Y".
 In another language, translate the English labels.

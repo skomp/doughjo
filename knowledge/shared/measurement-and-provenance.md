@@ -30,7 +30,8 @@ not when you were told. All commands below take the same times:
 
 ## The commands
 
-One call each, in the order in which things happened.
+One call each, in the order in which things happened. The text in quotes is what the person said, with
+nothing added; what was not said is left out.
 
 **A step is done.**
 

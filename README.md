@@ -7,7 +7,7 @@ afterwards. Then you change one thing and bake again. Your notes stay on your co
 The first product is German bread rolls (Brötchen) from a direct yeast dough. It comes as a
 *bundle*, a set of recipes, steps and background knowledge that lives in a repository of its own.
 
-**State:** first release in preparation, version 0.1.0. The starting recipe is a hypothesis. It has
+**State:** first release, version 0.1.0. The starting recipe is a hypothesis. It has
 not been baked yet.
 
 ## What it does
@@ -93,28 +93,19 @@ are called Phase, Jetzt tun, Als Nächstes and Rückmeldung.
 
 ## Install
 
-There is no public marketplace. You install from a checkout of this repository, and you need read
-access to it.
+```sh
+claude plugin marketplace add skomp/doughjo
+claude plugin install doughjo@doughjo
+```
+
+To try it for one session without installing it, use a checkout:
 
 ```sh
 git clone https://github.com/skomp/doughjo.git
+claude --plugin-dir ./doughjo
 ```
 
-To try it for one session, without installing:
-
-```sh
-claude --plugin-dir /path/to/doughjo
-```
-
-To install it:
-
-```sh
-claude plugin marketplace add /path/to/doughjo
-claude plugin install doughjo@doughjo-local
-```
-
-The checkout has to stay where it is. So far only the way for one session has been tried;
-`claude plugin install` has not.
+Both ways have been tried on Linux. The conversations with the coach that were tested used the second.
 
 ## First steps
 
@@ -166,11 +157,9 @@ Everything is JSON or text that you can read without Doughjo. `.doughjo` tells G
   Doughjo yet. Its times are rough, above all in a cool or a warm kitchen.
 - How well the coach keeps to its rules depends on the model. The record, the arithmetic and the
   checks are ordinary tested code; the conversation is not.
-- This repository and [doughjo-bundles](https://github.com/skomp/doughjo-bundles) are private. The
-  built-in catalogue points to the second one, so your `git` needs read access to it.
-- The built-in catalogue takes the bundle from the `main` branch of that repository. If it is not
-  there, the installation fails. A bundle from another place can be added as a
-  [catalogue](docs/user-guide.md#catalogues).
+- The built-in catalogue takes the Brötchen bundle from the `main` branch of
+  [doughjo-bundles](https://github.com/skomp/doughjo-bundles), so the first installation needs the
+  network. A bundle from another place can be added as a [catalogue](docs/user-guide.md#catalogues).
 - One bake at a time per folder.
 - Gas ovens are not covered by the Brötchen bundle.
 

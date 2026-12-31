@@ -3,8 +3,9 @@
 For the maintainer, as of 2026-12-31. Tests and conversations are reported as they went.
 
 **In short:** the program and the bundle work from end to end in offline tests, with the plugin loaded
-from a folder. Three things are not covered by that: installing the bundle from the built-in catalogue
-fails until the bundle is merged there, `claude plugin install` was not tried, and macOS is untested.
+from a folder. After both repositories became public, `claude plugin install`, installing the bundle from
+the built-in catalogue without a GitHub login, and a first plan were tried once each by hand on Linux,
+and worked. macOS is untested.
 
 In live conversations with prepared bakes, the coach now starts a bake, writes down what happened, and
 gets a plan approved. In the first set it could record that a step was done, but no notes, times or heat;
@@ -115,8 +116,8 @@ Some runs were allowed commands beforehand that a person at a terminal would be 
 `run start`; S01 `profile equipment`, `plan create` and `plan approve`; S05 (run 1) and S11R of the first set
 the calls of `bake` and `resume`.
 
-The plugin was loaded with `claude -p --plugin-dir`. It has **not** been installed with
-`claude plugin install`, and no conversation took place in an interactive terminal.
+The plugin was loaded with `claude -p --plugin-dir`. No conversation used the plugin as installed with
+`claude plugin install`, and none took place in an interactive terminal.
 
 ## Faults found
 
@@ -173,8 +174,7 @@ An early warning about usage limits is doughjo#2. Smaller gaps are doughjo#3, do
 ## Known limits
 
 - The starting recipe is a hypothesis; its times are estimates.
-- The built-in catalogue reads `main` of `doughjo-bundles`. The bundle is only on `first-release`
-  there, so **installing from the built-in catalogue fails until that branch is merged**.
+- The built-in catalogue reads `main` of `doughjo-bundles`, so a fault there reaches new installations.
 - One bake at a time per folder. The time zone cannot be changed after the setup.
 - A clock that was slow and is set forward during a bake is not noticed.
 - Doughjo compares temperatures and presence, not kinds of heat or sizes of trays. Gas ovens are not
@@ -184,8 +184,7 @@ An early warning about usage limits is doughjo#2. Smaller gaps are doughjo#3, do
 ## Decided by the maintainer
 
 - **Licence:** MIT, for both repositories.
-- **Both repositories become public.** Until `doughjo-bundles` is, other people cannot install the
-  bundle, because the built-in catalogue uses HTTPS.
+- **Both repositories are public** since 2026-12-31.
 - **[brief.md](brief.md), section 8, stays.** It describes a real earlier experiment, without personal
   data.
 

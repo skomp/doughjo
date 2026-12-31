@@ -136,8 +136,8 @@ a bundle come in your language if the bundle has it, otherwise the coach transla
 ## Removing Doughjo
 
 ```sh
-claude plugin uninstall doughjo@doughjo-local
-claude plugin marketplace remove doughjo-local
+claude plugin uninstall doughjo@doughjo
+claude plugin marketplace remove doughjo
 ```
 
 Your notes stay. Delete `.doughjo` in your baking folder only if you do not want them any more. What

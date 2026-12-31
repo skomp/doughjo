@@ -1,6 +1,6 @@
 {
-  "name": "doughjo-local",
-  "description": "For installing Doughjo from a checkout on this computer.",
+  "name": "doughjo",
+  "description": "Doughjo, a coach for baking experiments.",
   "owner": {"name": "skomp"},
   "plugins": [
     {

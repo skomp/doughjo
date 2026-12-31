@@ -460,6 +460,20 @@ def _workflow_of(ws: Workspace, plan: dict) -> dict:
     return workspaces.snapshot(ws, plan["bundle"]).workflow
 
 
+def equipment_of_bundle(ws: Workspace) -> list | None:
+    """The things that the selected bundle uses; ``None`` if there is none to look at."""
+    selected = ws.selected()
+    if selected is None:
+        return None
+    try:
+        workflow = workspaces.snapshot(ws, selected).workflow
+    except DoughjoError:
+        return None
+    return sorted({*workflow.get("equipment", {}), *(
+        name for item in (*workflow["steps"], *workflow.get("preparations", []))
+        for kind in ("equipment", "optional_equipment") for name in item.get(kind, []))})
+
+
 def _damaged(plan_id: str, revision: int) -> DoughjoError:
     return DoughjoError("corrupt", f"revision {revision} of {plan_id!r} is damaged; make a "
                         "new revision")

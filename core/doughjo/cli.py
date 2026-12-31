@@ -19,6 +19,7 @@ from pathlib import Path
 from . import (bundle, calc, catalog, export, history, install, jsonio, plan, reading, review,
                run, status, workspace)
 from .errors import EXIT_STATUS, DoughjoError
+from .events import warning
 
 
 class _Parser(argparse.ArgumentParser):
@@ -55,7 +56,8 @@ def _shows(parser, *examples):
 MAX_TEXT = 1000
 # Options for words or a figure of a person. What follows one is its value, even if it begins
 # with "-".
-_FREE_TEXT = ("--text", "--statement", "--reason", "--note", "--value", "--temperature")
+_FREE_TEXT = ("--text", "--statement", "--reason", "--note", "--value", "--temperature",
+              "--max-temperature-c")
 
 
 def _with_free_text(argv: list[str]) -> list[str]:
@@ -101,6 +103,15 @@ def _number(value: str):
             f"{value!r:.80} is not a number: write it with digits and a decimal point, such as "
             f"{'24.5' if read(meant) is None else meant}")
     return int(number) if number.is_integer() else number
+
+
+def _number_or_unknown(value: str):
+    if value == "unknown":
+        return workspace.unknown("not_known")
+    try:
+        return _number(value)
+    except argparse.ArgumentTypeError as error:
+        raise argparse.ArgumentTypeError(f"{error}, or 'unknown'") from None
 
 
 def _input_value(args):
@@ -389,6 +400,36 @@ def _register_profile(subparsers):
             "tray": {"available": True, "max_temperature_c": 230}}}).add_argument(
         "--expect-revision", type=int, metavar="N", help="the revision the patch changes")
 
+    available = {"yes": True, "no": False, "unknown": workspace.unknown("not_known")}
+
+    def equipment(args):
+        facts = {} if args.available is None else {"available": available[args.available]}
+        if args.max_temperature_c is not None:
+            facts["max_temperature_c"] = args.max_temperature_c
+        if not facts:
+            raise DoughjoError("usage", "say what is known: --available, --max-temperature-c "
+                               "or both")
+        opened = _open(args)
+        known = plan.equipment_of_bundle(opened)
+        record = workspace.profile_update(opened, {"equipment": {args.id: facts}},
+                                          args.expect_revision)
+        return {**record, "warnings": [] if known is None or args.id in known else [warning(
+            "equipment_not_in_bundle", f"it is kept, but the selected bundle uses no {args.id!r}, "
+            f"so its plans do not look at it. It uses: {', '.join(known) or 'nothing'}",
+            equipment=args.id, known=known)]}
+
+    one = command("equipment", equipment, "what is known of one thing in your kitchen; the rest "
+                  "of the profile stays")
+    one.add_argument("id", metavar="ID", help="its name in the bundle")
+    one.add_argument("--available", choices=tuple(available))
+    one.add_argument("--max-temperature-c", type=_number_or_unknown, metavar="N",
+                     help="the highest temperature it can stand in °C, or 'unknown'")
+    one.add_argument("--expect-revision", type=int, metavar="R",
+                     help="the revision of the profile this changes")
+    _shows(one, "profile equipment tray --available yes --max-temperature-c 230 "
+           "--expect-revision 1", "profile equipment tray --max-temperature-c unknown "
+           "--expect-revision 2")
+
 
 _RECIPE = {
     "schema_version": 1, "id": "my-own", "revision": 1, "parent_revision": None,
@@ -472,11 +513,17 @@ def _register_plan(subparsers):
         parser.add_argument("--revision", type=int, metavar="N", help="default: the latest")
 
     def approve(args):
-        data = read_input(args, ["statement"])
-        return plan.approve(_open(args), args.id, args.revision, data["statement"])
+        said = _one_line(args.statement, "--statement")
+        if said is None:
+            said = read_input(args, ["statement"])["statement"]
+        return plan.approve(_open(args), args.id, args.revision, said)
 
-    approved = command("approve", approve, "record that the user agreed",
-                       example={"statement": "yes, just like that"})
+    approved = command("approve", approve, "record that the user agreed")
+    words = approved.add_mutually_exclusive_group(required=True)
+    words.add_argument("--statement", metavar="TEXT", help="what the user said, in their words")
+    _takes_input(words, {"statement": "yes, just like that"}, required=False)
+    _shows(approved, "plan approve plan-id --revision 1 --statement 'yes, just like that'")
+    approved.epilog += f"\n\n{words.epilog}"
     approved.add_argument("id", metavar="PLAN")
     approved.add_argument("--revision", type=int, required=True, metavar="N")
 

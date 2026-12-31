@@ -11,7 +11,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from doughjo import bundle, cli, history, reading, run, state
+from doughjo import bundle, cli, history, plan, reading, run, state, workspace
 from doughjo.errors import DoughjoError
 from tests import ROOT
 from tests.unit.test_help import commands
@@ -423,6 +423,106 @@ class ReopenedReportTest(ShortCase):
         self.assertNotIn("report_not_applied", self.codes(answer))
 
 
+class ApproveTest(RunCase):
+    def test_the_same_as_with_json(self):
+        made = plan.create(self.ws, "baseline")
+        approve = ("plan", "approve", made["id"], "--revision", "1")
+        said = "Ja, so machen wir's: \"genau so\""
+        told = self.data(*approve, "--statement", said)
+        self.assertEqual(told["approval"]["statement"], said)
+        self.assertEqual(self.data(*approve, "--input", "-", stdin={"statement": said}), told)
+        status, answer = self.run_cli(*approve, "--statement", "other words")
+        self.assertEqual((status, answer["error"]["code"]), (4, "conflict"))
+
+    def test_nothing_is_made_up(self):
+        made = plan.create(self.ws, "baseline")
+        for argv, code in (((), "usage"), (("--statement", ""), "invalid"),
+                           (("--statement", " "), "invalid"), (("--statement", "a\nb"), "invalid"),
+                           (("--statement", "yes", "--input", "-"), "usage")):
+            with self.subTest(argv=argv):
+                status, answer = self.run_cli("plan", "approve", made["id"], "--revision", "1",
+                                              *argv, stdin={"statement": "yes"})
+                self.assertEqual((status, answer["error"]["code"]), (2, code))
+        self.assertIsNone(plan.get(self.ws, made["id"])["approval"])
+
+    def test_an_error_of_the_plan_refuses_it(self):
+        self.kitchen(oven={"available": True, "max_temperature_c": 200})
+        made = plan.create(self.ws, "baseline")
+        _, answer = self.run_cli("plan", "approve", made["id"], "--revision", "1",
+                                 "--statement", "yes")
+        self.assertEqual(answer["error"]["code"], "illegal_transition")
+
+
+class EquipmentTest(RunCase):
+    NOT_KNOWN = {"value": None, "unknown_reason": "not_known"}
+
+    def tell_of(self, ident, *argv):
+        """The answer about ``ident``, and what the profile knows of it then."""
+        revision = workspace.profile_get(self.ws)["revision"]
+        answer = self.data("profile", "equipment", ident, *argv,
+                           "--expect-revision", str(revision))
+        self.assertEqual(answer["revision"], revision + 1)
+        return answer, workspace.profile_get(self.ws)["data"]["equipment"][ident]
+
+    def test_one_thing_at_a_time(self):
+        before = workspace.profile_get(self.ws)["data"]
+        workspace.profile_update(self.ws, {"equipment": {"oven": {"note": "old"}}},
+                                 workspace.profile_get(self.ws)["revision"])
+        for argv, facts in (
+                (("--available", "yes", "--max-temperature-c", "250"),
+                 {"available": True, "max_temperature_c": 250}),
+                (("--max-temperature-c", "unknown"),
+                 {"available": True, "max_temperature_c": self.NOT_KNOWN}),
+                (("--available", "no"), {"available": False, "max_temperature_c": self.NOT_KNOWN}),
+                (("--available", "unknown", "--max-temperature-c", "230.5"),
+                 {"available": self.NOT_KNOWN, "max_temperature_c": 230.5})):
+            answer, kept = self.tell_of("oven", *argv)
+            self.assertEqual(kept, {"note": "old", **facts})
+            self.assertEqual(self.codes({"warnings": answer.get("warnings", [])}), [])
+        after = workspace.profile_get(self.ws)["data"]
+        after["equipment"].pop("oven")
+        before["equipment"].pop("oven")
+        self.assertEqual(after, before)
+
+    def test_what_is_refused(self):
+        before = workspace.profile_get(self.ws)
+        now = ("--expect-revision", str(before["revision"]))
+        for argv, code in (
+                (now, "usage"), (("--available", "yes"), "usage"),
+                (("--available", "maybe", *now), "usage"),
+                (("--max-temperature-c", "250,5", *now), "usage"),
+                (("--max-temperature-c", "nan", *now), "usage"),
+                (("--max-temperature-c", "0", *now), "invalid"),
+                (("--max-temperature-c", "-5", *now), "invalid"),
+                (("--available", "yes", "--input", "-", *now), "usage"),
+                (("--available", "yes", "--expect-revision", "99"), "conflict")):
+            with self.subTest(argv=argv):
+                _, answer = self.run_cli("profile", "equipment", "oven", *argv)
+                self.assertEqual(answer["error"]["code"], code, answer)
+        for ident in ("$remove", "An oven", "a\nb"):
+            _, answer = self.run_cli("profile", "equipment", ident, "--available", "yes", *now)
+            self.assertEqual(answer["error"]["code"], "invalid", answer)
+        _, answer = self.run_cli("profile", "equipment", "oven", "--max-temperature-c", "hot", *now)
+        self.assertIn("'unknown'", answer["error"]["message"])
+        self.assertEqual(workspace.profile_get(self.ws), before)
+
+    def test_what_the_bundle_does_not_name_is_kept_with_a_warning(self):
+        answer, kept = self.tell_of("kiln", "--available", "yes")
+        self.assertEqual(kept, {"available": True})
+        said, = answer["warnings"]
+        self.assertEqual((said["code"], said["values"]), ("equipment_not_in_bundle", {
+            "equipment": "kiln", "known": ["bowl", "oven", "pot", "tray"]}))
+        self.assertIn("bowl, oven, pot, tray", said["message"])
+
+    def test_without_a_bundle_or_a_profile(self):
+        target = self.tmp / "fresh"
+        target.mkdir()
+        workspace.init(target)
+        answer = self.data("profile", "equipment", "kiln", "--available", "no", ws=target)
+        self.assertEqual((answer["revision"], answer["data"]["equipment"], answer["warnings"]),
+                         (1, {"kiln": {"available": False}}, []))
+
+
 class TextTest(ShortCase):
     def test_what_is_refused(self):
         for text, word in (("a\nb", "one line"), ("a\r", "one line"), ("a\tb", "U+0009"),
@@ -607,13 +707,15 @@ class PageTest(unittest.TestCase):
 
 class HelpTest(unittest.TestCase):
     def test_each_has_examples_that_the_parser_takes(self):
-        for name in (*(f"run {short}" for short in SHORT), "bundle read", "guide"):
+        for name in (*(f"run {short}" for short in SHORT), "bundle read", "guide",
+                     "plan approve", "profile equipment"):
             with self.subTest(name=name):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     self.assertEqual(cli.main([*name.split(), "--help"]), 0)
                 _, found, shown = out.getvalue().partition("examples:\n")
                 self.assertTrue(found)
+                shown = shown.partition("\n\n")[0]  # an example of --input may follow
                 examples = [line.strip() for line in shown.splitlines() if line.strip()]
                 self.assertTrue(examples)
                 for line in examples:

@@ -1,5 +1,7 @@
 import json
+import re
 import unittest
+from unittest import mock
 
 from doughjo import export, history, review, run, workspace
 from tests.unit.test_run import JPEG, STEPS, RunCase
@@ -11,10 +13,13 @@ WORDS = "Grüße <b>x</b> [a](http://b.c) # `q` | www.d.de"
 
 class ReviewCase(RunCase):
     # When each step ends in a run that keeps to the plan.
+    PREPARED = (("started", "heat-oven", "10:15"), ("started", "heat-water", "10:30"),
+                ("done", "heat-oven", "10:45"), ("done", "heat-water", "10:45"))
     ENDS = {"prepare": "10:12", "prove": "10:52", "boil": "10:54", "bake": "11:14",
             "cool": "11:44"}
 
-    def bake(self, overrides=None, recipe="baseline", clock="10:00", ends=(), before=None):
+    def bake(self, overrides=None, recipe="baseline", clock="10:00", ends=(), before=None,
+             prepared=PREPARED):
         """A whole run, finished. ``ends`` changes when steps end; ``None`` is not known."""
         made = self.approved(overrides, recipe)
         self.at(clock)
@@ -26,6 +31,10 @@ class ReviewCase(RunCase):
                 self.done_sometime(step_id)
             else:
                 self.done(step_id, end)
+            if step_id == "prepare":
+                for kind, ident, at in prepared:
+                    self.tell(f"preparation_{kind}", clock=at, occurred_at=at and "now",
+                              data={"preparation_id": ident})
         self.tell("finished")
         return self.id
 
@@ -47,8 +56,9 @@ class SaveTest(ReviewCase):
             "bake": (None, "unknown"), "cool": (30.0, "unknown")})
         self.assertEqual(steps["prove"]["planned_minutes"], {"earliest": 25, "min": 30, "max": 60})
         self.assertEqual(saved["comparison"]["total"]["minutes"], 140.0)
-        self.assertEqual(saved["comparison"]["preparations_not_recorded"],
-                         ["heat-water", "heat-oven"])
+        self.assertEqual([(p["preparation_id"], p["status"], p["planned_minutes"],
+                           p["actual"]["minutes"]) for p in saved["comparison"]["preparations"]],
+                         [("heat-water", "done", 15, 15.0), ("heat-oven", "done", 30, 30.0)])
         self.assertEqual(review.show(self.ws, self.id)["said"], saved["said"])
 
     def test_skipped_steps_and_deviations_are_compared(self):
@@ -68,6 +78,7 @@ class SaveTest(ReviewCase):
         self.assertEqual((compared["skipped"], compared["not_done"]),
                          (["prepare"], list(STEPS[1:])))
         self.assertIsNone(compared["total"]["minutes"])
+        self.assertEqual([p["status"] for p in compared["preparations"]], ["open", "open"])
 
     def test_the_same_review_twice_is_one(self):
         self.bake()
@@ -127,6 +138,72 @@ class SaveTest(ReviewCase):
                 loss = self.save(masses=masses)["bake_loss"]
                 self.assertIsNone(loss["percent"])
                 self.assertIn(word, loss["reason"])
+
+
+class FormTest(ReviewCase):
+    def evaluated(self, schema):
+        self.edit(BOIL, "schemas/evaluation.json", lambda kept: (kept.clear(), kept.update(schema)))
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, "0.2.0")
+
+    def test_the_fields_can_be_asked_one_at_a_time(self):
+        self.evaluated({
+            "title": "Judge it", "type": "object", "required": ["match", "cooled"],
+            "properties": {
+                "match": {"$ref": "#/$defs/fit"},
+                "cooled": {"title": "Once cooled", "description": "After an hour",
+                           "type": "object", "required": ["colour"], "properties": {
+                               "colour": {"enum": ["pale", "dark", None], "title": "Colour"},
+                               "liked_most": {"type": "array", "items": {"enum": ["a", "b"]}}}},
+                "again": {"type": ["boolean", "null"]}, "notes": {"type": "string"}},
+            "$defs": {"fit": {"description": "1 is far, 5 is near", "type": ["integer", "null"],
+                              "minimum": 1, "maximum": 5}}})
+        self.bake()
+        form = review.form(self.ws, self.id)
+        self.assertEqual(form["fields"], [
+            {"path": ["match"], "title": "Match", "description": "1 is far, 5 is near",
+             "types": ["integer"], "minimum": 1, "maximum": 5, "required": True,
+             "null_if_unknown": True},
+            {"path": ["cooled", "colour"], "title": "Colour", "types": ["string"],
+             "choices": ["pale", "dark"], "required": True, "null_if_unknown": True,
+             "group": {"title": "Once cooled", "description": "After an hour",
+                       "required": True}},
+            {"path": ["cooled", "liked_most"], "title": "Liked most", "types": ["array"],
+             "choices": ["a", "b"], "required": False, "null_if_unknown": False,
+             "group": {"title": "Once cooled", "description": "After an hour",
+                       "required": True}},
+            {"path": ["again"], "title": "Again", "types": ["boolean"], "required": False,
+             "null_if_unknown": True},
+            {"path": ["notes"], "title": "Notes", "types": ["string"], "required": False,
+             "null_if_unknown": False}])
+
+    def test_the_target_and_what_was_measured(self):
+        def before():
+            self.tell("observation", data={"kind": "mass", "value": 790, "note": "wet"})
+            self.tell("observation", data={"kind": "look", "note": "no measurement"})
+        self.bake(before=before)
+        self.tell("observation", clock="12:00", data={"kind": "mass", "value": 640},
+                  occurred_at="now")
+        wrong = run.load(self.ws, self.id).records[-1]["id"]
+        self.tell("observation", data={"kind": "correction", "corrects": wrong,
+                                       "note": "it was 650"})
+        form = review.form(self.ws, self.id, "de")
+        self.assertEqual((form["run_id"], form["language"], form["target"]), (
+            self.id, "de", "Synthetic test data for Doughjo. It is not a recipe to make."))
+        first, second = form["measurements"]
+        self.assertEqual({k: first[k] for k in ("kind", "title", "value", "unit", "note",
+                                                "occurred_at")},
+                         {"kind": "mass", "title": "Mass", "value": 790, "unit": "g",
+                          "note": "wet", "occurred_at": None})
+        self.assertEqual((second["value"], second["after_run"], second["corrections"],
+                          second["occurred_at"]),
+                         (640, True, ["it was 650"], self.time("12:00")))
+
+    def test_a_run_that_goes_on_has_no_form(self):
+        self.begin()
+        self.assertCode("illegal_transition", review.form, self.ws, self.id)
+        self.tell("abandoned")
+        self.assertCode("invalid", review.form, self.ws, self.id, "x!")
 
 
 class FindingTest(ReviewCase):
@@ -261,6 +338,33 @@ class CompareTest(ReviewCase):
             ("duration", "boil", 2.0, unknown("not_known"))])
         self.assertEqual(self.note(result), ("unknown_differences", False))
 
+    def test_a_preparation_that_was_not_recorded_is_an_unknown_difference(self):
+        result = self.compared(prepared=self.PREPARED[1:2] + self.PREPARED[3:])
+        self.assertEqual(self.pairs(result["unknown"]),
+                         [("preparation", "heat-oven", "done", unknown("not_known"))])
+        self.assertEqual(self.note(result), ("unknown_differences", False))
+
+    def test_nor_is_one_that_neither_run_recorded_the_same(self):
+        self.first = self.bake(prepared=())
+        self.assertEqual(self.pairs(self.compared(prepared=())["unknown"]), [
+            ("preparation", name, unknown("not_known"), unknown("not_known"))
+            for name in ("heat-water", "heat-oven")])
+
+    def test_how_long_a_preparation_took(self):
+        water = self.PREPARED[1::2]
+        result = self.compared(prepared=(
+            ("started", "heat-oven", "10:20"), *water, ("done", "heat-oven", "10:46")))
+        self.assertEqual(self.pairs(result["variables"]),
+                         [("duration", "heat-oven", 30.0, 26.0)])
+        # Moments apart are not counted, and an unknown start is a duration nobody knows.
+        result = self.compared(prepared=(
+            ("started", "heat-oven", "10:15"), *water, ("done", "heat-oven", "10:46")))
+        self.assertEqual((result["variables"], self.pairs(result["not_counted"])),
+                         ([], [("duration", "heat-oven", 30.0, 31.0)]))
+        result = self.compared(prepared=(*water, ("done", "heat-oven", "10:46")))
+        self.assertEqual(self.pairs(result["unknown"]),
+                         [("duration", "heat-oven", 30.0, unknown("not_known"))])
+
     def test_the_kitchen(self):
         revision = workspace.profile_get(self.ws)["revision"]
         workspace.profile_update(self.ws, {
@@ -362,6 +466,58 @@ class ExportTest(ReviewCase):
         self.assertIn("2. Prove: completed, actual 40 min, planned 30–60 min", page)
         self.assertIn("- free notes (11)", page)
 
+    def test_no_free_text_of_a_setting_or_an_override_slips_through(self):
+        """Every text that comes from this run and not from its recipe says "private"."""
+        def before():
+            told = self.tell("deviation_proposed", data={"reason": "private", "changes": [
+                {"step_id": "bake", "field": "settings.shelf", "to": "private shelf"},
+                {"step_id": "bake", "field": "settings.temperature_c", "to": 210},
+                {"step_id": "heat-oven", "field": "duration_minutes", "to": 31}]})
+            self.tell("deviation_approved", data={
+                "proposal_id": told["recorded"][0]["id"], "statement": "private yes"})
+        workspace.recipe_create(self.ws, self.personal(parent_revision=None, step_overrides={
+            "prove": {"instruction": "As the recipe says.", "settings": {"cover": "cloth"}},
+            "boil": {"instruction": "Also the recipe."}}))
+        self.bake({"step_overrides": {
+            "prove": {"instruction": "private one", "settings": {"cover": "private two",
+                                                                 "layers": 2}},
+            "bake": {"instruction": {"en": "private three"}, "settings": {"mode": "private four"}},
+            "heat-oven": {"instruction": "private five"},
+            # The same as in the recipe, so nothing is left out.
+            "boil": {"instruction": "Also the recipe."}}}, recipe="my-baseline", before=before)
+        told = export.export(self.ws, "run", [self.id], self.out)
+        # The words of the approval, five overrides, and of the deviation a setting, its reason
+        # and the answer.
+        self.assertEqual(told["left_out"], [{"what": "profile", "count": 1},
+                                            {"what": "free notes", "count": 9}])
+        for body in files(self.out).values():
+            self.assertNotIn(b"private", body)
+        record = json.loads((self.out / f"run-{self.id}.json").read_text(encoding="utf-8"))
+        steps = {s["id"]: s for s in (*record["steps"], *record["preparations"])}
+        self.assertEqual((steps["prove"]["instruction"], steps["prove"]["settings"]),
+                         ("As the recipe says.", {"cover": "cloth", "layers": 2}))
+        self.assertNotIn("instruction", steps["bake"])
+        self.assertEqual(steps["bake"]["settings"], {"temperature_c": 220})
+        self.assertEqual(steps["boil"]["instruction"], "Also the recipe.")
+        self.assertEqual(steps["prepare"]["instruction"]["en"], "Put the parts together.")
+        changes = [{"step_id": "bake", "field": "settings.shelf"},
+                   {"step_id": "bake", "field": "settings.temperature_c", "to": 210},
+                   {"step_id": "heat-oven", "field": "duration_minutes", "to": 31}]
+        self.assertEqual([e["data"]["changes"] for e in record["events"]
+                          if "changes" in e["data"]], [changes])
+        self.assertEqual(record["comparison"]["deviations"][0]["changes"], changes)
+
+    def test_only_what_is_known_to_be_no_words_is_exported(self):
+        """A key that this version does not know is left out, not let through."""
+        self.bake()
+        found = run.load(self.ws, self.id)
+        found.plan["steps"][0]["diary"] = found.plan["recipe"]["diary"] = "private"
+        found.records[1]["diary"] = found.records[1]["data"]["diary"] = "private"
+        with mock.patch("doughjo.run.load", return_value=found):
+            export.export(self.ws, "run", [self.id], self.out)
+        for body in files(self.out).values():
+            self.assertNotIn(b"private", body)
+
     def test_with_everything_personal(self):
         self.personal_run()
         told = export.export(self.ws, "run", [self.id], self.out, include_personal=True)
@@ -371,21 +527,61 @@ class ExportTest(ReviewCase):
         self.assertEqual((self.out / "attachments" / next(
             p.name for p in (self.out / "attachments").iterdir())).read_bytes(), JPEG)
         page = (self.out / f"run-{self.id}.md").read_text(encoding="utf-8")
-        self.assertIn("Grüße \\<b\\>x\\</b\\> \\[a\\](http:<!-- -->//b.c)", page)
+        self.assertIn("Grüße &lt;b&gt;x&lt;/b&gt; \\[a\\](http&#58;//b.c)", page)
         self.assertNotIn("<b>", page)
 
     def test_text_cannot_become_structure(self):
         for text, shown in (
-            ("# a\n- b\n\n> c", "\\# a - b \\> c"), ("1. x", "1\\. x"), ("12) x", "12\\) x"),
+            ("# a\n- b\n\n> c", "\\# a - b &gt; c"), ("1. x", "1\\. x"), ("12) x", "12\\) x"),
             ("- x", "\\- x"), ("+ x", "\\+ x"), ("===", "\\==="), ("![a](b)", "\\!\\[a\\](b)"),
             ("*a* _b_", "\\*a\\* \\_b\\_"),
-            ("<script>", "\\<script\\>"), ("a|b", "a\\|b"), ("&lt;", "\\&lt;"),
-            ("https://a.de", "https:<!-- -->//a.de"),
-            ("WWW.a.de", "WWW<!-- -->.a.de"), ("a@b.de", "a<!-- -->@b.de"),
+            ("<script>", "&lt;script&gt;"), ("a|b", "a\\|b"), ("&lt;", "&amp;lt;"),
+            ("https://a.de", "https&#58;//a.de"),
+            ("WWW.a.de", "WWW&#46;a.de"), ("a@b.de", "a&#64;b.de"),
+            ("@x <img src=x onerror=alert(1)>", "&#64;x &lt;img src=x onerror=alert(1)&gt;"),
             ("süß 🥖", "süß 🥖"), ("a\u202eb", "a\\u202eb"), ("~~~\nx", "\\~\\~\\~ x"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(export.escape(text).replace("\\\\", "\\"), shown)
+
+    NASTY = ("@x <img src=x onerror=alert(1)>", "a\n<!-- @", "\n\n    <b>\n```\n<i>\n",
+             "\x00<\x1b>\x85@\u2028www.x.de", "]]><?php\r\n<a href='https://x.de'>", "1. <x>",
+             "|<td>|@y", "`<b>` ``@`` www.x.de", "javascript://x &lt;b&gt;", "\\<b\\>\\@",
+             "www\x00.x.de", "http:\x00//x.de", "&#60;b&#62;")
+
+    def test_no_text_gives_a_tag_or_a_link_in_any_place(self):
+        everything = " ".join(self.NASTY)
+        changes = [*self.NASTY, everything]
+        # What a recipe and a profile hold has no control characters.
+        clean = [re.sub(r"[^\S\n ]|[\x00-\x09\x0b-\x1f]", "", text) for text in changes]
+        personal = self.personal(
+            parent_revision=None, title=clean[-1], goal=clean[0], hypothesis=clean[1],
+            changes=clean, sources=clean, step_overrides={"bake": {
+                "instruction": clean[-1], "settings": {"mode": clean[-1]}}})
+        personal["ingredients"][0]["name"] = self.NASTY[0]
+        workspace.recipe_create(self.ws, personal)
+
+        def before():
+            for text in changes:
+                self.tell("observation", data={"kind": text, "value": text, "note": text})
+        self.bake({"note": everything}, recipe="my-baseline", before=before)
+        self.save(target=everything, observations=changes, hypotheses=[{
+            "statement": text, "confidence": "low", "support": [text], "alternatives": [text]}
+            for text in self.NASTY[:3]], next_experiment={
+                key: everything for key in ("change", "hypothesis", "predicted_effect",
+                                            "judged_by")})
+        workspace.profile_update(self.ws, {"flour": {"brand": clean[-1], "kinds": clean}},
+                                 workspace.profile_get(self.ws)["revision"])
+        for kind, ids in (("run", [self.id]), ("review", [self.id]), ("recipe", ["my-baseline"]),
+                          ("profile", [])):
+            told = export.export(self.ws, kind, ids, self.tmp / kind,
+                                 include_personal=kind == "run")
+            page = (self.tmp / kind / told["files"][-1]).read_text(encoding="utf-8")
+            with self.subTest(kind=kind):
+                self.assertIn("&lt;img", page)
+                self.assertIsNone(re.search(r"(?i)[<>@\x00-\x09\x0b-\x1f]|://|www\.", page))
+                # Every "&" begins one of the entities written here.
+                self.assertIsNone(re.search(r"&(?!amp;|lt;|gt;|#64;|#58;|#46;)", page))
 
     def test_a_recipe_in_the_language_asked_for(self):
         told = export.export(self.ws, "recipe", ["baseline"], self.out, language="de")
@@ -406,7 +602,7 @@ class ExportTest(ReviewCase):
         export.export(self.ws, "review", [self.id], self.out, language="de")
         page = (self.out / f"review-{self.id}-1.md").read_text(encoding="utf-8")
         for line in ("- Abkühlen, Minuten: 40", "- Backverlust, Prozent: unbekannt",
-                     "- \\<i\\>kräftig\\</i\\>", "- zu kalt (low)", "  - andere Erklärungen: a",
+                     "- &lt;i&gt;kräftig&lt;/i&gt;", "- zu kalt (low)", "  - andere Erklärungen: a",
                      "  - chew: 3"):
             self.assertIn(line + "\n", page)
         export.export(self.ws, "profile", [], self.tmp / "p")
@@ -433,6 +629,8 @@ class ExportTest(ReviewCase):
 class ReviewCliTest(ReviewCase):
     def test_the_commands(self):
         first, second = self.bake(), self.bake()
+        asked = self.data("review", "form", first, "--language", "de")["fields"]
+        self.assertEqual([field["path"] for field in asked], [["chew"]])
         saved = self.data("review", "save", first, "--input", "-", stdin=GIVEN)
         self.assertEqual(saved["number"], 1)
         self.assertEqual(self.data("review", "show", first, "--number", "1")["said"],

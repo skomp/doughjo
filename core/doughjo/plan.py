@@ -294,8 +294,12 @@ def equipment_findings(steps: list, preparations: list, equipment: dict,
     return _errors_first(findings)
 
 
-def _override_findings(workflow: dict, steps: list, preparations: list) -> list:
-    """What the overrides add to the workflow or take from it that nothing else checks."""
+def override_findings(workflow: dict, steps: list, preparations: list,
+                      what: str = "an override", of: str = "the workflow") -> list:
+    """What the overrides add to the workflow or take from it that nothing else checks.
+
+    ``what`` made the change and ``of`` what, in the words of the messages.
+    """
     original = {item["id"]: item for item in (*workflow["steps"], *workflow["preparations"])}
     findings = []
     for item in (*steps, *preparations):
@@ -308,15 +312,15 @@ def _override_findings(workflow: dict, steps: list, preparations: list) -> list:
                 note = f". Nothing checks {'it' if unchecked == added else ', '.join(unchecked)}"
             findings.append(_finding(
                 "warning", "setting_added",
-                f"an override gives {ident!r} a setting the workflow does not have: "
+                f"{what} gives {ident!r} a setting {of} does not have: "
                 f"{', '.join(added)}{note}", [ident], item=ident, settings=added))
     for item in preparations:
         usual = original[item["id"]]["duration_minutes"]
         if item["duration_minutes"] < usual:
             findings.append(_finding(
                 "warning", "preparation_shortened",
-                f"an override gives {item['id']!r} {_number(item['duration_minutes'])} minutes; "
-                f"the workflow says {_number(usual)}", [item["id"]], item=item["id"],
+                f"{what} gives {item['id']!r} {_number(item['duration_minutes'])} minutes; "
+                f"{of} says {_number(usual)}", [item["id"]], item=item["id"],
                 minutes=item["duration_minutes"], workflow_minutes=usual))
     return findings
 
@@ -415,7 +419,7 @@ def _checked_findings(plan: dict, equipment: dict, workflow: dict | None,
     """
     with _reading(plan):
         if workflow is not None:
-            plan = {**plan, "findings": _override_findings(
+            plan = {**plan, "findings": override_findings(
                 workflow, plan["steps"], plan["preparations"])}
         figures = (_computed(plan["recipe"], plan["workflow"]["formula"]),
                    schedule(plan["steps"], plan["preparations"]))
@@ -600,7 +604,7 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
                         "equipment": _equipment_facts(steps, preparations, equipment)},
             "computed": _computed(recipe, workflow["formula"]),
             "schedule": schedule(steps, preparations),
-            "findings": _override_findings(workflow, steps, preparations),
+            "findings": override_findings(workflow, steps, preparations),
         }
         plan["findings"] = _findings(plan, equipment)
         directory = ws.directory(f"plans/{plan_id}")

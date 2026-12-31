@@ -352,6 +352,11 @@ class DamageTest(RecoveryCase):
         other = self.approved()
         error = self.assertCode("conflict", run.start, self.ws, other["id"], 1)
         self.assertIn(f"doughjo run abandon {self.id}", error.message)
+        before = files(self.ws.root)
+        for data in ([], "x", None, {"why": "x"}, {"reason": 5}):
+            with self.subTest(data=data):
+                self.assertCode("invalid", run.abandon, self.ws, self.id, {"data": data})
+                self.assertEqual(files(self.ws.root), before)
         told = run.abandon(self.ws, self.id, {"data": {"reason": "file broken"}})
         self.assertEqual((told["status"], told["damaged"]), ("abandoned", True))
         self.assertEqual(self.journal().read_bytes(), body)

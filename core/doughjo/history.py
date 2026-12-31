@@ -6,7 +6,7 @@ What nobody knows of either run is a difference that cannot be ruled out, so it 
 and never taken for equal.
 """
 
-from . import plan as plans, review as reviews, run as runs
+from . import plan as plans, review as reviews, run as runs, state as states
 from .errors import DoughjoError
 from .workspace import Workspace, is_unknown, unknown
 
@@ -26,7 +26,8 @@ def history_list(ws: Workspace) -> dict:
         "bundle": {key: run.plan["bundle"][key] for key in ("id", "version")},
         "recipe": {key: run.plan["recipe"][key] for key in ("id", "revision", "title")},
         "plan": {key: run.plan[key] for key in ("id", "revision")},
-        "started": run.state["started"], "ended": run.state["ended"],
+        "started": states.moment(run.state["started"]),
+        "ended": run.state["ended"] and states.moment(run.state["ended"]),
         "reviews": reviews.numbers(run)} for run in found], "damaged": damaged}
 
 
@@ -125,6 +126,25 @@ class _Comparison:
             self.settings(ident, a, b)
             for key in ("duration_minutes", "start_at"):
                 self.check(f"planned_{key}", ident, (a[key], b[key]))
+            if all(entries[a["before_step"]]["status"] == "completed" for entries in actual):
+                self.preparation(ident)
+
+    def preparation(self, ident: str):
+        """Whether it was done, and how long it took. One not recorded may have been done."""
+        entries = [next(p for p in reviews.comparison(run)["preparations"]
+                        if p["preparation_id"] == ident) for run in self.runs]
+        done = tuple("done" if entry["status"] == "done" else unknown("not_known")
+                     for entry in entries)
+        self.check("preparation", ident, done)
+        if done != ("done", "done"):
+            return
+        minutes = tuple(entry["actual"]["minutes"] for entry in entries)
+        if None in minutes:
+            self._add(self.unknown, "duration", ident, _or_unknown(minutes))
+        elif _differ(minutes):
+            # A plan names no range for these, so only moments are taken for the same.
+            apart = abs(minutes[0] - minutes[1]) * 60 > states.TOLERANCE.total_seconds()
+            self._add(self.variables if apart else self.not_counted, "duration", ident, minutes)
 
     def settings(self, ident: str, a: dict, b: dict):
         for key, values in self.pairs(a["settings"], b["settings"]):
@@ -136,8 +156,7 @@ class _Comparison:
         self.check("planned_duration_minutes", ident, planned)
         minutes = tuple(entry["actual"]["minutes"] for entry in actual)
         if None in minutes:
-            self._add(self.unknown, "duration", ident, tuple(
-                unknown("not_known") if m is None else m for m in minutes))
+            self._add(self.unknown, "duration", ident, _or_unknown(minutes))
         elif _differ(minutes) and not _differ(planned):
             # As planned both times is no change of the procedure.
             both_within = all(reviews._against(planned[0], m) == "within" for m in minutes)
@@ -198,6 +217,10 @@ class _Comparison:
             "bake_loss_percent": [r and r["bake_loss"]["percent"] for r in kept],
             "measurements": [{"item": item, "a": a, "b": b} for item, (a, b)
                              in self.pairs(*measured) if _differ((a, b))]}
+
+
+def _or_unknown(values: tuple) -> tuple:
+    return tuple(unknown("not_known") if value is None else value for value in values)
 
 
 def _differ(values) -> bool:

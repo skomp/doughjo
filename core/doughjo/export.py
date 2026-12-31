@@ -1,8 +1,9 @@
 """Records written out as Markdown and JSON, into a new directory that the user names.
 
 The export of a run leaves out what is about the person rather than the run: the profile, the
-pictures and whatever was said in free words. It says in ``left_out`` what that was. A recipe,
-a review and a profile are exported whole, since they are what was asked for by name.
+pictures and whatever was said in free words for it. It says in ``left_out`` what that was. The
+recipe of the run stays as it is, a personal one too, for without it the run says nothing.
+A recipe, a review and a profile are exported whole, since they are what was asked for by name.
 Text from people and bundles is written so that Markdown shows it and does nothing with it.
 """
 
@@ -13,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 from . import journal, jsonio, paths, plan as plans, review as reviews, run as runs
-from . import calc, schema, workspace as workspaces
+from . import calc, schema, state as states, workspace as workspaces
 from .errors import DoughjoError
 from .workspace import Workspace, is_unknown
 
@@ -22,11 +23,14 @@ FORMAT = 1
 
 # --- Markdown --------------------------------------------------------------------------
 
-_ACTIVE = str.maketrans({char: f"\\{char}" for char in "\\`*_[]<>&|~#!$"})
+# Entities, for what could open a tag or a link: they mean the character in every place, while
+# a backslash is no help in front of HTML.
+_ACTIVE = str.maketrans({char: f"\\{char}" for char in "\\`*_[]|~#!$"}
+                        | {"&": "&amp;", "<": "&lt;", ">": "&gt;", "@": "&#64;"})
 # What makes a list or a heading, but only where a line or a list item begins.
 _AT_THE_START = re.compile(r"^([-+=]|\d+(?=[.)]))")
-# Many readers make links of these without any markup; a comment in between stops them.
-_AUTOLINK = re.compile(r"(?i)(?<=:)(?=//)|(?<=www)(?=\.)|(?=@)")
+# Many readers make links of these without any markup.
+_AUTOLINK = re.compile(r"(?i):(?=//)|(?<=www)\.")
 
 
 def escape(text: str) -> str:
@@ -34,7 +38,7 @@ def escape(text: str) -> str:
     line = jsonio.visible(" ".join(str(text).split()))
     line = _AT_THE_START.sub(lambda m: m[1] + "\\" if m[1].isdigit() else "\\" + m[1],
                              line.translate(_ACTIVE))
-    return _AUTOLINK.sub("<!-- -->", line)
+    return _AUTOLINK.sub(lambda m: f"&#{ord(m[0])};", line)
 
 
 _WORDS = {
@@ -204,68 +208,121 @@ def _profile_page(page: _Page, record: dict) -> None:
 
 # --- what is written out ---------------------------------------------------------------
 
-# What an event may keep without anyone's free words, by type.
-_PLAIN = {
+# What the export of a run may hold without anyone's free words. What is not named here is left
+# out, so that something new is not let through by mistake.
+_OF_A_RECIPE = ("schema_version", "id", "revision", "parent_revision", "derived_from", "bundle",
+                "title", "goal", "status", "hypothesis", "changes", "ingredients", "pieces",
+                "formula", "step_overrides", "sources")
+_OF_AN_ITEM = ("id", "phase", "operation", "title", "duration_minutes", "start_at", "before_step",
+               "passive", "optional", "readiness", "check_in", "measurements", "equipment",
+               "optional_equipment")  # and, looked at one by one, instruction and settings
+_OF_AN_EVENT = ("id", "seq", "type", "recorded_at", "occurred_at", "time_precision", "step_id",
+                "late", "after_run", "time_given", "batch")
+_OF_AN_APPROVAL = ("plan_id", "revision", "plan_digest", "approved_at")
+_OF_A_MOMENT = ("occurred_at", "time_precision", "time_given")
+_OF_DATA = {  # by type; changes, times, approval and observations are looked at one by one
     "step_completed": ("basis",), "preparation_started": ("preparation_id",),
-    "preparation_done": ("preparation_id",), "deviation_proposed": ("changes",),
-    "deviation_approved": ("proposal_id",), "deviation_rejected": ("proposal_id",),
-    "deviation_reported": ("changes",), "reconciled": ("times",),
+    "preparation_done": ("preparation_id",), "deviation_approved": ("proposal_id",),
+    "deviation_rejected": ("proposal_id",),
 }
 
 
-def _without_words(plan: dict, record: dict) -> tuple:
-    """``(event, free words left out, pictures left out)``."""
-    data, kept = record["data"], {}
-    words = pictures = 0
-    allowed = _PLAIN.get(record["type"], ())
-    if record["type"] == "observation":
-        allowed = ("corrects",)
-        if data["kind"] in plan["measurements"]:
-            allowed += ("kind", "value", "unit")
-    for key, value in data.items():
-        if key == "attachment":
-            pictures += 1
-        elif key == "changes":
-            kept[key] = [{k: v for k, v in change.items()
-                          if k != "to" or change["field"] != "instruction"} for change in value]
-            words += sum(change["field"] == "instruction" for change in value)
-        elif key in allowed:
-            kept[key] = value
-        elif key == "approval":
-            kept[key] = {k: v for k, v in value.items() if k != "statement"}
-            words += 1
-        elif key == "kind" and value == "photo" and "attachment" in data:
-            kept[key] = value
+class _WithoutWords:
+    """Parts of a run without free words; ``words`` counts those that were left out."""
+
+    def __init__(self, plan: dict):
+        self.plan, self.words = plan, 0
+
+    def only(self, value: dict, allowed: tuple) -> dict:
+        self.words += len(set(value) - set(allowed))
+        return {key: value[key] for key in value if key in allowed}
+
+    def item(self, item: dict) -> dict:
+        """A step or preparation; the recipe's words for those an override of the plan gave."""
+        given = self.plan["overrides"].get(item["id"], {})
+        recipe = self.plan["recipe"]["step_overrides"].get(item["id"], {})
+        kept = {key: item[key] for key in item if key in _OF_AN_ITEM}
+        texts = {key: value for key, value in given.get("settings", {}).items()
+                 if isinstance(value, str)}
+        kept["settings"] = self.replaced(item["settings"], texts, recipe.get("settings", {}))
+        told = {key: item[key] for key in ("instruction",) if key in item}
+        kept |= self.replaced(told, {key: given[key] for key in told if key in given}, recipe)
+        self.words += len(set(item) - set(_OF_AN_ITEM) - {"instruction", "settings"})
+        return kept
+
+    def replaced(self, values: dict, given: dict, original: dict) -> dict:
+        """``values`` with those of ``given`` as in ``original``, or left out."""
+        kept = {}
+        for key, value in values.items():
+            if key not in given or value == original.get(key):
+                kept[key] = value
+                continue
+            self.words += 1
+            if key in original:
+                kept[key] = original[key]
+        return kept
+
+    def change(self, change: dict) -> dict:
+        kept = {key: change[key] for key in ("step_id", "field")}
+        to = change["to"]
+        if change["field"] == "duration_minutes" or isinstance(to, bool) or schema.is_number(to):
+            kept["to"] = to
         else:
-            words += 1
-    return {**record, "data": kept}, words, pictures
+            self.words += 1
+        return kept
+
+    def event(self, record: dict) -> dict:
+        kept = self.only(record, (*_OF_AN_EVENT, "data"))
+        return {**kept, "data": self.data(record["type"], record["data"])}
+
+    def data(self, kind: str, data: dict) -> dict:
+        if kind == "observation":
+            data = {key: value for key, value in data.items() if key != "attachment"}
+            allowed = ("corrects",)
+            if data["kind"] in self.plan["measurements"]:
+                allowed = ("corrects", "kind", "value", "unit")
+            elif data["kind"] in ("correction", "photo"):
+                allowed = ("corrects", "kind")
+            return self.only(data, allowed)
+        looked_at = {}
+        if "changes" in data:
+            looked_at["changes"] = [self.change(change) for change in data["changes"]]
+        if "times" in data:
+            looked_at["times"] = {step_id: self.only(value, _OF_A_MOMENT)
+                                  for step_id, value in data["times"].items()}
+        if "approval" in data:
+            looked_at["approval"] = self.only(data["approval"], _OF_AN_APPROVAL)
+        rest = {key: value for key, value in data.items() if key not in looked_at}
+        return self.only(rest, _OF_DATA.get(kind, ())) | looked_at
 
 
 def _of_run(ws: Workspace, run_id: str, personal: bool) -> tuple:
     run = runs.load(ws, run_id)
     plan, events, left_out = run.plan, run.records, []
+    recipe, steps, preparations = plan["recipe"], plan["steps"], plan["preparations"]
     comparison = reviews.comparison(run)
     pictures = [r["data"]["attachment"]["file"] for r in events if "attachment" in r["data"]]
-    record = {
-        "run_id": run_id, "status": run.state["status"],
-        "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest", "name")},
-        "started": run.state["started"], "ended": run.state["ended"],
-        "recipe": plan["recipe"], "steps": plan["steps"], "preparations": plan["preparations"],
-        "bakers_percentages": plan["computed"].get("bakers_percentages", {})}
-    if personal:
-        record |= {"profile": plan["profile"], "note": plan["note"]}
-    else:
-        cleaned = [_without_words(plan, event) for event in events]
-        events = [event for event, _, _ in cleaned]
-        words = sum(count for _, count, _ in cleaned) + (plan["note"] is not None)
-        for deviation in comparison["deviations"]:
-            deviation["changes"] = [{k: v for k, v in change.items() if k != "to"
-                                     or change["field"] != "instruction"}
-                                    for change in deviation["changes"]]
+    if not personal:
+        clean = _WithoutWords(plan)
+        recipe = clean.only(recipe, _OF_A_RECIPE)
+        steps, preparations = ([clean.item(item) for item in items]
+                               for items in (steps, preparations))
+        events = [clean.event(record) for record in events]
+        words = clean.words + (plan["note"] is not None)
+        for deviation in comparison["deviations"]:  # counted with the events already
+            deviation["changes"] = [clean.change(change) for change in deviation["changes"]]
         left_out = [{"what": what, "count": count} for what, count in (
             ("profile", 1), ("attachments", len(pictures)), ("free notes", words)) if count]
         pictures = []
-    record |= {"events": events, "comparison": comparison, "left_out": left_out}
+    record = {
+        "run_id": run_id, "status": run.state["status"],
+        "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest", "name")},
+        "started": states.moment(run.state["started"]),
+        "ended": run.state["ended"] and states.moment(run.state["ended"]),
+        "recipe": recipe, "steps": steps, "preparations": preparations,
+        "bakers_percentages": plan["computed"].get("bakers_percentages", {}),
+        **({"profile": plan["profile"], "note": plan["note"]} if personal else {}),
+        "events": events, "comparison": comparison, "left_out": left_out}
     return f"run-{run_id}", record, _run_page, pictures
 
 

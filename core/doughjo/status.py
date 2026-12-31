@@ -194,15 +194,22 @@ class _View:
             return None
         passed = self.elapsed["minutes"]
         if passed is None:
-            return {"due_in_minutes": None, "reason": f"it is due {start['offset_minutes']} "
+            return {"due_in_minutes": None, "due_precision": "unknown",
+                    "reason": f"it is due {start['offset_minutes']} "
                     f"minutes into this step, and {self.elapsed['reason']}"}
         left = round(start["offset_minutes"] - passed, 2)
-        return {"due_in_minutes": left} if left > 0 else None
+        return None if left <= 0 else {
+            "due_in_minutes": left, "due_precision": self.elapsed["precision"]}
 
     def under_way(self, item: dict, started: dict) -> dict:
         passed = states.since(started, self.state, self.now)
         shown = {"started": self.clock_of(started), "elapsed": passed,
-                 "duration_minutes": item["duration_minutes"], "ready_at_earliest": None}
+                 "duration_minutes": item["duration_minutes"], "ready_at_earliest": None,
+                 "ready_precision": started["time_precision"]}
+        if not self.state["preparations"][item["id"]]["ready_known"]:
+            return {**shown, "ready_in_minutes": None, "ready_precision": "unknown",
+                    "ready_reason": "its temperature was changed after it was started, and how "
+                    "long it takes then is not known"}
         if states.when(started) is not None:
             shown["ready_at_earliest"] = self.clock(
                 self.after(started, item["duration_minutes"]))
@@ -225,6 +232,8 @@ class _View:
             for key in ("note", "value", "kind"):
                 if isinstance(entry.get(key), str):
                     entry[key] = _short(entry[key])
+            if record.get("after_run"):
+                entry["after_run"] = True
             if out_of_range(self.plan, data):
                 entry["out_of_range"] = True
             shown.append(entry)
@@ -246,8 +255,8 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
         if states.is_behind(state, now):
             warnings.append(warning(
                 "clock_behind", f"this computer's clock says {now.isoformat()}, which is before "
-                f"the last record, {state['last_recorded_at']}: ask what time it is",
-                now=now.isoformat(), last_recorded_at=state["last_recorded_at"]))
+                f"a record made at {state['highest_recorded_at']}: ask what time it is",
+                now=now.isoformat(), highest_recorded_at=state["highest_recorded_at"]))
     number = len(ids) if state["current"] is None else ids.index(state["current"]) + 1
     return {
         "run_id": run.id, "status": state["status"], "state_version": state["state_version"],

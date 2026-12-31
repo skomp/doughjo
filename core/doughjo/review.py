@@ -7,7 +7,8 @@ revision of every finding, the newest last.
 
 import re
 
-from . import calc, journal, jsonio, paths, run as runs, schema, state as states
+from . import calc, journal, jsonio, paths, plan as plans, run as runs, schema
+from . import state as states
 from .errors import DoughjoError
 from .events import invalid, text, warning
 from .workspace import Workspace, _children, is_unknown
@@ -130,6 +131,14 @@ def comparison(run: runs.Run) -> dict:
             "step_id": step["id"], "status": entry["status"],
             "planned_minutes": step["duration_minutes"], "actual": actual,
             "duration": _against(step["duration_minutes"], actual["minutes"])})
+    preparations = []
+    for item in plan["preparations"]:
+        entry = state["preparations"][item["id"]]
+        preparations.append({
+            "preparation_id": item["id"], "status": entry["status"],
+            "planned_minutes": item["duration_minutes"],
+            "actual": states.between(entry["started"] or states.UNKNOWN_TIME,
+                                     entry["done"] or states.UNKNOWN_TIME)})
     ended = states.UNKNOWN_TIME
     done = [entry["ended"] for entry in state["steps"].values() if entry["ended"]]
     if done and all(entry["ended"] for entry in state["steps"].values()):
@@ -138,8 +147,7 @@ def comparison(run: runs.Run) -> dict:
         "steps": steps, "total": states.between(state["started"], ended),
         "skipped": [s["step_id"] for s in steps if s["status"] == "skipped"],
         "not_done": [s["step_id"] for s in steps if s["status"] == "pending"],
-        "preparations_not_recorded": [ident for ident, entry in state["preparations"].items()
-                                      if entry["status"] != "done"],
+        "preparations": preparations,
         "deviations": [{"event_id": ident, "status": entry["status"],
                         "changes": entry["changes"]}
                        for ident, entry in state["deviations"].items()
@@ -162,13 +170,18 @@ def _read(ws: Workspace, run: runs.Run, number: int) -> dict:
     return record
 
 
+def _run_to_review(ws: Workspace, run_id: str) -> runs.Run:
+    run = runs.load(ws, run_id)
+    if run.unfinished:
+        raise DoughjoError("illegal_transition", f"the run {run_id!r} is "
+                           f"{run.state['status']}: finish or abandon it before the review")
+    return run
+
+
 def save(ws: Workspace, run_id: str, given) -> dict:
     """Keep a review of a run that is over. The one kept last, given again, stays the last."""
     with ws.lock():
-        run = runs.load(ws, run_id)
-        if run.unfinished:
-            raise DoughjoError("illegal_transition", f"the run {run_id!r} is "
-                               f"{run.state['status']}: finish or abandon it before the review")
+        run = _run_to_review(ws, run_id)
         said = _said(run, given)
         kept = numbers(run)
         if kept:
@@ -181,6 +194,82 @@ def save(ws: Workspace, run_id: str, given) -> dict:
                   "comparison": comparison(run)}
         jsonio.write_once(run.path / f"review-{number}.json", record)
     return {**record, "created": True}
+
+
+def form(ws: Workspace, run_id: str, language: str | None = None) -> dict:
+    """What a review of a run that is over asks for, one field at a time.
+
+    Texts are in the language asked for where the bundle has it. ``path`` says where in
+    ``evaluation`` an answer goes.
+    """
+    language = plans.language_of(ws, language)
+    run = _run_to_review(ws, run_id)
+    plan = run.plan
+    evaluation = plan["evaluation_schema"]
+    return {"run_id": run_id, "language": language,
+            "target": plans._text(plan["recipe"]["goal"], language),
+            "fields": list(_asked(evaluation, evaluation.get("$defs", {}), language)),
+            "measurements": _measured(ws, run, language)}
+
+
+_ANNOTATIONS = ("title", "description")
+_LIMITS = ("minimum", "maximum", "exclusiveMinimum", "minLength", "minItems")
+
+
+def _asked(rules: dict, defs: dict, language: str, path: tuple = (), group=None):
+    """Each property that is not an object itself: what is required first, in that order, then
+    by name. A plan does not keep the order in which its bundle wrote them. What is required
+    of a ``group`` that is not required itself is so only if anything of it is given.
+    """
+    properties = rules.get("properties", {})
+    names = [name for name in rules.get("required", []) if name in properties]
+    for name in dict.fromkeys((*names, *sorted(properties))):
+        entry = _followed(properties[name], defs)
+        said = {key: plans._text(entry[key], language) for key in _ANNOTATIONS if key in entry}
+        said = {"title": name.replace("_", " ").capitalize(), **said}
+        at = (*path, name)
+        required = name in rules.get("required", [])
+        if entry.get("properties"):
+            yield from _asked(entry, defs, language, at, {**said, "required": required})
+            continue
+        choices = _followed(entry.get("items", entry), defs).get("enum")
+        types = entry.get("type")
+        if types is None:
+            types = sorted({_type_of(value) for value in choices or []})
+        types = types if isinstance(types, list) else [types]
+        nullable = "null" in types and None in entry.get("enum", [None])
+        yield {"path": list(at), **said, "types": [kind for kind in types if kind != "null"],
+               **({"choices": [c for c in choices if c is not None]} if choices else {}),
+               **{key: entry[key] for key in _LIMITS if key in entry},
+               "required": required, "null_if_unknown": nullable,
+               **({"group": group} if group else {})}
+
+
+def _followed(entry: dict, defs: dict) -> dict:
+    """``entry`` with what its ``$ref`` leads to; its own words come first."""
+    while "$ref" in entry:
+        rest = {key: value for key, value in entry.items() if key != "$ref"}
+        entry = {**defs[entry["$ref"].removeprefix(schema._REF_PREFIX)], **rest}
+    return entry
+
+
+def _type_of(value) -> str:
+    return next(name for name, matches in schema._TYPES.items() if matches(value))
+
+
+def _measured(ws: Workspace, run: runs.Run, language: str) -> list:
+    """Every measurement of the run, with what was recorded as a correction of it."""
+    observations = [r for r in run.records if r["type"] == "observation"]
+    corrections = {}
+    for record in observations:
+        if record["data"]["kind"] == "correction" and "corrects" in record["data"]:
+            corrections.setdefault(record["data"]["corrects"], []).append(record["data"]["note"])
+    return [{
+        "id": record["id"], "step_id": record["step_id"], **record["data"],
+        "title": plans._text(run.plan["measurements"][record["data"]["kind"]]["title"], language),
+        **states.moment(record), "after_run": record.get("after_run", False),
+        "corrections": corrections.get(record["id"], [])}
+        for record in observations if record["data"]["kind"] in run.plan["measurements"]]
 
 
 def show(ws: Workspace, run_id: str, number: int | None = None) -> dict:

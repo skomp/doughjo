@@ -14,7 +14,7 @@ from .workspace import Workspace
 
 def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tuple:
     """``(steps, preparations, unsure)``: what is left to do, with the time already spent taken
-    off. ``unsure`` are the preparations under way for a time nobody knows.
+    off. ``unsure`` are the preparations under way that nobody knows the end of.
     """
     steps, preparations = plans.with_changes(run_plan, state["changes"] + changes)
     passed = states.elapsed(state, run_plan, now)["minutes"]
@@ -32,12 +32,16 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
         left.append(step)
     waiting = []
     for item in preparations:
-        if states.is_settled(state, run_plan, item["id"]):
+        if states.is_over(state, item["before_step"]):
             continue
         entry, start = state["preparations"][item["id"]], item["start_at"]
-        if entry["status"] == "started":
+        if entry["status"] == "done":  # still at its temperature
+            item = {**item, "duration_minutes": 0}
+            start = {"step": state["current"], "offset_minutes": 0}
+        elif entry["status"] == "started":
             spent = states.since(entry["started"], state, now)["minutes"]
-            if spent is None:
+            if spent is None or not states.ready_known(
+                    changes, item["id"], entry["ready_known"]):
                 unsure.append(item["id"])
             else:
                 item = {**item, "duration_minutes": max(
@@ -51,12 +55,18 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
     return left, waiting, unsure
 
 
-def _findings(ws: Workspace, run_plan: dict, state: dict, now: datetime, changes: list) -> list:
-    """The planner's checks of what is left to do, in words that fit a run."""
+_RATING = "temperature_exceeds_rating"
+
+
+def _findings(run_plan: dict, state: dict, now: datetime, equipment: dict,
+              changes: list) -> list:
+    """The planner's checks of what is left to do, in words that fit a run, without those of
+    the ratings.
+    """
     steps, preparations, unsure = _remaining(run_plan, state, now, changes)
-    equipment = workspaces.profile_get(ws)["data"].get("equipment", {})
     declared = run_plan["equipment"]
-    findings = plans.equipment_findings(steps, preparations, equipment, declared)
+    findings = [f for f in plans.equipment_findings(steps, preparations, equipment, declared)
+                if f["code"] != _RATING]
     for finding in plans.timing_findings(steps, preparations, declared):
         values = finding["values"]
         if finding["code"] == "preparation_too_late" and values["item"] not in unsure:
@@ -75,49 +85,87 @@ def _findings(ws: Workspace, run_plan: dict, state: dict, now: datetime, changes
 
 
 def _is_new(finding: dict, before: list) -> bool:
-    """Whether ``finding`` was not there before, or not as bad."""
+    """Whether ``finding`` was not there before, or, about a time, was not as bad."""
     values = finding["values"]
     for old in before:
         known = old["values"]
-        if ((old["code"], known.get("item"), known.get("step"))
-                == (finding["code"], values.get("item"), values.get("step"))
-                and set(finding["where"]) <= set(old["where"])
-                and values.get("temperature", 0) <= known.get("temperature", 0)
-                and values.get("available_minutes", 0) >= known.get("available_minutes", 0)):
+        if old["code"] != finding["code"]:
+            continue
+        if finding["code"] != "preparation_too_late":
+            if known == values:
+                return False
+        elif ((known["item"], known["step"]) == (values["item"], values["step"])
+              and values["minutes"] - values["available_minutes"]
+              <= known["minutes"] - known["available_minutes"]):
             return False
     return True
 
 
-def _check_changes(ws: Workspace, run_plan: dict, state: dict, changes: list, clock: Clock,
+def _too_hot(run_plan: dict, steps: list, preparations: list, equipment: dict,
+             language: str = "en") -> list:
+    return [f for f in plans.equipment_findings(
+        steps, preparations, equipment, run_plan["equipment"], language) if f["code"] == _RATING]
+
+
+def _check_changes(run_plan: dict, state: dict, changes: list, clock: Clock, equipment: dict,
                    approving: bool) -> list:
     """The warnings about ``changes``; ``illegal_transition`` if approving them would be an
-    error. What was wrong without them already does not count against them.
+    error: a temperature above a rating, whatever was reported before, or a preparation that
+    comes too late, unless it did without them already.
     """
-    before = _findings(ws, run_plan, state, clock.now, [])
-    new = [f for f in _findings(ws, run_plan, state, clock.now, changes) if _is_new(f, before)]
-    errors = [f for f in new if f["level"] == "error"]
+    before = _findings(run_plan, state, clock.now, equipment, [])
+    new = [f for f in _findings(run_plan, state, clock.now, equipment, changes)
+           if _is_new(f, before)]
+    only_these = plans.with_changes(run_plan, changes)
+    heated = {change["step_id"] for change in changes if change["field"] == states.TEMPERATURE}
+    errors = _too_hot(run_plan, *([item for item in items if item["id"] in heated]
+                                  for items in only_these), equipment)
+    errors += [f for f in new if f["level"] == "error"]
     if errors and approving:
         raise DoughjoError(
             "illegal_transition", f"the change cannot be approved: {errors[0]['message']}. It "
             "stays proposed; propose another, or reject it", errors)
-    return [warning(f["code"], f["message"], **f["values"]) for f in new]
+    new += plans.override_findings(run_plan, *only_these, "this change", "the plan")
+    return (rating_warnings(run_plan, state, equipment, "en", changes)
+            + [warning(f["code"], f["message"], **f["values"]) for f in new])
 
 
-def rating_warnings(run_plan: dict, state: dict, equipment: dict, language: str) -> list:
-    """Equipment that is used above its rating by what the person reports having done.
+def rating_warnings(run_plan: dict, state: dict, equipment: dict, language: str,
+                    proposed: list = ()) -> list:
+    """Equipment that is used above its rating by what is left to do, or is that hot still.
 
-    They are said until the step, or the one a preparation serves, is over.
+    ``proposed`` are changes to be counted as if they were made.
     """
-    changes = state["changes"] + state["not_applied"]
-    reported = {change["step_id"] for change in changes if change["by"] == "reported"}
+    changes = [*sorted(state["changes"] + state["not_applied"],
+                       key=lambda change: change["seq"]), *proposed]
     steps, preparations = plans.with_changes(run_plan, changes)
-    steps = [s for s in steps if s["id"] in reported and not states.is_over(state, s["id"])]
-    preparations = [p for p in preparations if p["id"] in reported
-                    and not states.is_over(state, p["before_step"])]
+    preparations = [item for item in preparations
+                    if _still_hot(item, run_plan, state, steps, changes)]
+    steps = [step for step in steps if not states.is_over(state, step["id"])]
     return [warning(f["code"], f["message"], **f["values"])
-            for f in plans.equipment_findings(steps, preparations, equipment,
-                                              run_plan["equipment"], language)
-            if f["code"] == "temperature_exceeds_rating"]
+            for f in _too_hot(run_plan, steps, preparations, equipment, language)]
+
+
+def _still_hot(item: dict, run_plan: dict, state: dict, steps: list, changes: list) -> bool:
+    """Whether what the preparation ``item`` heats still is, or will be, at its temperature.
+
+    That lasts until the last step that uses the same things is over. Once they are hot, a
+    temperature set later for one of those steps takes its place.
+    """
+    heated = _heated_by(item, run_plan)
+    users = [step["id"] for step in steps if _heated_by(step, run_plan) & heated]
+    if all(states.is_over(state, ident) for ident in (item["before_step"], *users)):
+        return False
+    if not states.is_settled(state, run_plan, item["id"]):
+        return True
+    set_last = [change["step_id"] for change in changes if change["field"] == states.TEMPERATURE
+                and change["step_id"] in (item["id"], *users)]
+    return not set_last or set_last[-1] == item["id"]
+
+
+def _heated_by(item: dict, run_plan: dict) -> set:
+    return {name for name in (*item["equipment"], *item["optional_equipment"])
+            if plans._heated(name, run_plan["equipment"])}
 
 
 def equipment_now(ws: Workspace, run_plan: dict) -> tuple:
@@ -133,12 +181,11 @@ def equipment_now(ws: Workspace, run_plan: dict) -> tuple:
 def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after: dict,
                clock: Clock) -> list:
     """What the person should hear about a record that can be written."""
-    data = record["data"]
-    if record["type"] == "deviation_proposed":
-        return _check_changes(ws, run_plan, before, data["changes"], clock, approving=False)
-    if record["type"] == "deviation_approved":
-        changes = before["deviations"][data["proposal_id"]]["changes"]
-        return _check_changes(ws, run_plan, before, changes, clock, approving=True)
+    data, approving = record["data"], record["type"] == "deviation_approved"
+    if approving or record["type"] == "deviation_proposed":
+        changes = (before["deviations"][data["proposal_id"]] if approving else data)["changes"]
+        equipment = workspaces.profile_get(ws)["data"].get("equipment", {})
+        return _check_changes(run_plan, before, changes, clock, equipment, approving)
     if record["type"] == "deviation_reported":
         later = states.later_changes(before, data.get("changes", []))
         said = rating_warnings(run_plan, after, *equipment_now(ws, run_plan)[:1], "en")

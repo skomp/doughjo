@@ -413,9 +413,8 @@ class TransitionTest(RunCase):
         self.assertRefused("illegal_transition", "step_completed", "cool", data=DONE)
         self.tell("finished", occurred_at="now")
         self.assertEqual(self.see()["status"], "finished")
-        for kind in ("observation", "paused", "abandoned"):
-            data = {"kind": "look"} if kind == "observation" else {}
-            self.assertRefused("illegal_transition", kind, data=data, words=("finished",))
+        for kind in ("paused", "finished", "abandoned"):
+            self.assertRefused("illegal_transition", kind, words=("finished",))
 
     def test_abandoning_is_possible_at_any_time(self):
         self.tell("paused")
@@ -946,9 +945,6 @@ class AttachmentTest(RunCase):
             with self.subTest(path=path.name):
                 self.assertCode("invalid", run.attach, self.ws, self.id, path)
         self.assertCode("not_found", run.attach, self.ws, self.id, self.tmp / "none.jpg")
-        self.tell("abandoned")
-        before = files(self.ws.root)
-        self.assertCode("illegal_transition", run.attach, self.ws, self.id, self.photo)
         self.assertEqual(files(self.ws.root), before)
         self.assertFalse((self.ws.root / "attachments").exists())
 
@@ -1038,8 +1034,9 @@ class RunCliTest(RunCase):
         self.id = begun["run_id"]
         self.assertEqual((begun["created"], begun["current_step"]["id"]), (True, "prepare"))
         self.at("10:20")
-        moved = self.data("run", "advance", self.id, "--step", "prepare", "--minutes-ago", "5",
-                          "--event-id", "a1", "--expect-version", "1")
+        moved = self.data("run", "advance", self.id, "--step", "prepare", "--basis",
+                          "user_reported", "--minutes-ago", "5", "--event-id", "a1",
+                          "--expect-version", "1")
         self.assertEqual((moved["current_step"]["id"], moved["elapsed"]["minutes"],
                           moved["recorded"][0]["id"]), ("prove", 5.0, "a1"))
         seen = self.data("run", "event", self.id, "--input", "-", stdin=[
@@ -1070,7 +1067,9 @@ class RunCliTest(RunCase):
             (("pause", self.id, "--at", "now", "--input", "-"), {"occurred_at": "now"}, "usage"),
             (("pause", self.id, "--input", "-"), {"type": "resumed"}, "usage"),
             (("advance", self.id), None, "usage"),
-            (("advance", self.id, "--step", "prepare", "--input", "-"), {"data": 5}, "invalid"),
+            (("advance", self.id, "--step", "prepare"), None, "usage"),
+            (("advance", self.id, "--step", "prepare", "--basis", "user_confirmed", "--input",
+              "-"), {"data": 5}, "invalid"),
             (("pause", self.id, "--language", "x!"), None, "invalid"),
         ):
             with self.subTest(argv=argv):

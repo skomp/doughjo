@@ -5,8 +5,9 @@
 ``abandoned.json`` is there only for a run whose journal was damaged when it was given up.
 
 A record is ``id``, ``seq``, ``type``, ``recorded_at``, ``occurred_at``, ``time_precision``,
-``step_id`` and ``data``, and where it applies ``late``, ``time_given`` (what a time was worked
-out from: ``"now"`` or ``{"minutes_ago": 10}``) and ``batch`` (see ``journal``).
+``step_id`` and ``data``, and where it applies ``late``, ``after_run`` (an observation added
+when the run was over), ``time_given`` (what a time was worked out from: ``"now"`` or
+``{"minutes_ago": 10}``) and ``batch`` (see ``journal``).
 ``events`` says what an event may hold, ``state`` what a record does, ``deviation`` what the
 planner thinks of a change, and ``status`` what is shown of it all.
 """
@@ -26,8 +27,8 @@ from . import journal, jsonio, paths, plan as plans, state as states, timeutil
 from . import workspace as workspaces
 from .deviation import said_about
 from .errors import DoughjoError
-from .events import (Clock, invalid, is_repeat, request_of, resolved, stated_time, text,
-                     warning)
+from .events import (Clock, contradicts, invalid, is_repeat, request_of, resolved, stated_time,
+                     text, warning)
 from .workspace import Workspace
 
 MAX_RECORD = 64 * 1024
@@ -135,7 +136,8 @@ def _may_be_active(ws: Workspace, run_id: str) -> bool:
         return False
     with contextlib.suppress(DoughjoError, OSError, *_UNREADABLE):
         body = paths.contained(ws.root, f"runs/{run_id}/{_EVENTS}").read_bytes()
-        return jsonio.decode(body.rstrip(b"\n").rpartition(b"\n")[2])["type"] not in states.OVER
+        last = jsonio.decode(body.rstrip(b"\n").rpartition(b"\n")[2])
+        return last["type"] not in states.OVER and not last.get("after_run")
     return True
 
 
@@ -190,15 +192,37 @@ def _record(request: dict, state: dict, clock: Clock) -> dict:
     if "times" in data:
         data = {**data, "times": {step_id: resolved(stated, clock, state)
                                   for step_id, stated in data["times"].items()}}
+    after_run = state["status"] in states.OVER and request["type"] == "observation"
+    # What was at an earlier time, or after the run, need not be of the step that is current.
+    step_id = request["step_id"] or (
+        None if request["late"] or after_run else state["current"])
     record = {"id": request["id"] or f"e-{uuid.uuid4().hex[:12]}",
               "seq": state["state_version"] + 1, "type": request["type"],
-              "recorded_at": clock.text, "step_id": request["step_id"] or state["current"],
+              "recorded_at": clock.text, "step_id": step_id,
               "data": data, **resolved(request["stated"], clock, state)}
     if request["late"]:
         record["late"] = True
+    if after_run:
+        record["after_run"] = True
     if len(jsonio.dumps(record).encode("utf-8")) > MAX_RECORD:
         raise invalid(f"an event has at most {MAX_RECORD} bytes")
     return record
+
+
+def clock_warnings(record: dict, clock: Clock, state: dict) -> list:
+    """What became of a time or a step that could not be recorded as it was meant."""
+    said = []
+    if record.get("time_given") and not clock.wrong and contradicts(clock, state):
+        last = states.latest_known(state)["occurred_at"]
+        said.append(warning(
+            "clock_contradicts", f"this computer's clock says {clock.text}, and something is "
+            f"known to have been at {last}. The time of this record is kept as unknown: ask what "
+            "time it is", now=clock.text, last_known=last))
+    if record.get("late") and record["step_id"] is None and (
+            "preparation_id" not in record["data"]):
+        said.append(warning(
+            "step_not_named", "it is recorded without a step, since it was late and named none"))
+    return said
 
 
 def _torn_message(moved: str | None, tail: bytes) -> dict:
@@ -246,7 +270,8 @@ def _append(ws: Workspace, run_id: str, events, expect_version=None, attachment=
                         raise DoughjoError("not_found", f"there is no event {corrects!r:.80}")
                     record = _record(request, state, clock)
                     after = states.advance(state, run.plan, record)
-                    warnings += said_about(ws, run.plan, record, state, after, clock)
+                    warnings += (clock_warnings(record, clock, state)
+                                 + said_about(ws, run.plan, record, state, after, clock))
                     state = after
                     known[record["id"]] = record
                     new.append(record)
@@ -378,8 +403,11 @@ def abandon(ws: Workspace, run_id: str, event: dict | None = None,
 
 
 def _abandon_damaged(ws: Workspace, run_id: str, event: dict) -> dict:
-    reason = event.get("data", {}).get("reason")
-    if reason is not None:
+    data = event.get("data", {})
+    if not isinstance(data, dict) or set(data) - {"reason"}:
+        raise invalid("data of abandoned is an object that may have reason")
+    reason = data.get("reason")
+    if "reason" in data:
         text(reason, "reason")
     stated = stated_time(event)
     with ws.lock():

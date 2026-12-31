@@ -3,6 +3,11 @@
 ``replay`` is a pure function of the plan and the records, so it gives the same state at any
 time and on any computer. A moment is ``{"occurred_at", "time_precision"}``, with ``None`` and
 ``unknown`` for a time nobody knows; a record's own time is one.
+
+In a state, a moment worked out from this computer's clock says ``by_clock``. A record that is
+earlier than one before it shows that the clock was set back. Which of its times were right
+nobody can say then, so those from before become unknown and say ``clock_changed``. What the
+person stated stays. A clock that jumps forward leaves no such trace.
 """
 
 import copy
@@ -16,6 +21,7 @@ OVER = (FINISHED, ABANDONED)
 UNKNOWN_TIME = {"occurred_at": None, "time_precision": "unknown"}
 # Clocks are read and set by people and networks: this much apart is the same time.
 TOLERANCE = timedelta(minutes=2)
+TEMPERATURE = "settings.temperature_c"  # the field of a change
 # What may be told late. The end of a step is told late with "reconciled" instead.
 MAY_BE_LATE = ("observation", "preparation_started", "preparation_done", "deviation_reported")
 
@@ -28,6 +34,12 @@ def moment(record: dict) -> dict:
     return {key: record[key] for key in UNKNOWN_TIME}
 
 
+def _held(record: dict) -> dict:
+    """The moment of a record as a state keeps it."""
+    by_clock = record["occurred_at"] is not None and "time_given" in record
+    return {**moment(record), **({"by_clock": True} if by_clock else {})}
+
+
 def when(value: dict | None) -> datetime | None:
     """The time of a moment, ``None`` if it is not known."""
     known = value is not None and value["occurred_at"] is not None
@@ -38,18 +50,22 @@ def when(value: dict | None) -> datetime | None:
 
 def begin(plan: dict, record: dict) -> dict:
     """The state after ``run_started``."""
-    started = moment(record)
-    return {
-        "status": ACTIVE, "state_version": record["seq"], "started": started,
+    state = {
+        "status": ACTIVE, "state_version": record["seq"], "started": _held(record),
         "ended": None, "current": plan["steps"][0]["id"],
         "last_recorded_at": record["recorded_at"],
-        "latest_known": None if when(started) is None else started,
+        "highest_recorded_at": record["recorded_at"],  # since the clock was last set back
+        "times": [],  # what latest_known goes by
+        "ends": [],  # {"seq", "steps"} of each record that ended steps, for step_reopened
         "steps": {step["id"]: {"status": "pending", "ended": None} for step in plan["steps"]},
-        "preparations": {item["id"]: {"status": "open", "started": None, "done": None}
+        "preparations": {item["id"]: {"status": "open", "started": None, "done": None,
+                                      "ready_known": True}  # how long it takes, once started
                          for item in plan["preparations"]},
         "deviations": {}, "changes": [],
         "not_applied": [],  # reported of steps still to come
     }
+    _know(state, record)
+    return state
 
 
 def replay(plan: dict, records: list) -> dict:
@@ -65,23 +81,81 @@ def advance(state: dict, plan: dict, record: dict) -> dict:
     """The state after one more record; ``illegal_transition`` or ``invalid`` if it cannot
     follow. ``state`` itself is left as it is.
     """
-    if state["status"] in OVER:
-        raise _illegal(f"the run is {state['status']}; nothing more can be recorded in it")
+    after_run = record.get("after_run", False)
+    if after_run and record["type"] != "observation":
+        raise DoughjoError("invalid", f"{record['type']} cannot be recorded after the run")
+    if state["status"] in OVER and not after_run:
+        raise _illegal(f"the run is {state['status']}; only observations can be added to it")
     state = copy.deepcopy(state)
-    _check_order(state, record)
-    _EFFECTS[record["type"]](state, plan, record)
+    set_back = _read_clock(state, record)
+    if not after_run:
+        if set_back:
+            _doubt_the_clock(state)
+        _check_order(state, record)
+        _EFFECTS[record["type"]](state, plan, record)
+        if not record.get("late"):
+            _know(state, record)
     state["state_version"] = record["seq"]
-    state["last_recorded_at"] = record["recorded_at"]
-    if record["occurred_at"] is not None and not record.get("late"):
-        state["latest_known"] = moment(record)
     return state
+
+
+# --- the clock and the last known time -------------------------------------------------
+
+def _read_clock(state: dict, record: dict) -> bool:
+    """Note when ``record`` was made. Whether the clock was set back before it."""
+    recorded = timeutil.parse(record["recorded_at"])
+    highest = timeutil.parse(state["highest_recorded_at"])
+    set_back = highest - recorded > TOLERANCE
+    if set_back or recorded > highest:
+        state["highest_recorded_at"] = record["recorded_at"]
+    state["last_recorded_at"] = record["recorded_at"]
+    return set_back
+
+
+def _doubt_the_clock(state: dict) -> None:
+    """Nothing the clock said until now is known any more."""
+    def doubted(value):
+        if value is None or not value.get("by_clock"):
+            return value
+        return {**UNKNOWN_TIME, "clock_changed": True}
+    state["started"] = doubted(state["started"])
+    for entry in (*state["steps"].values(), *state["preparations"].values()):
+        for key in ("ended", "started", "done"):
+            if key in entry:
+                entry[key] = doubted(entry[key])
+    state["times"] = [known for known in state["times"] if not known.get("by_clock")]
+
+
+def _know(state: dict, record: dict) -> None:
+    """Count the time of ``record`` among those that what follows cannot be before.
+
+    Kept are those a ``step_reopened`` could take back, and of the others the latest of each
+    kind, so that one is left if the clock turns out to have been wrong.
+    """
+    if record["occurred_at"] is None:
+        return
+    ends = {entry["seq"] for entry in state["ends"]}
+    kept, latest = [], {}
+    for known in (*state["times"], {**_held(record), "seq": record["seq"]}):
+        kind = known.get("by_clock", False)
+        if known["seq"] in ends:
+            kept.append(known)
+        elif kind not in latest or when(known) >= when(latest[kind]):
+            latest[kind] = known
+    state["times"] = sorted((*kept, *latest.values()), key=lambda known: known["seq"])
+
+
+def latest_known(state: dict) -> dict | None:
+    """The latest time that is known of anything recorded so far, late records left out."""
+    return max(state["times"], key=when, default=None)
 
 
 def _check_order(state: dict, record: dict) -> None:
     if record.get("late") and record["type"] not in MAY_BE_LATE:
         raise DoughjoError("invalid", f"{record['type']} cannot be marked late; record "
                            "'reconciled' for a step that was over earlier")
-    given, known = when(record), when(state["latest_known"])
+    last = latest_known(state)
+    given, known = when(record), when(last)
     if given is None or known is None or given >= known or record.get("late") or (
             record["type"] == "reconciled"):
         return
@@ -89,8 +163,8 @@ def _check_order(state: dict, record: dict) -> None:
            "leave the time out if it is not certain, or record 'reconciled'")
     raise DoughjoError(
         "invalid", f"the time {record['occurred_at']} is before the last known time, "
-        f"{state['latest_known']['occurred_at']}. If it is right, {way}",
-        {"given": record["occurred_at"], "last_known": state["latest_known"]["occurred_at"]})
+        f"{last['occurred_at']}. If it is right, {way}",
+        {"given": record["occurred_at"], "last_known": last["occurred_at"]})
 
 
 def order(plan: dict) -> list:
@@ -109,8 +183,8 @@ def is_settled(state: dict, plan: dict, ident: str) -> bool:
     return state["preparations"][ident]["status"] == "done" or is_over(state, served)
 
 
-_CORRECTION = ("A run does not go back: a wrong record is corrected with an observation of "
-               "kind 'correction'")
+_CORRECTION = ("If that was recorded by mistake, record 'step_reopened'. Any other wrong record "
+               "is corrected with an observation of kind 'correction'")
 
 
 def _end_step(state: dict, plan: dict, record: dict, status: str, **more) -> None:
@@ -124,7 +198,8 @@ def _end_step(state: dict, plan: dict, record: dict, status: str, **more) -> Non
         raise _illegal(
             f"the current step is {current!r}, not {named!r}. If the steps before {named!r} are "
             "done, record 'reconciled' with the step that is being done now")
-    state["steps"][current] = {"status": status, "ended": moment(record), **more}
+    state["steps"][current] = {"status": status, "ended": _held(record), **more}
+    state["ends"].append({"seq": record["seq"], "steps": [current]})
     ids = order(plan)
     following = ids.index(current) + 1
     state["current"] = ids[following] if following < len(ids) else None
@@ -154,37 +229,87 @@ def _reconciled(state, plan, record):
     if other:
         raise DoughjoError("invalid", f"times are given for the steps passed over, "
                            f"{', '.join(map(repr, passed))}, and {other[0]!r} is not one")
-    ends = {step_id: moment(times.get(step_id, UNKNOWN_TIME)) for step_id in passed}
+    ends = {step_id: _held(times.get(step_id, UNKNOWN_TIME)) for step_id in passed}
     if record["occurred_at"] is not None:
         # That a step began is that the one before it ended, so one time says both.
         if ends[passed[-1]]["occurred_at"] is not None:
             raise DoughjoError("invalid", f"the end of {passed[-1]!r} is the time {named!r} "
                                "began: give it once, in times or as the time of the event")
-        ends[passed[-1]] = moment(record)
-    before = None
+        ends[passed[-1]] = _held(record)
+    before = max(_known_ends(state), key=when, default=None)
     for step_id in passed:
-        end = when(ends[step_id])
-        if end is not None and before is not None and end < before:
-            raise DoughjoError("invalid", f"the end given for {step_id!r} is before that of a "
-                               "step before it")
-        before = end or before
+        end = ends[step_id]
+        if when(end) is None:
+            continue
+        if before is not None and when(end) < when(before):
+            raise DoughjoError(
+                "invalid", f"the end given for {step_id!r}, {end['occurred_at']}, is before "
+                f"{before['occurred_at']}, when the run started or a step before it ended")
+        before = end
+    for step_id in passed:
         state["steps"][step_id] = {"status": "completed", "ended": ends[step_id],
                                    "basis": "reconciled"}
-    known = [ends[step_id] for step_id in passed if ends[step_id]["occurred_at"] is not None]
-    if known:
-        state["latest_known"] = known[-1]
+    state["ends"].append({"seq": record["seq"], "steps": passed})
+    for step_id in passed:
+        _know(state, {**times.get(step_id, UNKNOWN_TIME), "seq": record["seq"]})
     state["current"] = named
+
+
+def _reopened(state, plan, record):
+    named = record["step_id"]
+    if not state["ends"]:
+        raise _illegal("no step is over yet, so none can be opened again")
+    last = state["ends"][-1]
+    if named != last["steps"][0]:
+        over = ("with 'reconciled', together with " + ", ".join(map(repr, last["steps"][1:]))
+                if len(last["steps"]) > 1 else "last")
+        raise _illegal(f"only what was recorded as over last is opened again: name "
+                       f"{last['steps'][0]!r}, which was recorded {over}, not {named!r}")
+    state["ends"].pop()
+    for step_id in last["steps"]:
+        state["steps"][step_id] = {"status": "pending", "ended": None}
+    state["times"] = [known for known in state["times"] if known["seq"] != last["seq"]]
+    state["current"] = named
+
+
+def _known_ends(state: dict) -> list:
+    """The moments known of when the run started and when its steps ended."""
+    ends = [entry["ended"] for entry in state["steps"].values()]
+    return [value for value in (state["started"], *ends) if when(value) is not None]
 
 
 def _preparation(status):
     def effect(state, plan, record):
-        # The last word counts: what is heated may be switched off by mistake.
+        # The last word counts, since what is heated may be switched off by mistake. What is
+        # told late does not undo what came after it.
         entry = state["preparations"][record["data"]["preparation_id"]]
+        told, other = _held(record), "done" if status == "started" else "started"
+        if record.get("late") and entry["status"] == other:
+            at, known = when(told), when(entry[other])
+            both = at is not None and known is not None
+            if at <= known if both else status == "started":
+                if status == "started" and at is not None:
+                    entry["started"] = told
+                return
         entry["status"] = status
-        entry[status] = moment(record)
+        entry[status] = told
         if status == "started":
             entry["done"] = None
+            entry["ready_known"] = True
+            if record.get("late"):  # what was changed since then may have been before or after
+                at = when(told)
+                since = [change for change in state["changes"]
+                         if at is None or timeutil.parse(change["recorded_at"]) > at]
+                entry["ready_known"] = ready_known(since, record["data"]["preparation_id"], True)
     return effect
+
+
+def ready_known(changes: list, ident: str, before: bool) -> bool:
+    """Whether it is known how long the preparation ``ident``, being under way, takes after
+    ``changes``. For another temperature the plan's duration says nothing; a new one does.
+    """
+    fields = {change["field"] for change in changes if change["step_id"] == ident}
+    return "duration_minutes" in fields or (before and TEMPERATURE not in fields)
 
 
 def _nothing(state, plan, record):
@@ -214,14 +339,26 @@ def open_proposal(state: dict, proposal_id: str) -> dict:
     return proposal
 
 
+def _change(state: dict, record: dict, changes: list, **more) -> None:
+    """Make ``changes`` in the state; what is under way may take another time then."""
+    for ident, entry in state["preparations"].items():
+        if entry["status"] == "started":
+            entry["ready_known"] = ready_known(changes, ident, entry["ready_known"])
+    state["changes"] += _noted(record, changes, **more)
+
+
+def _noted(record: dict, changes: list, **more) -> list:
+    return [{**change, **more, "seq": record["seq"], "recorded_at": record["recorded_at"]}
+            for change in changes]
+
+
 def _approved(state, plan, record):
     proposal_id = record["data"]["proposal_id"]
     proposal = open_proposal(state, proposal_id)
     _refuse_settled(state, plan, proposal["changes"])
     proposal["status"] = "approved"
     _forget_reports(state, proposal["changes"])
-    state["changes"] += [{**change, "by": "approved", "deviation": proposal_id}
-                         for change in proposal["changes"]]
+    _change(state, record, proposal["changes"], by="approved", deviation=proposal_id)
 
 
 def _rejected(state, plan, record):
@@ -248,9 +385,9 @@ def _reported(state, plan, record):
     state["deviations"][record["id"]] = {
         "status": "reported", "statement": record["data"]["statement"], "changes": changes}
     _forget_reports(state, changes)
-    for change in changes:
-        state["not_applied" if change in later else "changes"].append(
-            {**change, "by": "reported", "deviation": record["id"]})
+    said = {"by": "reported", "deviation": record["id"]}
+    _change(state, record, [change for change in changes if change not in later], **said)
+    state["not_applied"] += _noted(record, later, **said)
 
 
 def _paused(state, plan, record):
@@ -271,11 +408,11 @@ def _finished(state, plan, record):
         raise _illegal(f"the run cannot be finished: {len(still)} step(s) are not over, the "
                        f"current one is {state['current']!r}. Complete or skip them, or "
                        "abandon the run")
-    state.update(status=FINISHED, ended=moment(record))
+    state.update(status=FINISHED, ended=_held(record))
 
 
 def _abandoned(state, plan, record):
-    state.update(status=ABANDONED, ended=moment(record))
+    state.update(status=ABANDONED, ended=_held(record))
 
 
 def _started_again(state, plan, record):
@@ -284,7 +421,8 @@ def _started_again(state, plan, record):
 
 _EFFECTS = {
     "run_started": _started_again, "step_completed": _completed, "step_skipped": _skipped,
-    "reconciled": _reconciled, "preparation_started": _preparation("started"),
+    "reconciled": _reconciled, "step_reopened": _reopened,
+    "preparation_started": _preparation("started"),
     "preparation_done": _preparation("done"), "observation": _nothing,
     "deviation_proposed": _proposed, "deviation_approved": _approved,
     "deviation_rejected": _rejected, "deviation_reported": _reported, "paused": _paused,
@@ -299,24 +437,32 @@ def _least_precise(*moments) -> str:
     return max((m["time_precision"] for m in moments), key=timeutil.PRECISIONS.index)
 
 
+def _reason(*moments) -> str | None:
+    if any(m is not None and m.get("clock_changed") for m in moments):
+        return ("this computer's clock was set back after the time was recorded, so what it said "
+                "before is not certain")
+    return None
+
+
 def between(start: dict, end: dict) -> dict:
     """``timeutil.elapsed`` of two moments."""
-    return timeutil.elapsed(when(start), when(end), _least_precise(start, end))
+    passed = timeutil.elapsed(when(start), when(end), _least_precise(start, end))
+    return {**passed, "reason": _reason(start, end) or passed["reason"]}
 
 
 def is_behind(state: dict, now: datetime) -> bool:
     """Whether this computer's clock says a time before what is recorded already."""
-    return timeutil.parse(state["last_recorded_at"]) - now > TOLERANCE
+    return timeutil.parse(state["highest_recorded_at"]) - now > TOLERANCE
 
 
 def since(start: dict | None, state: dict, now: datetime) -> dict:
     """The time from the moment ``start`` until now."""
     unknown = {"minutes": None, "precision": "unknown"}
     if when(start) is None:
-        return {**unknown, "reason": "start time is unknown"}
+        return {**unknown, "reason": _reason(start) or "start time is unknown"}
     if is_behind(state, now):
         return {**unknown, "reason": f"this computer's clock says {now.isoformat()}, which is "
-                f"before the last record, {state['last_recorded_at']}"}
+                f"before a record made at {state['highest_recorded_at']}"}
     at = when(start)
     if timedelta() < at - now <= TOLERANCE:  # said a moment ahead of this clock
         at = now
@@ -347,15 +493,16 @@ def elapsed(state: dict, plan: dict, now: datetime) -> dict:
         return {**nothing, **passed, "since": start["occurred_at"]}
     ids = order(plan)
     index = ids.index(step_id)
-    reason = ("it is not known when the run started" if index == 0 else
-              f"it is not known when the step before, {ids[index - 1]!r}, ended")
-    known = [m for m in [state["started"], *(state["steps"][i]["ended"] for i in ids[:index])]
-             if when(m) is not None]
+    reason = _reason(start) or (
+        "it is not known when the run started" if index == 0 else
+        f"it is not known when the step before, {ids[index - 1]!r}, ended")
     at_most = None
-    if known:
-        last = max(known, key=when)
+    last = max(_known_ends(state), key=when, default=None)
+    if last is not None:
         passed = since(last, state, now)
         if passed["minutes"] is not None:
             at_most = {"minutes": passed["minutes"], "precision": passed["precision"],
                        "since": last["occurred_at"]}
+    elif doubted := _reason(state["started"], *(state["steps"][i]["ended"] for i in ids[:index])):
+        reason = f"{reason}; {doubted}" if doubted != reason else reason
     return {**nothing, "reason": reason, "at_most": at_most}

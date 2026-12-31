@@ -418,8 +418,8 @@ def _register_run(subparsers):
     advanced = answering("advance", short_form("step_completed"), "the current step is done",
                          timed=True)
     advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
-    advanced.add_argument("--basis", choices=("user_confirmed", "user_reported"),
-                          default="user_confirmed")
+    advanced.add_argument("--basis", required=True, choices=("user_confirmed", "user_reported"),
+                          help="whether they were asked and said yes, or told it themselves")
     for name, kind, summary in (
         ("pause", "paused", "pause the conversation; time goes on"),
         ("resume", "resumed", "go on after a pause"),
@@ -438,6 +438,10 @@ def _register_review(subparsers):
     command = _group(subparsers, "review", "what is thought of a run that is over")
     command("save", lambda args: review.save(_open(args), args.run, _input_object(args)),
             "keep a review", takes_input=True).add_argument("run", metavar="RUN")
+    form = command("form", lambda args: review.form(_open(args), args.run, args.language),
+                   "what to ask for a review, and what was measured")
+    form.add_argument("run", metavar="RUN")
+    form.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
     show = command("show", lambda args: review.show(_open(args), args.run, args.number),
                    "a review")
     show.add_argument("run", metavar="RUN")

@@ -28,19 +28,19 @@ class Clock:
     def __init__(self, now: str, state: dict | None):
         self.text = now
         self.now = timeutil.parse(now)
-        last = None if state is None else timeutil.parse(state["last_recorded_at"])
-        self.behind = last is not None and self.now < last
+        self.last = None if state is None else state["highest_recorded_at"]
+        self.behind = state is not None and self.now < timeutil.parse(self.last)
         self.wrong = state is not None and states.is_behind(state, self.now)
-        self.last = None if state is None else state["last_recorded_at"]
 
     def warnings(self) -> list:
         if not self.behind:
             return []
         return [warning(
-            "clock_behind", f"this computer's clock says {self.text}, which is before the last "
-            f"record, {self.last}. It was recorded all the same"
-            + ("; a time worked out from this clock is kept as unknown" if self.wrong else ""),
-            now=self.text, last_recorded_at=self.last)]
+            "clock_behind", f"this computer's clock says {self.text}, which is before a "
+            f"record made at {self.last}. It was recorded all the same"
+            + ("; its times until now, and one worked out from it for this record, are not "
+               "relied on any more" if self.wrong else ""),
+            now=self.text, highest_recorded_at=self.last)]
 
 
 def stated_time(given: dict) -> dict:
@@ -69,6 +69,12 @@ def stated_time(given: dict) -> dict:
     return {"occurred_at": timeutil.parse(at).isoformat(), "time_precision": precision}
 
 
+def contradicts(clock: Clock, state: dict | None) -> bool:
+    """Whether the clock says a time well before one that is known to have been."""
+    latest = None if state is None else states.latest_known(state)
+    return latest is not None and states.when(latest) - clock.now > states.TOLERANCE
+
+
 def resolved(stated: dict, clock: Clock, state: dict | None) -> dict:
     """The moment that ``stated`` comes to, with ``time_given`` if the clock was needed."""
     if not stated:
@@ -80,14 +86,14 @@ def resolved(stated: dict, clock: Clock, state: dict | None) -> dict:
                            f"{clock.text} now")
         return stated
     given = "now" if "now" in stated else stated
-    if clock.wrong:
+    if clock.wrong or contradicts(clock, state):
         return {**states.UNKNOWN_TIME, "time_given": given}
     if given == "now":
-        latest = None if state is None else states.when(state["latest_known"])
-        if clock.behind and latest is not None and clock.now < latest:
-            # The clock was set back by moments: no earlier than what is known to have been.
-            return {"occurred_at": state["latest_known"]["occurred_at"],
-                    "time_precision": "approximate", "time_given": given}
+        latest = None if state is None else states.latest_known(state)
+        if latest is not None and clock.now < states.when(latest):
+            # Moments apart: no earlier than what is known to have been.
+            return {"occurred_at": latest["occurred_at"], "time_precision": "approximate",
+                    "time_given": given}
         return {"occurred_at": clock.text, "time_precision": "exact", "time_given": given}
     try:
         at = (clock.now - timedelta(minutes=stated["minutes_ago"])).isoformat(timespec="seconds")
@@ -136,6 +142,7 @@ _DATA = {
     "step_completed": ({"basis": _basis}, _NOTE),
     "step_skipped": ({}, {"reason": text, **_NOTE}),
     "reconciled": ({"reason": text}, {"times": None, **_NOTE}),
+    "step_reopened": ({"reason": text}, _NOTE),
     "preparation_started": ({"preparation_id": None}, _NOTE),
     "preparation_done": ({"preparation_id": None}, _NOTE),
     "observation": ({"kind": text}, {"value": _value, "unit": text, "corrects": text, **_NOTE}),
@@ -148,7 +155,7 @@ _DATA = {
 }
 _KEYS = ("id", "type", "step_id", "late", "data", "occurred_at", "time_precision", "minutes_ago")
 _TIME_KEYS = ("occurred_at", "time_precision", "minutes_ago")
-_NAMES_A_STEP = ("step_completed", "step_skipped", "reconciled")
+_NAMES_A_STEP = ("step_completed", "step_skipped", "reconciled", "step_reopened")
 
 
 def _data(plan: dict, kind: str, data) -> dict:

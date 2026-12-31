@@ -305,8 +305,9 @@ an explicit unknown.
 `guide NAME` prints a file of `knowledge/shared/`, and `bundle read` a file of an installed bundle after
 checking its digest, marked as data. Both print text, not JSON.
 
-`run at --correct` changes when the current step began: it reopens the step and enters it again, both
-or neither.
+`run at --correct` changes when the current step began. It is an event of its own,
+`beginning_corrected`: everything else that is recorded, such as a reported duration or a preparation
+that is due, stays as it was.
 
 A workflow may name its settings and their values (`settings`) and what to do when something goes
 wrong (`emergency`), a recipe what its formula assumes (`formula_titles`). File names in a bundle are

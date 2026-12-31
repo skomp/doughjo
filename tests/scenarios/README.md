@@ -46,3 +46,7 @@ transcripts of these sessions in its folder in your home directory, because `--r
 
 `results/<date>.json` has what was said and done, without paths, session ids and names of this
 computer and its user. The contents of files that the coach read are not kept.
+
+With Claude Code 2.1.358, `doughjo run event` with JSON in a heredoc is denied although it is under
+`allow`; see [results/2026-12-31.md](results/2026-12-31.md). Until that is solved, checks that count
+such events fail, and `actions` shows what the coach wanted to record.

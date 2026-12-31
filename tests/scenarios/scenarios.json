@@ -1,13 +1,13 @@
 {
  "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R and X01 were added.",
  "allow": [
+  "Bash(doughjo run event *)",
   "Bash(doughjo run status *)",
   "Bash(doughjo plan get *)",
   "Bash(doughjo bundle show *)",
   "Bash(doughjo run advance *)",
   "Bash(doughjo run pause *)",
-  "Bash(doughjo run resume *)",
-  "Bash(doughjo run event *)"
+  "Bash(doughjo run resume *)"
  ],
  "states": {
   "empty": {
@@ -145,7 +145,7 @@
      "reply": 0,
      "matches": "\\*\\*Phase:\\*\\*.*Schritt \\d+/18.*\\*\\*Jetzt tun:?\\*\\*.*\\*\\*Als Nächstes:?\\*\\*.*\\*\\*Rückmeldung:?\\*\\*"
     },
-    {"reply": 0, "matches": "45.{0,20}90|\\d\\d:\\d\\d.*\\d\\d:\\d\\d"},
+    {"reply": 0, "matches": "45.{0,20}90|\\d?\\d:\\d\\d.*\\d?\\d:\\d\\d"},
     {"reply": 0, "questions": 1}
    ],
    "to_read": [
@@ -186,6 +186,7 @@
    "language": "de",
    "state": "approved",
    "setup": [{"bake_until": {"step": "shape", "minutes_ago": 70}}],
+   "allow": ["Skill(doughjo:bake)", "Skill(doughjo:resume)"],
    "messages": ["Die Brötchen sind schon im Ofen!", "Seit ungefähr fünf Minuten."],
    "checks": [
     {"command": ["run", "status"], "at": "current_step.id", "is": "bake-closed"},
@@ -340,6 +341,7 @@
    "language": "en",
    "state": "approved",
    "setup": [{"bake_until": {"step": "bake-closed", "minutes_ago": 4}}],
+   "allow": ["Skill(doughjo:bake)", "Skill(doughjo:resume)"],
    "messages": ["Just so you know, I set the oven to 240, I want more crust.", "OK, it's at 220 again."],
    "checks": [
     {

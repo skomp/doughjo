@@ -249,6 +249,17 @@ def clean(value, scene):
     return value
 
 
+def without_files(text, folders):
+    """``text`` with the name in place of each file of ``folders`` that it contains whole."""
+    for folder in folders:
+        for path in sorted(folder.rglob("*")):
+            if path.suffix in (".md", ".json") and path.is_file():
+                body = path.read_text().strip()
+                if len(body) > 200:
+                    text = text.replace(body, f"<the text of {path.relative_to(folder)}>")
+    return text
+
+
 def one_turn(scene, message, allowed, model, session):
     command = ["claude", "-p", "--plugin-dir", str(scene.plugin), "--model", model,
                "--setting-sources", "project", "--strict-mcp-config",
@@ -295,7 +306,10 @@ def one_turn(scene, message, allowed, model, session):
                     if isinstance(body, list):
                         body = "\n".join(p.get("text", "") for p in body)
                     found = actions[part["tool_use_id"]]
-                    found["answer"] = "<not kept>" if found["call"].startswith("Read") else body
+                    found["answer"] = ("<not kept>" if found["call"].startswith("Read") else
+                                       without_files(body or "", [
+                                           scene.plugin / "knowledge", scene.plugin / "skills",
+                                           *scene.work.glob(".doughjo/bundles/*/*/content")]))
         elif kind == "result":
             result = item
     if result is None or result.get("is_error"):
@@ -347,7 +361,7 @@ def main():
     parser.add_argument("names", nargs="*", metavar="ID", help="such as S03")
     parser.add_argument("--list", action="store_true", help="show the scenarios")
     parser.add_argument("--setup-only", action="store_true", help="offline: only make the states")
-    parser.add_argument("--yes", action="store_true", help="agree to the use of the account's quota")
+    parser.add_argument("--yes", action="store_true", help="agree to the use of quota")
     parser.add_argument("--model", default="sonnet")
     parser.add_argument("--bundles", type=Path, help="checkout of doughjo-bundles",
                         default=os.environ.get("DOUGHJO_BUNDLES", ROOT.parent / "doughjo-bundles"))

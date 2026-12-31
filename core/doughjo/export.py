@@ -110,7 +110,7 @@ def _recipe_part(page: _Page, recipe: dict, percentages: dict) -> None:
         share = percentages.get(item["id"])
         page.lines.append(
             f"- {page.text(item['name'])}: {page.text(item['mass_g'])} g"
-            + ("" if share is None else f" ({page.text(share)} %)")
+            + ("" if share is None else f" ({escape(plans.percent(share))} %)")
             + (f", {page.word('optional')}" if item["optional"] else ""))
     if recipe["pieces"]:
         page.lines.append(f"- {page.word('Pieces')}: {page.text(recipe['pieces']['count'])} × "
@@ -183,7 +183,8 @@ def _review_page(page: _Page, record: dict) -> None:
     page.heading(1, "Review", review["run_id"])
     page.item(page.word("Goal"), said["target"])
     page.item(page.word("Cooling, minutes"), said["cooling_minutes"])
-    page.item(page.word("Bake loss, percent"), review["bake_loss"]["percent"])
+    loss = review["bake_loss"]["percent"]
+    page.item(page.word("Bake loss, percent"), None if loss is None else plans.percent(loss))
     page.item(page.word("Evaluation"), said["evaluation"])
     _comparison_part(page, review["comparison"], record["step_titles"])
     if said["observations"]:

@@ -18,7 +18,7 @@ A command answers with ``view``, the part of a plan a person needs, in one langu
 import contextlib
 import json
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import bundle, calc, jsonio, paths, workspace as workspaces
 from .errors import DoughjoError
@@ -47,6 +47,15 @@ def _number(value) -> str:
     """``value`` with every digit it has and no exponent."""
     text = f"{_decimal(value):f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def percent(value) -> str:
+    """``value`` as a reader needs it: one decimal, or two below 1. What would round to nothing
+    keeps its digits.
+    """
+    exact = _decimal(value)
+    shown = exact.quantize(Decimal("0.01" if abs(exact) < 1 else "0.1"), ROUND_HALF_UP)
+    return _number(shown if shown else exact)
 
 
 def _plain(value):

@@ -177,6 +177,32 @@ class OnlyThisPlanTest(SheetCase):
         self.assertEqual(self.words_on(self.approved(recipe="my-two")), [])
 
 
+class PercentTest(SheetCase):
+    def test_no_more_digits_than_a_reader_needs(self):
+        for value, shown in ((61.976, "62"), (58.25, "58.3"), (0.6587, "0.66"), (0.5, "0.5"),
+                             (0.996, "1"), (100, "100"), (0, "0"), (0.0042, "0.0042")):
+            self.assertEqual(plan.percent(value), shown, value)
+        masses = {"water": 303.12, "salt": 3.2935}
+        recipe = self.personal(parent_revision=None)
+        for item in recipe["ingredients"]:
+            item["mass_g"] = masses.get(item["id"], item["mass_g"])
+        recipe["pieces"] = None
+        workspace.recipe_create(self.ws, recipe)
+        page, record, _ = self.sheet(self.approved(recipe="my-baseline"), "de")
+        self.assertIn("**303,12 g** (60,6 %)\n", page)
+        self.assertIn("**3,2935 g** (0,66 %)", page)
+        self.assertIn(": 303,12 g (60,6 %)\n", page)
+        exact = {"water": 60.624, "salt": 0.6587}
+        shares = record["plan"]["computed"]["bakers_percentages"]
+        self.assertEqual({key: shares[key] for key in exact}, exact)
+        export.export(self.ws, "recipe", ["my-baseline"], self.tmp / "r", language="de")
+        page = (self.tmp / "r/recipe-my-baseline-1.md").read_text("utf-8")
+        self.assertIn(" g (60\\.6 %)\n", page)
+        self.assertIn(" g (0\\.66 %)", page)
+        record = json.loads((self.tmp / "r/recipe-my-baseline-1.json").read_text("utf-8"))
+        self.assertEqual(record["bakers_percentages"], shares)
+
+
 class EmergencyTest(SheetCase):
     def test_a_box_before_everything_else(self):
         for language, title, text in (

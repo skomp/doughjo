@@ -148,6 +148,9 @@ class _Sheet:
     def number(self, value) -> str:
         return plans._number(value).replace(".", self.words["point"])
 
+    def percent(self, value) -> str:
+        return plans.percent(value).replace(".", self.words["point"])
+
     def time(self, minutes) -> str:
         if minutes < 120:
             return f"{self.number(minutes)} min"
@@ -243,12 +246,12 @@ class _Sheet:
         for item in recipe["ingredients"]:
             self.lines.append(
                 f"- [ ] {self.page.text(item['name'])}: **{self.number(item['mass_g'])} g**"
-                + (f" ({self.number(shares[item['id']])} %)" if item["id"] in shares else "")
+                + (f" ({self.percent(shares[item['id']])} %)" if item["id"] in shares else "")
                 + (f", {self.words['optional']}" if item["optional"] else ""))
         self.lines.append(f"- {self.words['total']}: {self.number(computed['total_g'])} g")
         if schema.is_number(computed.get("hydration_percent")):
             self.lines.append(f"- {self.words['water']}: {self.number(computed['water_g'])} g "
-                              f"({self.number(computed['hydration_percent'])} %)")
+                              f"({self.percent(computed['hydration_percent'])} %)")
         if recipe["pieces"]:
             self.lines.append("- " + self.say(
                 "pieces", count=self.number(recipe["pieces"]["count"]),

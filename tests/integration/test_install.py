@@ -548,7 +548,14 @@ class CliTest(InstallCase):
         self.assertEqual(self.run_cli("bundle", "update", ID, "--trust-source", source)[0], 0)
         self.assertEqual(self.run_cli("catalog", "remove", "mine")[0], 0)
 
+    def usual_signals(self):
+        """As if nothing were ignored: a program started with & or nohup inherits that."""
+        for number, handler in ((signal.SIGINT, signal.default_int_handler),
+                                (signal.SIGTERM, signal.SIG_DFL), (signal.SIGHUP, signal.SIG_DFL)):
+            self.addCleanup(signal.signal, number, signal.signal(number, handler))
+
     def test_a_signal_ends_git_and_is_answered_in_json(self):
+        self.usual_signals()
         for number in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(signal=number.name):
                 log = self.tmp / f"{number.name}.pid"
@@ -571,6 +578,7 @@ class CliTest(InstallCase):
                 wait_for(lambda: not alive(sleeper), 5)
 
     def test_a_signal_as_git_is_started_still_ends_it(self):
+        self.usual_signals()
         self.script(self.tmp / "fake" / "ssh", "exec sleep 30\n")
         os.environ["GIT_SSH_COMMAND"] = str(self.tmp / "fake" / "ssh")
         self.configure(("mine", {"type": "git", "url": "git@example.invalid:r"}))

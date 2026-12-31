@@ -57,6 +57,14 @@ class RecordTest(ShortCase):
                          ({"reason": "Steht im Ofen"}, None))
         self.refused("illegal_transition", "at", "--step", "prepare", words=("over already",))
 
+    def test_a_note_with_a_value_of_an_unknown_kind(self):
+        for argv, kind in (((), "note"), (("--kind", "gewicht"), "gewicht")):
+            answer, record = self.short("note", "--text", "x", "--value", "640", *argv)
+            self.assertIn("kind_not_in_plan", self.codes(answer))
+            self.assertEqual((record["data"]["kind"], record["data"]["value"]), (kind, 640))
+        answer, _ = self.short("note", "--text", "x")
+        self.assertNotIn("kind_not_in_plan", self.codes(answer))
+
     def test_heat(self):
         answer, record = self.short("heat", "--equipment", "oven", "--temperature", "220",
                                     "--at", "now")

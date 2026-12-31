@@ -202,7 +202,8 @@ def form(ws: Workspace, run_id: str, language: str | None = None) -> dict:
 
     Texts are in the language asked for where the bundle has it. ``path`` says where in
     ``evaluation`` an answer goes. ``other_names`` says where the bundle lets the person add
-    names of their own beside those asked for, and what their values may be.
+    names of their own beside those asked for, and what their values may be. ``kinds`` are what
+    the plan measures, for a value that is told only now.
     """
     language = plans.language_of(ws, language)
     run = _run_to_review(ws, run_id)
@@ -212,7 +213,7 @@ def form(ws: Workspace, run_id: str, language: str | None = None) -> dict:
     return {"run_id": run_id, "language": language,
             "target": plans._text(plan["recipe"]["goal"], language),
             "fields": fields, "other_names": asked.other_names,
-            "measurements": _measured(ws, run, language)}
+            "kinds": _kinds(run, language), "measurements": _measured(ws, run, language)}
 
 
 _ANNOTATIONS = ("title", "description")
@@ -324,6 +325,16 @@ class _Form:
 
 def _type_of(value) -> str:
     return next(name for name, matches in schema._TYPES.items() if matches(value))
+
+
+def _kinds(run: runs.Run, language: str) -> list:
+    """What the plan measures, each with its unit and whether a value of it was recorded."""
+    known = {record["data"]["kind"] for record in run.records if record["type"] == "observation"
+             and "value" in record["data"] and not is_unknown(record["data"]["value"])}
+    declared = run.plan["measurements"]
+    return [{"kind": name, "title": plans._text(declared[name]["title"], language),
+             "unit": declared[name]["unit"], "has_value": name in known}
+            for name in sorted(declared)]
 
 
 def _measured(ws: Workspace, run: runs.Run, language: str) -> list:

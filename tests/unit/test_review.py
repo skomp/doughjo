@@ -265,6 +265,23 @@ class FormTest(ReviewCase):
             "marks": {"types": ["array"], **rest, "items": {"types": ["integer"], "maximum": 5}},
             "by_name": {"types": ["object"], **rest, "values": {"types": ["integer"]}}})
 
+    def test_the_kinds_of_observation_and_which_have_a_value(self):
+        def before():
+            self.tell("observation", data={"kind": "mass", "value": {
+                "value": None, "unknown_reason": "not_measured"}})
+            self.tell("observation", data={"kind": "water_temperature", "value": 98})
+        self.bake(before=before)
+
+        def kinds():
+            return [(k["kind"], k["title"], k["unit"], k["has_value"])
+                    for k in review.form(self.ws, self.id)["kinds"]]
+        self.assertEqual(kinds(), [("mass", "Mass", "g", False),
+                                   ("water_temperature", "Water temperature", "C", True)])
+        self.tell("observation", data={"kind": "weight", "value": 640})
+        self.assertFalse(kinds()[0][3])
+        self.tell("observation", data={"kind": "mass", "value": 0})
+        self.assertTrue(kinds()[0][3])
+
     def test_the_target_and_what_was_measured(self):
         def before():
             self.tell("observation", data={"kind": "mass", "value": 790, "note": "wet"})

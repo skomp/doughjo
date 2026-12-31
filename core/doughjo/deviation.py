@@ -352,6 +352,16 @@ def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after:
             + ". If it still holds once that step has begun, record it again",
             changes=[{key: change[key] for key in ("step_id", "field")} for change in lost])
         ] if lost else []
+    if record["type"] == "observation" and data["kind"] != "correction" and (
+            data["kind"] not in run_plan["measurements"]
+            and "value" in data and not is_unknown(data["value"])):
+        kinds = [{"kind": name, "unit": run_plan["measurements"][name]["unit"]}
+                 for name in sorted(run_plan["measurements"])]
+        return [warning(
+            "kind_not_in_plan", f"it is recorded, but the plan measures no {data['kind']!r:.80}, "
+            "so the review and the comparison of runs do not count this value. The kinds of this "
+            f"plan are: {', '.join(entry['kind'] for entry in kinds) or 'none'}. If it is one of "
+            "them, record it again under that kind", kind=data["kind"], kinds=kinds)]
     limits = record["type"] == "observation" and out_of_range(run_plan, data)
     if limits:
         return [warning("out_of_range", f"{data['kind']} {data['value']} {data['unit']} is "

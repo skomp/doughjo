@@ -530,6 +530,29 @@ class ObservationTest(RunCase):
             with self.subTest(data=data):
                 self.assertRefused("invalid", "observation", data=data)
 
+    def test_a_value_of_a_kind_that_the_plan_does_not_have(self):
+        kinds = [{"kind": "mass", "unit": "g"}, {"kind": "water_temperature", "unit": "C"}]
+
+        def check():
+            for data in ({"kind": "weight", "value": 640}, {"kind": "Mass", "value": "a lot"}):
+                told = self.tell("observation", data=data)
+                said, = told["warnings"]
+                self.assertEqual((said["code"], said["values"]), (
+                    "kind_not_in_plan", {"kind": data["kind"], "kinds": kinds}))
+                self.assertIn(f"{data['kind']!r}", said["message"])
+                self.assertIn("mass, water_temperature", said["message"])
+                kept = run.load(self.ws, self.id).records[-1]["data"]
+                self.assertEqual(kept, data)
+            for data in ({"kind": "weight", "note": "640 g"}, {"kind": "mass", "value": 640},
+                         {"kind": "weight", "value": unknown("not_measured")},
+                         {"kind": "correction", "note": "it was 640", "value": 640}):
+                self.assertEqual(self.tell("observation", data=data)["warnings"], [], data)
+        check()
+        for step_id in STEPS:
+            self.done(step_id)
+        self.tell("finished")
+        check()
+
     def test_free_text_stays_as_it_was_written(self):
         note = 'zäh wie "Gummi"\n# nein \u2028 🥖'
         self.tell("observation", data={"kind": "Kruste & Krume", "note": note, "value": False})

@@ -168,15 +168,17 @@ class _View:
         for item in self.preparations:
             entry = self.state["preparations"][item["id"]]
             served = item["before_step"]
-            if entry["unready"] and served == self.current:
+            needed = self.first_use(item, ids)
+            unready = entry["unready"] and ids.index(needed) >= index
+            if unready and ids.index(served) <= index:
                 warnings.append(warning(
                     "readiness_unknown", f"whether {self.said(item['title'])!r} is ready for "
-                    f"{self.said(self.original[served]['title'])!r} is not known: "
+                    f"{self.said(self.original[needed]['title'])!r} is not known: "
                     f"{_UNREADY[entry['unready']]}. Ask, and record preparation_started or "
-                    "preparation_done without late", preparation_id=item["id"], step=served,
+                    "preparation_done without late", preparation_id=item["id"], step=needed,
                     status=entry["status"], reason=entry["unready"]))
             if entry["status"] == "done":
-                if entry["unready"] and ids.index(served) >= index:
+                if unready:
                     outstanding.append({
                         **self.named(item["id"]), "before_step": self.named(served),
                         "status": "done", **self.unready(entry)})
@@ -187,7 +189,8 @@ class _View:
                     f"recorded as done, and {self.said(self.original[served]['title'])!r} is "
                     f"{'under way' if served == self.current else 'over'}",
                     preparation_id=item["id"], step=served, status=entry["status"]))
-            if ids.index(served) < index or (served == self.current and underway):
+            if not unready and (
+                    ids.index(served) < index or served == self.current and underway):
                 continue
             shown = {**self.named(item["id"]), "before_step": self.named(served)}
             if entry["status"] == "started":
@@ -201,6 +204,16 @@ class _View:
                 outstanding.append({**shown, "status": "not_started",
                                     "duration_minutes": item["duration_minutes"], **waits})
         return due, outstanding, warnings
+
+    def first_use(self, item: dict, ids: list) -> str:
+        """The step that needs what the preparation ``item`` heated to be hot: the first one from
+        ``before_step`` on that heats the same thing and was not skipped, else ``before_step``.
+        """
+        heated, served = states.heated_by(item, self.plan), item["before_step"]
+        return next((ident for ident in ids[ids.index(served):]
+                     if "temperature_c" in self.original[ident]["settings"]
+                     and states.heated_by(self.original[ident], self.plan) & heated
+                     and self.state["steps"][ident]["status"] != "skipped"), served)
 
     def waits(self, item: dict, ids: list) -> dict | None:
         """What an open preparation still waits for; ``None`` if it is due."""

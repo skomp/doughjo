@@ -619,6 +619,95 @@ class ReadinessTest(HeatCase):
         self.assertIsNone(self.ready())
 
 
+class FirstUseTest(HeatCase):
+    """The oven is to be hot before "boil", which does not use it; "bake" is the first that does."""
+
+    def setUp(self):
+        super().setUp()
+        self.before_boil()
+
+    def before_boil(self, version="0.3.0", **more):
+        self.changed(lambda w: w["preparations"][1].update(before_step="boil", **more), version)
+        self.begin()
+
+    def unready(self, kind="done", name="oven"):
+        """Say during "prove" that it is done, and that it was off since."""
+        self.over("prepare")
+        self.oven(kind)
+        self.tell("deviation_reported", data={
+            "statement": "x", "heat": {"equipment": name, "off": True}})
+        self.heat(220, name)
+
+    def said(self):
+        """``(step of the warning, code in the list)``, each ``None`` if it is not there."""
+        seen = self.see()
+        steps = [w["values"]["step"] for w in seen["warnings"] if w["code"] == "readiness_unknown"]
+        listed = [p["ready_reason_code"] for p in seen["preparations_outstanding"]
+                  if p["id"] == "heat-oven" and "ready_reason_code" in p]
+        self.assertLessEqual(max(len(steps), len(listed)), 1)
+        return next(iter(steps), None), next(iter(listed), None)
+
+    def test_it_is_said_until_the_first_use_is_over(self):
+        for kind in ("done", "started"):
+            with self.subTest(kind=kind):
+                self.unready(kind)
+                self.assertEqual(self.said(), (None, "switched_off"))
+                for step_id in ("prove", "boil"):  # "boil" and then "bake" are under way
+                    self.over(step_id)
+                    self.assertEqual(self.said(), ("bake", "switched_off"))
+                self.over("bake")
+                self.assertEqual(self.said(), (None, None))
+                self.tell("step_reopened", "bake", data={"reason": "x"})
+                self.assertEqual(self.said(), ("bake", "switched_off"))
+                self.oven("done")
+                self.assertEqual(self.said(), (None, None))
+                self.tell("abandoned")
+                self.begin()
+
+    def test_a_skipped_use_uses_nothing(self):
+        self.unready()
+        self.over("prove", "boil")
+        self.tell("step_skipped", "bake", data={"reason": "x"})
+        self.assertEqual(self.said(), ("cool", "switched_off"))
+        self.tell("step_reopened", "bake", data={"reason": "x"})
+        self.assertEqual(self.said(), ("bake", "switched_off"))
+
+    def test_reconciled(self):
+        self.unready()
+        self.tell("reconciled", "bake", data={"reason": "x"})
+        self.assertEqual(self.said(), ("bake", "switched_off"))
+        self.tell("reconciled", "cool", data={"reason": "x"})
+        self.assertEqual(self.said(), (None, None))
+
+    def test_what_no_later_step_heats(self):
+        self.tell("abandoned")
+        self.before_boil("0.4.0", equipment=["stone"])
+        self.unready(name="stone")
+        self.over("prove")
+        self.assertEqual(self.said(), ("boil", "switched_off"))
+        self.over("boil")
+        self.assertEqual(self.said(), (None, None))
+
+    def test_a_use_before_it_is_to_be_ready_does_not_count(self):
+        self.tell("abandoned")
+        self.changed(lambda w: (w["preparations"][1].update(before_step="boil"),
+                                w["steps"][1].update(equipment=["oven"],
+                                                     settings={"temperature_c": 40})), "0.4.0")
+        self.begin()
+        self.unready()
+        self.over("prove")
+        self.assertEqual(self.said(), ("bake", "switched_off"))
+
+    def test_a_step_that_uses_it_without_a_temperature(self):
+        self.tell("abandoned")
+        self.changed(lambda w: (w["preparations"][1].update(before_step="boil"),
+                                w["steps"][3].update(settings={})), "0.4.0")
+        self.begin()
+        self.unready()
+        self.over("prove", "boil")
+        self.assertEqual(self.said(), ("cool", "switched_off"))
+
+
 class AnyOrderTest(HeatCase):
     """Records in any order beside a model of the five rules, which knows no time at all."""
 

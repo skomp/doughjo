@@ -1,5 +1,5 @@
 ---
-description: Explain why something in baking works as it does, from the knowledge of the installed Doughjo bundle. Use for a "why" or "how do I tell" question about the person's bake with Doughjo.
+description: Explain why something in baking works as it does, from the knowledge of the installed Doughjo bundle. Use when the person asks why, or how to tell, about their bake ("Why does it have to rest?", "Woran sehe ich, dass es fertig ist?"). Only for baking with a bundle that is there. A wish to learn to make a product belongs to doughjo:start.
 argument-hint: "[your question]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo calc *)
 ---
@@ -15,7 +15,7 @@ This changes nothing: no record, no profile, no plan.
    `doughjo bundle read --run RUN bundle.json`. Else take the selected one: `doughjo workspace show`,
    then `doughjo bundle read BUNDLE bundle.json`. Choose the one or two `knowledge` files that fit the
    question, by name, and read those only, in the same way. No bundle: say that you have
-   no checked knowledge here, and point to `/doughjo:setup`.
+   no checked knowledge here, offer to set one up, and go on with `/doughjo:setup` when they agree.
 2. Answer in a few sentences: the answer first, then why, then what the person can see or try
    themselves. Use their own bake as the example if there is one.
 3. Say where it comes from and how sure the file is of it: a source it names, a rule of thumb, or a

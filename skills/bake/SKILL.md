@@ -1,5 +1,5 @@
 ---
-description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("let's go", "los geht's") or reports on a Doughjo bake that is going on. Not for other work.
+description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's go", "Los geht's") or reports on a Doughjo bake that is going on ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
 argument-hint: "[what just happened]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
@@ -23,7 +23,8 @@ Danger first, before any command. Then send again what could not be recorded, th
 ## Start
 
 1. `doughjo plan list` has the newest first, says which are `approved`, and in `runs` which have been
-   used. None is approved: `/doughjo:plan` comes first. More than one could be meant: ask which.
+   used. None is approved: say so, and go on with `/doughjo:plan` first. More than one could be
+   meant: ask which.
 2. Read the instructions of the plan's bundle for the time of the bake, with
    `doughjo bundle read --plan PLAN` as the contract says, and `doughjo profile get` for what each thing
    can stand.

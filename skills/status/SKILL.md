@@ -1,5 +1,5 @@
 ---
-description: Show where a Doughjo bake stands, without changing anything. Use when the person asks how far their bake is or what is due.
+description: Show where a Doughjo bake stands, without changing anything. Use when the person asks how far their bake is or what is due ("How long does it still need?", "Wie weit ist mein Gebäck?"). Only for baking with Doughjo, not for the state of other work.
 allowed-tools: Bash(doughjo guide *), Bash(doughjo run status *), Bash(doughjo workspace show)
 ---
 
@@ -20,8 +20,8 @@ This only reads. Record nothing here, not even a resume.
 - what is missing or uncertain.
 
 A warning about heat above a limit comes first, with the way back. So does `heat_left_on`: the run is
-over, but by the record something is still on. Ask whether it is off; `/doughjo:resume` records the
-answer. Leave out what is empty.
+over, but by the record something is still on. Ask whether it is off. If it is, go on with
+`/doughjo:resume`, which records it. Leave out what is empty.
 
 If the person reports something new in the same message, say where it stands and go on with
 `/doughjo:bake`.

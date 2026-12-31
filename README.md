@@ -22,7 +22,9 @@ not been baked yet.
 
 ## What it is not
 
-- not a recipe generator. It coaches what an installed bundle covers, at present Brötchen only
+- not a recipe generator. It coaches what an installed bundle covers, at present Brötchen only.
+  For something else it says so and offers to develop a bundle together with you, see
+  [below](#something-else-than-brötchen)
 - not a timer or a sensor. It cannot see your kitchen or remind you: set a timer yourself
 - not a food safety authority. It passes on what a bundle says and cannot check your kitchen
 
@@ -45,8 +47,8 @@ how much you have left, and it cannot prevent this.
 - Set your own timers. If the coach falls silent, go on from your notes. If you cannot, switch the
   oven off.
 
-What was recorded stays on your computer. Once Claude answers again, `/doughjo:resume` picks up the
-bake. What happened in between is missing until you tell it.
+What was recorded stays on your computer. Once Claude answers again, say that you are back
+(`/doughjo:resume`), and it picks up the bake. What happened in between is missing until you tell it.
 
 ## Who it is for
 
@@ -117,19 +119,32 @@ Both ways have been tried on Linux. The conversations with the coach that were t
    claude
    ```
 
-2. `/doughjo:setup` sets up the folder, lets you choose a bundle and asks a few questions. Before it
-   installs the bundle, it shows where it comes from and asks whether you trust that source.
-3. `/doughjo:plan` makes the plan. Read it, ask, change it, then say yes.
+2. Say what you want, in your own words: "I want to learn to bake Brötchen". Doughjo shows what it has
+   for that. When you have chosen, it sets up the folder and asks a few questions. Before it installs
+   the bundle, it shows where it comes from and asks whether you trust that source.
+3. "Let's plan the first bake." Read the plan, ask, change it, then say yes.
 4. Look at `/usage`, and take the kitchen sheet in case
    [the assistant stops](#your-assistant-can-stop-in-the-middle-of-a-bake).
-   Then `/doughjo:bake` starts. From then on, just say what you have done.
-5. When the last step is done, the coach ends the bake. Then comes `/doughjo:review`, with cooled rolls.
+   Then say "Let's go". From then on, just say what you have done.
+5. When the last step is done, the coach ends the bake. Once the rolls have cooled, say how they turned
+   out.
 
-If you come back later: `/doughjo:resume`. All commands are in the [user guide](docs/user-guide.md).
+If you come back later: "I'm back, where were we with the bake?"
+
+You never have to type a command, but each of these has one as a shortcut: `/doughjo:start`,
+`/doughjo:setup`, `/doughjo:plan`, `/doughjo:bake`, `/doughjo:review` and `/doughjo:resume`. If Claude
+does not take your sentence as one for Doughjo, use the command. All of them are in the
+[user guide](docs/user-guide.md).
 
 Claude Code asks before it runs a command that writes something. The user guide shows how to allow
-the note-taking, so that you do not need to do that with dough on your hands. `/doughjo:setup` offers
-it too.
+the note-taking, so that you do not need to do that with dough on your hands. The coach offers
+it too when it sets up the folder.
+
+### Something else than Brötchen
+
+If no bundle in your catalogues fits your wish, Doughjo says so and offers to develop one together with
+you. That needs a separate plugin, `doughjo-authoring`, which has not been published yet. Without it,
+Doughjo stops there. It does not make up a recipe instead.
 
 ## Where your data is
 

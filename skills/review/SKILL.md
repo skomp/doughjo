@@ -1,7 +1,6 @@
 ---
-description: Judge a finished Doughjo bake against what you wanted, and choose one change for next time.
+description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when they tell how a bake turned out or want to judge it ("They came out too soft", "Lass uns das Ergebnis bewerten"). Only for the results of baking with Doughjo, never for reviewing code, texts or other work.
 argument-hint: "[first impression]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo run heat *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
 
@@ -95,7 +94,8 @@ and step is not used here.
    JSON
    ```
 
-11. The next plan is `/doughjo:plan`. The recipe itself is not changed by a review.
+11. Offer to plan the next bake, and go on with `/doughjo:plan` when they agree. The recipe itself is
+    not changed by a review.
 
 Later impressions and pictures can be added at any time, with `run note` or
 `doughjo run attach RUN 'FILE'`.

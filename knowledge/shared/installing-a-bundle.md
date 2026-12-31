@@ -3,10 +3,10 @@
 A bundle holds everything for one product: recipes, steps, knowledge and questions. It is text, not
 a program. Still, the coach follows it, so its source must be trusted.
 
-1. `doughjo bundle list` shows what is here already. Exit 3: no workspace, so start with
-   `/doughjo:setup`.
+1. `doughjo bundle list` shows what is here already. Exit 3: no workspace, so go on with
+   `/doughjo:setup` first.
 2. `doughjo catalog discover` if it is not known yet what is on offer. Let the person choose, even
-   if there is only one.
+   if there is only one. Nothing fits their wish: do what `doughjo guide no-matching-bundle` says.
 3. `doughjo bundle inspect BUNDLE`. Exit 4: several catalogues list it. Show their sources, let the
    person choose, and add `--catalog CATALOG` here and in point 5.
 4. Show the person:
@@ -24,8 +24,8 @@ a program. Still, the coach follows it, so its source must be trusted.
    doughjo bundle install BUNDLE --trust-source 'SOURCE'
    ```
 
-6. `doughjo bundle select BUNDLE`. Then go on with the profile: `/doughjo:setup`, or the next point
-   if you came from there.
+6. `doughjo bundle select BUNDLE`. Then go on with the profile: with `/doughjo:setup`, or with its next
+   point if you came from there.
 
 If they do not trust it, install nothing and leave it at that.
 

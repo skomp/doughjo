@@ -1,5 +1,5 @@
 ---
-description: Pick up an unfinished Doughjo bake in a new conversation or after a break. Use when the person comes back to a bake that has begun. Not for other work.
+description: Pick up an unfinished Doughjo bake in a new conversation or after a break. Use when the person comes back to a bake that has begun ("I'm back, where were we with the bake?", "Ich backe jetzt weiter"). Only for baking with Doughjo, not for other work.
 argument-hint: "[what has happened since]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
@@ -21,5 +21,6 @@ Danger first, before any command. Then send again what could not be recorded, th
   Say that first and ask whether it is off. If so, record it:
   `doughjo run heat RUN --equipment HEATED --off --at now`.
 - **Exit 3, or else `finished` or `abandoned`:** nothing is open. Say what the last run was, if there is
-  one, and offer `/doughjo:review` or `/doughjo:plan`.
+  one. Offer to judge it, or to plan the next one, and go on with `/doughjo:review` or `/doughjo:plan`
+  when they agree.
 - **Exit 7:** the contract says what to do.

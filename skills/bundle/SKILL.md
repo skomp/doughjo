@@ -1,7 +1,6 @@
 ---
-description: Look at, install, update or select a Doughjo bundle, after showing where it comes from.
+description: Look at, install, update or select a baking bundle for Doughjo, after showing where it comes from. Use when the person wants to install, update or change a bundle ("Is there a newer version of the bundle?", "Installiere das Bundle"). Only for baking bundles of Doughjo, never for software bundles or packages.
 argument-hint: "[name of the bundle]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo bundle list), Bash(doughjo bundle inspect *), Bash(doughjo catalog discover --offline)
 ---
 

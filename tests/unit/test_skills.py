@@ -23,12 +23,10 @@ from doughjo.errors import EXIT_STATUS, DoughjoError
 from tests import ROOT
 from tests.unit.test_cli import run_main
 
-NAMES = ("setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history", "learn",
-         "status", "export")
-ONLY_BY_HAND = {"setup", "catalog", "bundle", "plan", "review", "export"}
+NAMES = ("start", "setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history",
+         "learn", "status", "export")
 CONTRACT = "`doughjo guide coaching-contract`"
-KNOWN_KEYS = {"description", "argument-hint", "disable-model-invocation", "user-invocable",
-              "allowed-tools"}
+KNOWN_KEYS = {"description", "argument-hint", "user-invocable", "allowed-tools"}
 # What may run without a prompt: it neither writes a record nor uses the network.
 READING = {
     "workspace show", "profile get", "calc", "catalog list", "catalog status",
@@ -51,6 +49,7 @@ PRODUCT_EXCEPTIONS = {"doughjo"}
 SKILLS = {name: ROOT / "skills" / name / "SKILL.md" for name in NAMES}
 RECORDING = ROOT / "knowledge/shared/measurement-and-provenance.md"
 DURING = ROOT / "knowledge/shared/during-a-bake.md"
+NO_MATCH = ROOT / "knowledge/shared/no-matching-bundle.md"
 KNOWLEDGE = sorted((ROOT / "knowledge").rglob("*.md"))
 GUIDES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs" / "user-guide.md",
           ROOT / "docs" / "contributing.md"]
@@ -340,7 +339,7 @@ class CheckersTest(unittest.TestCase):
 
 
 class SkillsTest(unittest.TestCase):
-    def test_there_are_exactly_the_eleven_skills(self):
+    def test_there_are_exactly_these_skills(self):
         self.assertEqual({path.name for path in (ROOT / "skills").iterdir()}, set(NAMES))
 
     def test_frontmatter(self):
@@ -348,9 +347,39 @@ class SkillsTest(unittest.TestCase):
             with self.subTest(name):
                 head = frontmatter(path.read_text("utf-8"))
                 self.assertLessEqual(set(head), KNOWN_KEYS)
-                self.assertTrue(0 < len(head["description"]) <= 400)
-                self.assertEqual(head.get("disable-model-invocation"),
-                                 "true" if name in ONLY_BY_HAND else None)
+                self.assertNotIn("disable-model-invocation", head)
+
+    def test_every_description_says_when(self):
+        """Everyday language starts a skill, and the description is all that Claude sees of it."""
+        for name, path in SKILLS.items():
+            with self.subTest(name):
+                description = frontmatter(path.read_text("utf-8"))["description"]
+                self.assertIn("Use when", description)
+                self.assertIn("Doughjo", description)
+                self.assertLessEqual(len(description), 400)
+
+    def test_no_match_is_said_in_one_place(self):
+        for name, path in SKILLS.items():
+            text = " ".join(path.read_text("utf-8").split())
+            with self.subTest(name):
+                self.assertNotIn("not supported yet", text)
+                if name in ("start", "setup", "catalog"):
+                    self.assertIn("`doughjo guide no-matching-bundle`", text)
+
+    def test_the_guide_for_no_match_covers_every_status(self):
+        text = NO_MATCH.read_text("utf-8")
+        self.assertLessEqual({"fresh", "stale", "unavailable", "invalid", "auth_failed",
+                              "warnings"}, names_in(text))
+        self.assertIn("doughjo-authoring:create", text)
+
+    def test_looking_for_a_product_writes_nothing(self):
+        """``start`` works without a workspace and makes none."""
+        for path in (SKILLS["start"], NO_MATCH):
+            for command in commands(path.read_text("utf-8")):
+                with self.subTest(path.relative_to(ROOT), command=command):
+                    self.assertTrue(any(
+                        command.removeprefix("doughjo ").startswith(reading)
+                        for reading in READING | {"catalog discover", "catalog refresh"}))
 
     def test_what_runs_without_a_prompt(self):
         for name, path in SKILLS.items():

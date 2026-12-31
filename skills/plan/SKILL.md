@@ -1,7 +1,6 @@
 ---
-description: Plan the next bake with Doughjo, check it against the kitchen and have it approved.
+description: Plan the next bake with Doughjo, check it against the kitchen and have it approved. Use when the person wants to plan a bake with a product that is set up, or to change its recipe or plan ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Only for baking with Doughjo, never for planning software or other work.
 argument-hint: "[what you want to bake or change]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
 
@@ -12,7 +11,8 @@ its own, and follow them.
 
 ## Prepare
 
-1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: `/doughjo:setup` comes first.
+1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: go on with `/doughjo:setup` first.
+   If they wish for a product that the selected bundle is not for, go on with `/doughjo:start` instead.
    `doughjo run status`: if a run is `active` or `paused`, say so. A new plan can be written, but
    not started before that run is over.
 2. Read the bundle's instructions, all that concerns the time before the plan.
@@ -141,6 +141,7 @@ So that someone can judge it without knowing the recipe. Keep this order:
    ```
 
    Never guess how much is left. Changes agreed later are not on the sheet.
-6. Then: `/doughjo:bake` starts it, now or another day. Say what to buy or lay out before.
+6. Say what to buy or lay out before, and that the bake can start now or another day: they only have to
+   say so. When they want to start, go on with `/doughjo:bake`.
 
 Never approve on the person's behalf, start a run here, or present a plan as proven.

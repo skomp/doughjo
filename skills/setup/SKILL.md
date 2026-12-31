@@ -1,7 +1,6 @@
 ---
-description: Set up Doughjo in this folder, or bring the kitchen profile up to date. Asks a few questions, one at a time.
+description: Set up Doughjo in this folder, or bring the kitchen profile up to date, with a few questions. Use when the person wants to begin with a product Doughjo has, to change to another one, or says that something in their kitchen is new ("Set up my baking folder", "Ich habe eine neue Waage"). Only for baking with Doughjo, not for setting up software.
 argument-hint: "[what has changed]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
 ---
 
@@ -12,8 +11,8 @@ First read `doughjo guide coaching-contract` and follow it.
 Use this for a first start, for a new product and when something in the kitchen has changed. In
 that last case, skip points 2 and 3.
 
-1. `doughjo run status`. If a run is `active` or `paused`, say so and suggest `/doughjo:resume`.
-   Go on here only if the person wants to change the profile.
+1. `doughjo run status`. If a run is `active` or `paused`, say so and offer to go on with it
+   (`/doughjo:resume`). Go on here only if the person wants to change the profile.
 2. `doughjo workspace show`. Exit 3: there is none here. Tell the person which folder this is, that
    their notes would be kept in it in `.doughjo`, and ask whether that is right. If it looks like a
    software project, say so and advise a folder of its own. Find the time zone with
@@ -27,9 +26,9 @@ that last case, skip points 2 and 3.
 
    Exit 4: there is one already. Use it.
 3. If `selected_bundle` is null, or they want another product, let the person choose what they want
-   to bake. Do what `doughjo guide installing-a-bundle` says.
-   Ask even if only one is on offer. If nothing on offer fits the wish, say that it is not supported
-   yet, and do not make up a recipe.
+   to bake. Ask even if only one is on offer, but not again if they have just chosen. Do what
+   `doughjo guide installing-a-bundle` says. If nothing on offer fits the wish, do what
+   `doughjo guide no-matching-bundle` says. Setting up ends there: the next points need a bundle.
 4. `doughjo profile get`. Then read the bundle's instructions and its questions (the contract says
    where they are). Leave out what the profile answers already.
 5. Ask one question at a time, in the person's words and language. Choose by what the bundle's
@@ -65,7 +64,7 @@ that last case, skip points 2 and 3.
 8. After a first start, offer once: "During a bake, Claude Code asks you before every note I write
    down. Shall I show you what to put into its settings so that it does not?" After a yes, do what
    `doughjo guide fewer-questions` says. After a no, leave it at that.
-9. The next step is `/doughjo:plan`.
+9. Offer to plan the bake now, and go on with `/doughjo:plan` when they agree.
 
 Never:
 

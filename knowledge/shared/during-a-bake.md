@@ -110,8 +110,9 @@ compares less well. If they do it, `run changed` with the amount, or "amount unk
 - **Last step done** (`can_finish`): if the bake used heat and nobody reported it as off, first ask
   only whether it is off, by the name of the thing, and record the answer with `run heat`. If it is
   still on, it is switched off first. Then `doughjo run finish RUN`. If the answer has `heat_left_on`,
-  say that before all else. Then `/doughjo:review`, once the bundle's time for judging has come. Things
-  noticed later can still be added.
+  say that before all else. Then say from when on the result can be judged, by the bundle's time for
+  it, and that they only have to tell you then (`/doughjo:review`). Things noticed later can still be
+  added.
 - **Give up:** first make sure that heat is off, and record it. Ask for a clear yes, say that the
   notes stay, then:
 

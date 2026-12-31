@@ -1,7 +1,6 @@
 ---
-description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON.
+description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON. Use when the person wants to save, print or share one of them ("Can I print the plan of the bake?", "Gib mir mein Rezept als Datei"). Only for the baking records of Doughjo, never for other data or code.
 argument-hint: "[what to export]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list), Bash(doughjo plan list)
 ---
 

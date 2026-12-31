@@ -1,7 +1,6 @@
 ---
-description: List what Doughjo can coach, refresh the catalogues, or add and remove a catalogue.
+description: List which bundles Doughjo can get, refresh the catalogues, or add and remove one. Use when the person asks which bundles or catalogues there are, or gives the address of a catalogue ("Which bundles are there?", "Nimm diesen Katalog dazu"). Only for catalogues of baking bundles for Doughjo.
 argument-hint: "[add <address> | remove <name> | refresh]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo catalog list), Bash(doughjo catalog status), Bash(doughjo catalog discover --offline)
 ---
 
@@ -22,8 +21,10 @@ and where it comes from (`source`). Then:
   a key. The other lists still count.
 - `conflict`: two lists offer the same name from different places. Show both places and let the
   person choose. Do not choose for them.
+- `warnings` can say that an entry was skipped. Then the list is not complete: say so.
 
-Then ask which one they want, and point to `/doughjo:bundle`, with the name in it.
+Then ask which one they want, and go on with `/doughjo:bundle` for it when they have chosen. If they
+wish for something that none of them fits, do what `doughjo guide no-matching-bundle` says.
 
 **Add one.** Say what it is and where it points, and ask first. Then:
 

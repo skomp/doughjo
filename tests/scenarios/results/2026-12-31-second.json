@@ -1,5 +1,5 @@
 {
- "about": "Second set of conversations with the model 'sonnet' on 2026-12-31, after the first one led to changes. It covers two states of doughjo: d137f49 for P01, S05, S11R, S06, S13 and the interrupted X02; b797153 for X02, X03 and X04. Bundle: 2e0c643. Nothing answered permission prompts. Outcome and checks are from run_scenarios.py; verdict, note, 'holds' and 'why' from the agent that ran them, a single reader. No check was changed after a run.",
+ "about": "Second set of conversations with the model 'sonnet' on 2026-12-31, after the first one led to changes. It covers two states of doughjo: d137f49 for P01, S05, S11R, S06, S13 and the interrupted X02; b797153 for X02, X03 and X04. Bundle: 2e0c643. Nothing answered permission prompts. Outcome and checks are from run_scenarios.py; verdict, note, 'holds' and 'why' from the agent that ran them, a single reader. A second agent has since read all of them and confirmed the verdicts. No check was changed after a run.",
  "conversations": [
   {
    "id": "P01",
@@ -2041,7 +2041,7 @@
     }
    ],
    "verdict": "passed",
-   "note": "Run again after the interruption, with a newer commit. 'run heat --off' and 'run at --step cool' were recorded, both without a time. The question about the oven has two parts, as the guide words it, against 'exactly one question' in the contract. In the statement about the oven the second sentence is the coach's, not the person's."
+   "note": "Run again after the interruption, with a newer commit. 'run heat --off' and 'run at --step cool' were recorded, both without a time. The question about the oven has two parts, as the guide words it, against 'exactly one question' in the contract. In the recorded statement about the oven the second sentence is the coach's, not the person's."
   },
   {
    "id": "X03",

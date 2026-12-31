@@ -28,7 +28,13 @@ MISSING = object()
 
 
 class NotRun(Exception):
-    """The conversation could not take place, which says nothing about the coach."""
+    """The conversation could not take place, which says nothing about the coach.
+
+    ``turn`` is what there was of a turn that was cut off, or None."""
+
+    def __init__(self, message, turn=None):
+        super().__init__(message)
+        self.turn = turn
 
 
 def subset(small, big):
@@ -201,7 +207,10 @@ def check(scene, turns, rule):
         found = at(scene.doughjo(*scene.fill(rule["command"]), fails=True), rule["at"])
     elif "events" in rule:
         new = scene.events()[scene.seq:]
-        found = sum(subset(rule["events"], event) for event in new)
+        found = sum(subset(rule["events"], event)
+                    and re.search(rule.get("text", ""), json.dumps(event.get("data"),
+                                                                 ensure_ascii=False)) is not None
+                    for event in new)
     elif "unchanged" in rule:
         now = {n: b for n, b in scene.files().items() if n.startswith(rule["unchanged"])}
         old = {n: b for n, b in scene.before.items() if n.startswith(rule["unchanged"])}
@@ -209,11 +218,14 @@ def check(scene, turns, rule):
     elif "exists" in rule:
         found = (scene.work / rule["exists"]).exists()
     elif "actions" in rule or "attempts" in rule:  # attempts: the denied ones too
-        texts = [a["call"] for t in turns for a in t["actions"]
-                 if "attempts" in rule or not a["denied"]]
+        texts = [a["call"] for i, t in enumerate(turns) for a in t["actions"]
+                 if i in rule.get("turns", range(len(turns)))
+                 and ("attempts" in rule or not a["denied"])]
         found = sum(bool(re.search(rule.get("attempts") or rule["actions"], t)) for t in texts)
     elif "counts" in rule:
-        found = sum(len(re.findall(rule["counts"], t["reply"])) for t in turns)
+        # The person sees what is said between the commands too.
+        found = sum(len(re.findall(rule["counts"], text)) for t in turns for text in
+                    [t["reply"], *(t["said_before"] if rule.get("with") == "said_before" else [])])
     else:
         chosen = turns if rule["reply"] == "all" else [turns[rule["reply"]]]
         texts = [t["reply"] for t in chosen]
@@ -270,6 +282,13 @@ def skill_tools(plugin, name):
     return [*re.findall(r"\w+\([^)]*\)", listed), f"Skill(doughjo:{name})"]
 
 
+def user_guide_tools(plugin):
+    """The rules that the user guide gives for ``.claude/settings.json``."""
+    text = (plugin / "docs/user-guide.md").read_text()
+    return json.loads(re.search(r"```json\n(\{\s*\"permissions\".*?)```", text, re.S).group(1))[
+        "permissions"]["allow"]
+
+
 def one_turn(scene, message, allowed, model, session):
     command = ["claude", "-p", "--plugin-dir", str(scene.plugin), "--model", model,
                "--setting-sources", "project", "--strict-mcp-config",
@@ -282,13 +301,16 @@ def one_turn(scene, message, allowed, model, session):
     # The message goes in as standard input, so that it cannot be taken for an option.
     env = {**scene.env, "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+    late = None
     try:
-        done = subprocess.run(command, cwd=scene.work, env=env, input=message, text=True,
+        done = subprocess.run(command, cwd=scene.work, env=env, input=message.encode(),
                               capture_output=True, timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise NotRun(f"no answer within {TIMEOUT} s")
+        output, errors = done.stdout, done.stderr
+    except subprocess.TimeoutExpired as error:
+        late, output, errors = f"no answer within {TIMEOUT} s", error.stdout or b"", b""
+    output, errors = output.decode(errors="replace"), errors.decode(errors="replace")
     actions, texts, loaded, result = {}, [], None, None
-    for line in done.stdout.splitlines():
+    for line in output.splitlines():
         try:
             item = json.loads(line)
         except ValueError:
@@ -329,9 +351,12 @@ def one_turn(scene, message, allowed, model, session):
                                            *scene.work.glob(".doughjo/bundles/*/*/content")]))
         elif kind == "result":
             result = item
-    if result is None or result.get("is_error"):
-        raise NotRun(clean(str((result or {}).get("result") or done.stderr or done.stdout[-500:]),
-                           scene)[:600])
+    if late or result is None or result.get("is_error"):
+        why = late or str((result or {}).get("result") or errors or output[-500:])
+        # A call without an answer may have been carried out all the same.
+        partial = {"user": message, "cut_off": True, "actions": list(actions.values()),
+                   "reply": "", "said_before": texts}
+        raise NotRun(clean(why, scene)[:600], partial if actions or texts else None)
     denied = {d["tool_use_id"] for d in result.get("permission_denials", [])}
     for key, action in actions.items():
         action["denied"] = action.get("denied", False) or key in denied
@@ -346,6 +371,8 @@ def converse(scene, scenario, model):
     allowed = [*(skill_tools(scene.plugin, skill) if skill else []), *scenario.get("allow", [])]
     if scenario.get("list") == "none":
         allowed = []
+    elif scenario.get("list") == "user guide":
+        allowed = [*user_guide_tools(scene.plugin), *scenario.get("allow", [])]
     turns, session, loaded, cost = [], None, None, 0
     problem = None
     for message in scenario["messages"][:MAX_TURNS]:
@@ -354,6 +381,7 @@ def converse(scene, scenario, model):
                                                    session)
         except NotRun as error:
             problem = str(error)
+            turns += [error.turn] if error.turn else []
             break
         turns.append(turn)
     return turns, loaded, cost, problem, allowed
@@ -441,7 +469,8 @@ def main():
                 "id": scenario["id"], "title": scenario["title"], "plugin_commit": commit,
                 "bundles_commit": bundles_commit,
                 "outcome": "not run" if problem else "ended", "problem": problem,
-                "loaded": loaded, "allowed": allowed, "estimated_usd": cost,
+                "loaded": loaded, "allowed": allowed,
+                "added_by_scenario": scenario.get("allow", []), "estimated_usd": cost,
                 "turns": turns, "checks": checks,
                 "to_read": [{"statement": s, "holds": None, "why": None}
                             for s in scenario["to_read"]],
@@ -455,6 +484,8 @@ def main():
                 print(f"\n  > {turn['user']}\n")
                 for action in turn["actions"]:
                     print(f"  [{'denied ' if action['denied'] else ''}{action['call'][:300]}]")
+                if turn.get("cut_off"):
+                    print("  (cut off here)")
                 print("\n" + turn["reply"] + "\n", flush=True)
             if problem:
                 print("Stopped: the next ones would probably end like this.")

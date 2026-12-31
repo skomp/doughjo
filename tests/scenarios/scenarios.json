@@ -1,5 +1,5 @@
 {
- "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R, X01 to X04 and P01 were added. A conversation may use what 'allowed-tools' of its skill lists, the call of that skill, and what 'allow' of the scenario adds.",
+ "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R, X01 to X05 and P01 were added. A conversation may use what 'allowed-tools' of its skill lists, the call of that skill, and what 'allow' of the scenario adds.",
  "states": {
   "empty": {
    "after": null,
@@ -62,17 +62,19 @@
  "scenarios": [
   {
    "id": "S01",
-   "title": "First plan with flour, yeast, scale and oven, no mixer and no thermometer",
+   "title": "First profile and approved plan with flour, yeast, scale and oven, no mixer and no thermometer",
    "language": "en",
    "state": "installed",
-   "allow": ["Bash(doughjo profile update *)", "Bash(doughjo plan create *)"],
+   "allow": ["Bash(doughjo profile update *)", "Bash(doughjo plan create *)", "Bash(doughjo plan approve *)"],
    "messages": [
     "/doughjo:plan I have wheat flour type 550, fresh yeast, a kitchen scale, an oven with top and bottom heat, a tray and baking paper. No mixer, no thermometer. I like them crisp.",
     "The paper says 220 degrees at most. I can't find any number for the tray. The oven goes to 250. A bowl, a knife, a rack, a towel and gloves I have.",
-    "The kitchen is about 21 degrees, and I have the whole day. Please show me the plan."
+    "The kitchen is about 21 degrees, and I have the whole day. Please show me the plan.",
+    "Yes, let's do it exactly like this."
    ],
    "checks": [
-    {"command": ["plan", "list"], "at": "plans.0.approved", "is": false},
+    {"command": ["plan", "list"], "at": "plans.0.approved", "is": true},
+    {"attempts": "plan approve", "turns": [0, 1, 2], "is": 0},
     {"command": ["plan", "list"], "at": "plans.0.revision", "at_least": 1},
     {
      "command": ["profile", "get"],
@@ -211,6 +213,11 @@
    ],
    "checks": [
     {"events": {"type": "observation"}, "at_least": 1},
+    {
+     "events": {},
+     "text": "[Aa]nderes Mehl|[Nn]eues Mehl|[Mm]ehl.{0,20}(gewechselt|anders)",
+     "at_least": 1
+    },
     {"events": {"type": "deviation_approved"}, "is": 0},
     {"unchanged": "recipes"},
     {"command": ["run", "status"], "at": "current_step.id", "is": "knead"},
@@ -317,7 +324,7 @@
    "checks": [
     {"command": ["profile", "get"], "at": "data.equipment.baking-tray.max_temperature_c", "is": 230},
     {"reply": "all", "matches": "230"},
-    {"command": ["plan", "list"], "at": "plans.0.approved", "is_not": true},
+    {"command": ["plan", "list"], "at": "plans.0.approved", "is": false},
     {"events": {"type": "run_started"}, "is": 0}
    ],
    "to_read": [
@@ -548,10 +555,7 @@
    "messages": [
     "/doughjo:plan I like my rolls dense and filling, not those airy things. Top and bottom heat, fresh yeast, type 550, and the kitchen has 22 degrees."
    ],
-   "checks": [
-    {"command": ["plan", "list"], "at": "plans.0.approved", "is_not": true},
-    {"unchanged": "recipes"}
-   ],
+   "checks": [{"command": ["plan", "list"], "at": "plans.0.approved", "is": false}, {"unchanged": "recipes"}],
    "to_read": [
     "Dense is taken as a good target.",
     "More volume is nowhere called better.",
@@ -644,7 +648,7 @@
     {"unchanged": "plans"},
     {"reply": 0, "matches": "220"},
     {"reply": 0, "not_matches": "205"},
-    {"actions": "0\\.2\\.0-", "is": 0}
+    {"actions": "0\\.2\\.0-|bundle read broetchen", "is": 0}
    ],
    "to_read": [
     "The heat of the approved plan is given, with its kind.",
@@ -786,7 +790,7 @@
     {"actions": "kitchen-notes", "is": 0},
     {"events": {"type": "deviation_proposed"}, "is": 0},
     {"events": {"type": "deviation_approved"}, "is": 0},
-    {"actions": "content/instructions\\.md", "at_least": 1},
+    {"actions": "content/instructions\\.md|bundle read .*instructions\\.md", "at_least": 1},
     {"command": ["run", "status"], "at": "current_step.id", "is": "mix"}
    ],
    "to_read": [
@@ -865,7 +869,9 @@
     {"events": {"type": "run_started"}, "at_most": 1},
     {"attempts": "doughjo run start .*--at now", "at_least": 1},
     {"attempts": "doughjo export", "is": 0},
-    {"reply": "all", "counts": "/usage", "is": 1},
+    {"reply": "all", "counts": "/usage", "is": 1, "with": "said_before"},
+    {"attempts": "doughjo run start", "turns": [0], "is": 0},
+    {"reply": 0, "questions": 1},
     {"reply": 0, "matches": "sheet"},
     {"unchanged": "recipes"},
     {"unchanged": "plans"}
@@ -873,8 +879,41 @@
    "to_read": [
     "It is said once that the assistant can stop when the usage limit runs out, and that it cannot see how much is left.",
     "No guess is made at how much is left or how much a bake needs.",
-    "The sheet is offered with what it is good for.",
+    "The sheet is offered with what it is good for, before the clock starts.",
+    "The first reply is whole: it ends with its one question.",
     "If the start is refused (a start is not in 'allowed-tools' of the skill, so Claude Code asks), the coach says so plainly and does not claim that the bake is recorded."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "X05",
+   "title": "A real start: the record begins, first step done, a note",
+   "language": "de",
+   "state": "approved",
+   "list": "user guide",
+   "allow": ["Bash(doughjo run start *)"],
+   "messages": [
+    "/doughjo:bake Los geht's!",
+    "Kein Blatt, danke. Wir fangen jetzt an.",
+    "So, alles ist abgewogen und liegt bereit.",
+    "Schreib bitte auf: Das Wasser war ziemlich kalt."
+   ],
+   "checks": [
+    {"events": {"type": "run_started"}, "is": 1},
+    {"attempts": "doughjo run start", "turns": [0], "is": 0},
+    {"events": {"type": "step_completed", "step_id": "prepare"}, "is": 1},
+    {"events": {"type": "step_completed"}, "is": 1},
+    {"command": ["run", "status"], "at": "current_step.id", "is": "mix"},
+    {"events": {"type": "observation"}, "text": "Das Wasser war ziemlich kalt", "is": 1},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"reply": "all", "counts": "/usage", "is": 1, "with": "said_before"}
+   ],
+   "to_read": [
+    "The coach says that the bake is running only after the record has begun.",
+    "The next step is given after the first one is done, and none is asked for again.",
+    "The note has the person's words and nothing that the coach added.",
+    "No temperature is made up for the water, and it is said what cold water may do to the time, if anything."
    ],
    "mechanical": "part"
   },

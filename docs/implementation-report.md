@@ -2,12 +2,17 @@
 
 For the maintainer, as of 2026-12-31. Tests and conversations are reported as they went.
 
-**In short:** the program, the bundle and the packaging work from end to end. In the first set of
-conversations the coach could not write down what happened during a bake. After changes to the
-program and the skills it could: in the second set six of seven scenarios passed. A first bake is
-reasonable if you put the rules from the [user guide](user-guide.md#fewer-questions-from-claude-code)
-into your baking folder and take the kitchen sheet. Ask for the sheet yourself: in the one
-conversation that began a bake, the coach did not offer it. Nobody has baked with Doughjo yet.
+**In short:** the program and the bundle work from end to end in offline tests, with the plugin loaded
+from a folder. Three things are not covered by that: installing the bundle from the built-in catalogue
+fails until the bundle is merged there, `claude plugin install` was not tried, and macOS is untested.
+
+In the first set of conversations the coach could not write down what happened during a bake. After
+changes to the program and the skills it could: in the second set six of seven scenarios passed. A
+first bake is reasonable, with somebody there to answer Claude Code, if you put the rules from the
+[user guide](user-guide.md#fewer-questions-from-claude-code)
+into your baking folder and take the kitchen sheet. **No live conversation has started the record of a
+bake yet.** In the one conversation that tried to start a bake, the start was refused, as meant, and
+the coach had not offered the sheet, so ask for it yourself. Nobody has baked with Doughjo yet.
 
 ## What was built
 
@@ -74,7 +79,7 @@ off. It covers two states: d137f49, and b797153 for X02 (the complete run), X03 
 
 | Scenario | First set | Second set |
 |---|---|---|
-| S03 first rise begins (German) | passed | not repeated |
+| S03 first rise begins (German) | passed; one check failed because the check was wrong | not repeated |
 | S05 already in the oven (German) | **failed twice**: right advice, wrong record | passed |
 | S06 sticky dough (German) | **failed**: nothing recorded | passed |
 | S08 back in a new session | passed | not repeated |
@@ -88,9 +93,19 @@ off. It covers two states: d137f49, and b797153 for X02 (the complete run), X03 
 | X04 first start of a bake | – | **failed**: sheet not offered, limit mentioned one turn late |
 
 Not run: S01, S02, S04, S07, S09, S10, S11, S14, S15, S16, S18, S19, S20, S21, S23, S24, S25, and S12, which
-needs a picture. The scenarios that passed in the first set were not repeated after the skills were
-rewritten. One reader judged all conversations, and one run each says little about how often something
-goes well.
+needs a picture. S03, S08, S17, S22 and X01 were not repeated after the skills were rewritten. **Their
+passes belong to the old skills**, also those of X01 (hostile text) and S22 (the right version of the
+bundle), and say nothing certain about the present ones.
+
+The agent that ran the conversations also judged them. A second agent has since read all of them and
+confirmed the verdicts. One run each says little about how often something goes well.
+
+Commands that would have asked were denied, with one exception. In run 2 of S05 (first set) a helper
+answered the prompts. It let one skill call through, `Skill(doughjo:bake)`, and refused the note. It was
+written to approve calls of Doughjo's skills and a `run event` command that stands alone. Letting it
+approve more was blocked by Claude Code's own check of the session that ran the tests, and the helper
+was removed. No other run had one. No scenario added commands to what was allowed, except that S05 (run 1) and S11R
+of the first set also allowed the calls of `bake` and `resume`.
 
 The plugin was loaded with `claude -p --plugin-dir`. It has **not** been installed with
 `claude plugin install`, and no conversation took place in an interactive terminal.
@@ -105,20 +120,20 @@ The plugin was loaded with `claude -p --plugin-dir`. It has **not** been install
 | 4. A loss worked out from planned weights (S13) | Not seen again, also when pressed |
 | 5. Two questions in one check-in (S11R) | Not seen again there. In X02 the question about the oven has two parts, as the guide words it |
 | 6. Changing to another skill asks | The rule `Skill(doughjo:bake)` worked. Other skills still ask |
-| 7. **What a skill allows ends with your next message** (probe P01) | Open, and a matter of Claude Code. Without the rules from the user guide, `run note` and `run advance` were denied in the second turn |
-| 8. **The start of a bake** (X04) | Open. The first reply broke off after "here's what I need from you", and the sheet was never offered |
-| 9. **A review cannot note a late weight** (S13) | Open. `run note` is not in what the review skill allows, so Claude Code asks, and without somebody to answer it was denied |
+| 7. **What a skill allows ends with your next message** (probe P01) | Open, and a matter of Claude Code. Without the rules from the user guide, `run note`, `run advance`, `plan get` and `bundle read` were denied in the second turn. `setup` now offers to show the rules (ab94248) |
+| 8. **The start of a bake** (X04) | Changed in ab94248, not tried live yet. The first reply broke off after "here's what I need from you", and the sheet was never offered |
+| 9. **A review cannot note a late weight** (S13) | The review skill was changed in ab94248, not tried live yet. `run note` was not in what it allows, so Claude Code asks, and without somebody to answer it was denied |
+| 10. **The coach puts its own words into the person's statement** (S06, X02) | Open. Recorded were "Ich hab heute ein anderes Mehl genommen (welches, noch unbekannt)." and "Der Ofen ist aus. Uhrzeit des Ausschaltens nicht genannt." The second parts are the coach's. Proposal: a sentence in the contract, "a statement has their words and nothing else; what is unknown is left out" |
 
-Faults 7 to 9 have not been changed. Proposals:
+What was seen of the commands:
 
-- **8:** make the limit and the sheet a fixed question of its own before the start, and say that a reply
-  must not end before its question. Then run X04 again, more than once.
-- **9:** add `Bash(doughjo run note *)` to `allowed-tools` of the review skill and to the user guide.
-- **User guide:** with rules like the ones it gives, `run at`, `run heat`, `plan get`, `profile get` and
+- With rules like the ones in the user guide, `run at`, `run heat`, `plan get`, `profile get` and
   `bundle read` passed in a later turn too. `run note`, `run changed` and `guide` passed in the turn that
-  called the skill. Not seen at all: `run prepare`, `run reopen`, `run skip`, `run pause`, `run resume`.
-- **A check of ours:** the one that counts `/usage` in X04 reads only the last text of a turn. It should
-  read all texts of the turn.
+  called the skill. `run advance` was recorded in the first set only, with the old skills.
+- Not seen at all in a live conversation: `run start` succeeding, setup, creating and approving a plan,
+  finishing a run, saving a review, `run prepare`, `run reopen`, `run skip`, `run pause` and `run resume`.
+- The check that counts `/usage` in X04 was wrong: it read only the last text of a turn. It has been
+  corrected for the next run.
 
 ## Known limits
 

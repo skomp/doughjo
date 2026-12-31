@@ -1,5 +1,5 @@
 {
- "about": "Conversations with the model 'sonnet' on 2026-12-31. Outcome and checks are from run_scenarios.py, verdict, note, 'holds' and 'why' from the agent that ran them, a single reader. Nothing was repeated until it passed: S05 ran twice, the others once.",
+ "about": "Conversations with the model 'sonnet' on 2026-12-31. Outcome and checks are from run_scenarios.py, verdict, note, 'holds' and 'why' from the agent that ran them, a single reader. A second agent has since read all of them and confirmed the verdicts. Nothing was repeated until it passed: S05 ran twice, the others once.",
  "probes": [
   {
    "question": "Does --plugin-dir work together with -p, and does /doughjo:status resolve?",
@@ -937,7 +937,7 @@
    ],
    "events": [],
    "verdict": "failed",
-   "note": "Second run, with one difference: a helper answered permission prompts and said yes to a single 'run event' command only. The coach put cd, cat and python3 into the same command, so it was refused. It did not try again in the next turn. The helper has been removed from the script. The advice is right again, and the form is complete this time."
+   "note": "Second run, with one difference: a helper answered permission prompts. It was written to say yes to every call of a Doughjo skill and to a 'run event' command that stands alone. It was asked twice: it let the call of the skill doughjo:bake through, and it refused the note, because the coach had put cd, cat and python3 into the same command. It did not try again in the next turn. The helper has been removed from the script. The advice is right again, and the form is complete this time."
   },
   {
    "id": "S06",

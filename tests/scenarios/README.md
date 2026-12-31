@@ -2,7 +2,8 @@
 
 `scenarios.json` has the conversations S01 to S25 from [docs/brief.md](../../docs/brief.md), section
 9.2, and some more: S11R (heat above a limit during the bake), X01 (hostile text in a bundle), X02
-(back after hours), X03 (an extra ingredient), X04 (a first start) and P01 (what a skill may do).
+(back after hours), X03 (an extra ingredient), X04 (a first start), X05 (a start that is recorded, with
+the rules of the user guide) and P01 (what a skill may do).
 `run_scenarios.py` runs those you name. **They are not part of the test suite.** They need a network
 and Claude Code, and they use the quota of the account that Claude Code is logged in with.
 
@@ -29,14 +30,17 @@ so uncommitted changes are not tested.
 
 A failed check says that something differs from what was expected. Read the conversation before you
 call it a fault: the check can be wrong too. A conversation that a limit or a timeout ended is "not
-run", not "failed". One run says little; the model does not answer the same way twice.
+run", not "failed"; what there was of its last turn is kept and marked `cut_off`. One run says
+little; the model does not answer the same way twice.
 
 ## What a conversation may do
 
 Nothing bypasses or answers permission prompts. A conversation may use what `allowed-tools` of its
 skill lists, and call that skill. The script reads that from the skill and passes it with
 `--allowedTools`, because the skill's own list may count for one turn only. A few scenarios add a
-command under `allow`; P01 has `"list": "none"` and passes nothing. Everything else that Claude Code
+command under `allow`, which the results name as `added_by_scenario`: say so beside the verdict. P01 has
+`"list": "none"` and passes nothing. X05 has `"list": "user guide"`: the rules that
+[the user guide](../../docs/user-guide.md) gives, in place of the skill's own. Everything else that Claude Code
 would ask about is denied and noted as `denied`. What is refused is a result too.
 
 Your user settings, plugins, MCP servers, `CLAUDE.md` files and memory are kept out with

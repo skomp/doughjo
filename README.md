@@ -26,6 +26,26 @@ not been baked yet.
 - not a timer or a sensor. It cannot see your kitchen or remind you: set a timer yourself
 - not a food safety authority. It passes on what a bundle says and cannot check your kitchen
 
+## Your assistant can stop in the middle of a bake
+
+**Expect this to happen.** The coach needs Claude. When your usage limit, your credit or your network
+runs out, it stops answering at once, and that can be while the oven is hot. A bake takes hours, and
+everything else you do with Claude in that time counts against the same limits. Doughjo cannot see
+how much you have left, and it cannot prevent this.
+
+**It is up to you to make sure that the assistant can work, and to finish safely without it.**
+
+- Before you start, look at `/usage` in Claude Code. If a limit is close, bake after it resets, or
+  arrange for more usage first.
+- Do not run other large tasks with Claude during the bake.
+- Before you start, note down the plan: amounts, temperatures, times and what to look for. Keep it
+  where you can read it without the computer.
+- Set your own timers. If the coach falls silent, go on from your notes. If you cannot, switch the
+  oven off.
+
+What was recorded stays on your computer. Once Claude answers again, `/doughjo:resume` picks up the
+bake. What happened in between is missing until you tell it.
+
 ## Who it is for
 
 People who want to understand why their rolls turn out as they do: beginners with a bowl, a scale and
@@ -106,7 +126,9 @@ The checkout has to stay where it is.
 2. `/doughjo:setup` sets up the folder, lets you choose a bundle and asks a few questions. Before it
    installs the bundle, it shows where it comes from and asks whether you trust that source.
 3. `/doughjo:plan` makes the plan. Read it, ask, change it, then say yes.
-4. `/doughjo:bake` starts. From then on, just say what you have done.
+4. Look at `/usage`, and note down the plan in case
+   [the assistant stops](README.md#your-assistant-can-stop-in-the-middle-of-a-bake).
+   Then `/doughjo:bake` starts. From then on, just say what you have done.
 5. When the last step is done, the coach ends the bake. Then comes `/doughjo:review`, with cooled rolls.
 
 If you come back later: `/doughjo:resume`. All commands are in the [user guide](docs/user-guide.md).

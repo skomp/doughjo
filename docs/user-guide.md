@@ -28,6 +28,9 @@ may also start when you talk about your bake.
 
 ## Good to know during a bake
 
+- **The coach can fall silent.** When your usage limit, your credit or your network runs out, it stops,
+  also while the oven is hot. Look at `/usage` before you start, and keep the plan where you can read
+  it without the computer. See [the README](../README.md#your-assistant-can-stop-in-the-middle-of-a-bake).
 - **Set a timer yourself.** The coach cannot get in touch with you.
 - **Time runs on.** Dough rises during a pause too. Say when something happened, as well as you know:
   "about ten minutes ago" is fine, and so is "no idea".

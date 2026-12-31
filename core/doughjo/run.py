@@ -212,12 +212,16 @@ def _record(request: dict, state: dict, clock: Clock) -> dict:
 def clock_warnings(record: dict, clock: Clock, state: dict) -> list:
     """What became of a time or a step that could not be recorded as it was meant."""
     said = []
-    if record.get("time_given") and not clock.wrong and contradicts(clock, state):
+    steps = [step_id for step_id, value in record["data"].get("times", {}).items()
+             if "time_given" in value]
+    if ("time_given" in record or steps) and not clock.wrong and contradicts(clock, state):
         last = states.latest_known(state)["occurred_at"]
+        lost = ["of this record"] if "time_given" in record else []
+        lost += [f"given for {step_id!r}" for step_id in steps]
         said.append(warning(
             "clock_contradicts", f"this computer's clock says {clock.text}, and something is "
-            f"known to have been at {last}. The time of this record is kept as unknown: ask what "
-            "time it is", now=clock.text, last_known=last))
+            f"known to have been at {last}. The time {' and the time '.join(lost)} is kept as "
+            "unknown: ask what time it is", now=clock.text, last_known=last, steps=steps))
     if record.get("late") and record["step_id"] is None and (
             "preparation_id" not in record["data"]):
         said.append(warning(

@@ -53,10 +53,12 @@ class EquipmentFindingsTest(unittest.TestCase):
 
     def test_unavailable_equipment_is_an_error(self):
         steps = [step("a", equipment=["tray"], temperature=240), step("b", equipment=["tray"])]
-        for rating in (200, unknown("not_known")):
+        missing = ("error", "equipment_unavailable", ["a", "b"])
+        # Its known rating counts all the same: it may yet turn up.
+        for rating, more in ((200, [("error", "temperature_exceeds_rating", ["a"])]), (250, []),
+                             (unknown("not_known"), [])):
             tray = {"tray": {"available": False, "max_temperature_c": rating}}
-            self.assertEqual(self.findings(tray, steps),
-                             [("error", "equipment_unavailable", ["a", "b"])])
+            self.assertEqual(self.findings(tray, steps), [missing, *more])
 
     def test_unknown_presence_and_rating_warn_once_per_item(self):
         steps = [step("a", equipment=["bowl", "tray"]),
@@ -113,10 +115,12 @@ class TitleTest(unittest.TestCase):
         tray = {"available": True, "max_temperature_c": 250}
         result = self.findings({"gloves": gloves, "tray": tray})
         self.assertEqual(found(result), [("warning", "rating_below_unheated", ["a"])])
+        absent = self.findings({"gloves": {**gloves, "available": False}, "tray": tray})
+        self.assertEqual([f["code"] for f in absent],
+                         ["equipment_unavailable", "rating_below_unheated"])
         for text in ("100 °C", "220 °C", "oven gloves", "does not get that hot"):
             self.assertIn(text, result[0]["message"])
-        for facts in ({"available": False, "max_temperature_c": 100},
-                      {"available": True, "max_temperature_c": 220},
+        for facts in ({"available": True, "max_temperature_c": 220},
                       {"available": True, "max_temperature_c": unknown("not_known")}):
             self.assertNotIn("rating_below_unheated", [
                 f["code"] for f in self.findings({"gloves": facts, "tray": tray})])

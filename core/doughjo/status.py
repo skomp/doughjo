@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import plan as plans, run as runs, state as states, timeutil
-from .deviation import equipment_now, rating_warnings
+from .deviation import equipment_now, equipment_warnings
 from .errors import DoughjoError
 from .events import out_of_range, warning
 from .workspace import Workspace, is_unknown
@@ -251,7 +251,7 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
     due, outstanding, warnings = shown.all_preparations()
     if run.unfinished:
         warnings = (runs.torn_warnings(run) + warnings
-                    + rating_warnings(run.plan, state, equipment, language))
+                    + equipment_warnings(run.plan, state, equipment, language))
         if states.is_behind(state, now):
             warnings.append(warning(
                 "clock_behind", f"this computer's clock says {now.isoformat()}, which is before "

@@ -205,52 +205,92 @@ def form(ws: Workspace, run_id: str, language: str | None = None) -> dict:
     language = plans.language_of(ws, language)
     run = _run_to_review(ws, run_id)
     plan = run.plan
-    evaluation = plan["evaluation_schema"]
     return {"run_id": run_id, "language": language,
             "target": plans._text(plan["recipe"]["goal"], language),
-            "fields": list(_asked(evaluation, evaluation.get("$defs", {}), language)),
+            "fields": _Form(plan["evaluation_schema"], language).fields(plan["evaluation_schema"]),
             "measurements": _measured(ws, run, language)}
 
 
 _ANNOTATIONS = ("title", "description")
-_LIMITS = ("minimum", "maximum", "exclusiveMinimum", "minLength", "minItems")
+_LIMITS = ("const", "minimum", "maximum", "exclusiveMinimum", "minLength", "pattern", "minItems")
+_ANYTHING = [name for name in schema._TYPES if name not in ("integer", "null")]
+MAX_FIELDS = 500
 
 
-def _asked(rules: dict, defs: dict, language: str, path: tuple = (), group=None):
-    """Each property that is not an object itself: what is required first, in that order, then
-    by name. A plan does not keep the order in which its bundle wrote them. What is required
-    of a ``group`` that is not required itself is so only if anything of it is given.
+class _Form:
+    """The fields of an evaluation schema. A definition met again inside itself is not followed
+    any further, and is asked for as the ``object`` it is.
     """
-    properties = rules.get("properties", {})
-    names = [name for name in rules.get("required", []) if name in properties]
-    for name in dict.fromkeys((*names, *sorted(properties))):
-        entry = _followed(properties[name], defs)
-        said = {key: plans._text(entry[key], language) for key in _ANNOTATIONS if key in entry}
-        said = {"title": name.replace("_", " ").capitalize(), **said}
-        at = (*path, name)
-        required = name in rules.get("required", [])
-        if entry.get("properties"):
-            yield from _asked(entry, defs, language, at, {**said, "required": required})
-            continue
-        choices = _followed(entry.get("items", entry), defs).get("enum")
-        types = entry.get("type")
+
+    def __init__(self, evaluation: dict, language: str):
+        self.language = language
+        self.defs = evaluation.get("$defs", {})
+        self.left = MAX_FIELDS
+
+    def fields(self, rules: dict, inside: frozenset = frozenset(), path: tuple = (), group=None):
+        """Each property that is not an object with properties: what is required first, in that
+        order, then by name. A plan does not keep the order in which its bundle wrote them.
+        What is required of a ``group`` that is not required itself is so only if anything of
+        it is given.
+        """
+        properties, required = rules.get("properties", {}), rules.get("required", [])
+        others = rules.get("additionalProperties", {})
+        others = others if isinstance(others, dict) else {}
+        found = []
+        for name in dict.fromkeys((*required, *sorted(properties))):
+            entry, within, again = self.followed(properties.get(name, others), inside)
+            said = {key: plans._text(entry[key], self.language)
+                    for key in _ANNOTATIONS if key in entry}
+            said = {"title": name.replace("_", " ").capitalize(), **said,
+                    "required": name in required}
+            at = (*path, name)
+            if entry.get("properties") and not again:
+                found += self.fields(entry, within, at, said)
+                continue
+            self.left -= 1
+            if self.left < 0:
+                raise invalid(f"the evaluation schema has more than {MAX_FIELDS} fields, too "
+                              "many to ask for; look at it in the bundle")
+            found.append({
+                "path": list(at), **said, **self.shape(entry, within, again),
+                "null_if_unknown": not schema.validate(None, {**entry, "$defs": self.defs}),
+                **({"group": group} if group else {})})
+        return found
+
+    def shape(self, entry: dict, inside: frozenset, again: bool = False) -> dict:
+        """What a value has to be, apart from being null."""
+        types = entry.get("type", "object" if "properties" in entry else None)
         if types is None:
-            types = sorted({_type_of(value) for value in choices or []})
+            named = entry.get("enum", [entry["const"]] if "const" in entry else None)
+            types = _ANYTHING if named is None else sorted({_type_of(value) for value in named})
         types = types if isinstance(types, list) else [types]
-        nullable = "null" in types and None in entry.get("enum", [None])
-        yield {"path": list(at), **said, "types": [kind for kind in types if kind != "null"],
-               **({"choices": [c for c in choices if c is not None]} if choices else {}),
-               **{key: entry[key] for key in _LIMITS if key in entry},
-               "required": required, "null_if_unknown": nullable,
-               **({"group": group} if group else {})}
+        shown = {"types": [kind for kind in types if kind != "null"]}
+        if "enum" in entry:
+            shown["choices"] = [choice for choice in entry["enum"] if choice is not None]
+        shown |= {key: entry[key] for key in _LIMITS if key in entry}
+        if again:
+            return shown
+        for key, name in (("items", "items"), ("additionalProperties", "values")):
+            if isinstance(entry.get(key), dict):
+                inner = self.followed(entry[key], inside)
+                shown[name] = self.shape(*inner)
+        if entry.get("properties"):
+            shown["fields"] = self.fields(entry, inside)
+        if set(shown.get("items", ())) == {"types", "choices"}:  # one list to choose from
+            shown["choices"] = shown.pop("items")["choices"]
+        return shown
 
-
-def _followed(entry: dict, defs: dict) -> dict:
-    """``entry`` with what its ``$ref`` leads to; its own words come first."""
-    while "$ref" in entry:
-        rest = {key: value for key, value in entry.items() if key != "$ref"}
-        entry = {**defs[entry["$ref"].removeprefix(schema._REF_PREFIX)], **rest}
-    return entry
+    def followed(self, entry: dict, inside: frozenset) -> tuple:
+        """``(entry, inside, again)``: ``entry`` with what its ``$ref`` leads to, its own words
+        first, and the definitions it is inside of then. ``again`` if it was in one already.
+        """
+        again = False
+        while "$ref" in entry:
+            name = entry["$ref"].removeprefix(schema._REF_PREFIX)
+            again = again or name in inside
+            inside |= {name}
+            entry = {**self.defs[name], **{k: v for k, v in entry.items() if k != "$ref"}}
+        return entry, inside, again
 
 
 def _type_of(value) -> str:

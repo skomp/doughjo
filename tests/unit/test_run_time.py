@@ -76,6 +76,16 @@ class ClockCorrectedTest(TimeCase):
         entry, = history.history_list(self.ws)["runs"]
         self.assertEqual(entry["started"], NOBODY_KNOWS)
 
+    def test_a_time_lost_inside_reconciled_is_said_with_its_step(self):
+        self.done("prove", "10:43", **self.exactly("10:41"))
+        self.tell("observation", clock="09:00", data=LOOK)
+        told = self.tell("reconciled", "cool", "09:30", {"reason": "x", "times": {
+            "boil": {"minutes_ago": 5}, "bake": {}}})
+        said, = told["warnings"]
+        self.assertEqual((said["code"], said["values"]["steps"]), ("clock_contradicts", ["boil"]))
+        self.assertIn("'boil'", said["message"])
+        self.assertIsNone(self.last()["data"]["times"]["boil"]["occurred_at"])
+
     def test_a_second_correction(self):
         self.done("prove", "10:43")
         self.tell("observation", clock="09:00", data=LOOK)
@@ -243,6 +253,43 @@ class ReopenedTest(TimeCase):
         # The time of the wrong record is not held against the right one.
         self.done("prove", minutes_ago=12)
         self.assertEqual(self.see()["elapsed"]["minutes"], 12.0)
+
+    def test_what_was_reported_of_a_step_ahead_again_is_not_applied(self):
+        self.done("prove", "10:30")
+        hot = "settings.temperature_c"
+        for to in (92, 90):
+            self.tell("deviation_reported", data={"statement": "less", "changes": [
+                {"step_id": "boil", "field": hot, "to": to}]})
+        self.reopen("prove")
+        found = self.state()
+        self.assertEqual(found["changes"], [])
+        self.assertEqual([(c["step_id"], c["to"]) for c in found["not_applied"]], [("boil", 90)])
+        self.done("prove", "10:50")
+        step = self.see()["current_step"]
+        self.assertEqual((step["settings"], step.get("changed")), ({"temperature_c": 100}, None))
+        self.assertEqual(len([r for r in run.load(self.ws, self.id).records
+                              if r["type"] == "deviation_reported"]), 2)
+
+    def test_what_was_agreed_stays_and_so_does_the_warning(self):
+        self.done("prove", "10:30")
+
+        def report(to):
+            self.tell("deviation_reported", data={"statement": "x", "changes": [
+                {"step_id": "boil", "field": "settings.temperature_c", "to": to}]})
+        report(300)
+        self.reopen("prove")
+        self.assertIn("temperature_exceeds_rating", self.codes(self.see()))
+        self.done("prove", "10:40")
+        report(300)
+        told = self.tell("deviation_proposed", data={"reason": "x", "changes": [
+            {"step_id": "boil", "field": "settings.temperature_c", "to": 95}]})
+        self.tell("deviation_approved", data={
+            "proposal_id": told["recorded"][0]["id"], "statement": "yes"})
+        self.reopen("prove")
+        found = self.state()
+        self.assertEqual(([(c["to"], c["by"]) for c in found["changes"]], found["not_applied"]),
+                         ([(95, "approved")], []))
+        self.assertNotIn("temperature_exceeds_rating", self.codes(self.see()))
 
     def test_a_reconciled_is_taken_back_whole(self):
         self.tell("reconciled", "bake", "10:30", {"reason": "x"}, **NOW)

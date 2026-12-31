@@ -124,9 +124,10 @@ class _Comparison:
                 self.check("preparation", ident, tuple(x and x["id"] for x in (a, b)))
                 continue
             self.settings(ident, a, b)
-            for key in ("duration_minutes", "start_at"):
+            for key in ("duration_minutes", "start_at", "before_step"):
                 self.check(f"planned_{key}", ident, (a[key], b[key]))
-            if all(entries[a["before_step"]]["status"] == "completed" for entries in actual):
+            served = [entries[item["before_step"]] for entries, item in zip(actual, (a, b))]
+            if all(entry["status"] == "completed" for entry in served):
                 self.preparation(ident)
 
     def preparation(self, ident: str):

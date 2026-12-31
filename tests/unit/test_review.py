@@ -177,6 +177,67 @@ class FormTest(ReviewCase):
             {"path": ["notes"], "title": "Notes", "types": ["string"], "required": False,
              "null_if_unknown": False}])
 
+    def asked(self, properties, **more):
+        self.evaluated({"type": "object", "properties": properties, **more})
+        self.begin()
+        self.tell("abandoned")
+        return review.form(self.ws, self.id)["fields"]
+
+    def test_a_definition_inside_itself_is_an_object(self):
+        fields = self.asked({"root": {"$ref": "#/$defs/node"}, "all": {
+            "type": "array", "items": {"$ref": "#/$defs/node"}}}, **{"$defs": {"node": {
+                "type": "object", "properties": {
+                    "name": {"type": "string"}, "child": {"$ref": "#/$defs/node"},
+                    "more": {"type": "array", "items": {"$ref": "#/$defs/node"}}}}}})
+        self.assertEqual([(f["path"], f["types"]) for f in fields], [
+            (["all"], ["array"]), (["root", "child"], ["object"]), (["root", "more"], ["array"]),
+            (["root", "name"], ["string"])])
+        self.assertEqual([f["path"] for f in fields[0]["items"]["fields"]],
+                         [["child"], ["more"], ["name"]])
+        self.assertEqual(fields[2]["items"], {"types": ["object"]})
+
+    def test_a_list_inside_itself_stays_a_list(self):
+        field, = self.asked({"tree": {"$ref": "#/$defs/tree"}}, **{"$defs": {
+            "tree": {"type": "array", "items": {"$ref": "#/$defs/tree"}}}})
+        self.assertEqual((field["types"], field["items"]), (["array"], {"types": ["array"]}))
+
+    def test_a_form_has_an_end(self):
+        defs = {f"d{n}": {"type": "object", "properties": {
+            side: {"$ref": f"#/$defs/d{n + 1}"} for side in "abcd"}} for n in range(12)}
+        self.evaluated({"type": "object", "properties": {"x": {"$ref": "#/$defs/d0"}},
+                        "$defs": {**defs, "d12": {"type": "string"}}})
+        self.begin()
+        self.tell("abandoned")
+        self.assertIn("fields", self.assertCode("invalid", review.form, self.ws, self.id).message)
+
+    def test_every_limit_that_save_enforces(self):
+        fields = self.asked({
+            "code": {"type": "string", "pattern": "^[a-z]+$", "minLength": 2},
+            "agreed": {"const": True}, "none": {"const": None}, "free": {"minimum": 3},
+            "parts": {"type": "array", "minItems": 1, "items": {
+                "type": "object", "required": ["name"], "properties": {
+                    "name": {"type": "string", "pattern": "x"}, "mass": {"type": "number"}}}},
+            "marks": {"type": "array", "items": {"type": "integer", "maximum": 5}},
+            "by_name": {"type": "object", "additionalProperties": {"type": "integer"}},
+        }, required=["undescribed"])
+        found = {f["path"][0]: {k: v for k, v in f.items() if k not in ("path", "title")}
+                 for f in fields}
+        anything = ["object", "array", "string", "number", "boolean"]
+        rest = {"required": False, "null_if_unknown": False}
+        self.assertEqual(found, {
+            "undescribed": {"types": anything, "required": True, "null_if_unknown": True},
+            "code": {"types": ["string"], "pattern": "^[a-z]+$", "minLength": 2, **rest},
+            "agreed": {"types": ["boolean"], "const": True, **rest},
+            "none": {"types": [], "const": None, "required": False, "null_if_unknown": True},
+            "free": {"types": anything, "minimum": 3, "required": False, "null_if_unknown": True},
+            "parts": {"types": ["array"], "minItems": 1, **rest, "items": {
+                "types": ["object"], "fields": [
+                    {"path": ["name"], "title": "Name", "types": ["string"], "pattern": "x",
+                     "required": True, "null_if_unknown": False},
+                    {"path": ["mass"], "title": "Mass", "types": ["number"], **rest}]}},
+            "marks": {"types": ["array"], **rest, "items": {"types": ["integer"], "maximum": 5}},
+            "by_name": {"types": ["object"], **rest, "values": {"types": ["integer"]}}})
+
     def test_the_target_and_what_was_measured(self):
         def before():
             self.tell("observation", data={"kind": "mass", "value": 790, "note": "wet"})
@@ -364,6 +425,65 @@ class CompareTest(ReviewCase):
         result = self.compared(prepared=(*water, ("done", "heat-oven", "10:46")))
         self.assertEqual(self.pairs(result["unknown"]),
                          [("duration", "heat-oven", 30.0, unknown("not_known"))])
+
+    def version(self, change, version="9.0.0"):
+        self.edit(BOIL, "workflows/main.json", change)
+        self.new_version(BOIL, version)
+        workspace.select_bundle(self.ws, BOIL, version)
+
+    def other_steps(self, prepared, names, recipe="baseline"):
+        """A run in which the steps are called ``names``."""
+        made = self.approved(recipe=recipe)
+        self.at("10:00")
+        self.id = run.start(self.ws, made["id"], 1, occurred_at="now")["run_id"]
+        for step_id, end in zip(names, self.ENDS.values()):
+            self.done(step_id, end)
+            if step_id == "prepare":
+                for kind, ident, at in prepared:
+                    self.tell(f"preparation_{kind}", clock=at, occurred_at="now",
+                              data={"preparation_id": ident})
+        self.tell("finished")
+        return self.id
+
+    def test_a_step_with_another_name_in_another_version(self):
+        def rename(workflow):
+            workflow["steps"][2]["id"] = workflow["preparations"][0]["before_step"] = "simmer"
+        self.version(rename)
+        prepared = self.PREPARED[:1] + (("started", "heat-water", "10:35"),) + self.PREPARED[2:]
+        second = self.other_steps(prepared, ("prepare", "prove", "simmer", "bake", "cool"))
+        both = {("step", "boil", "completed", None), ("step", "simmer", None, "completed"),
+                ("planned_before_step", "heat-water", "boil", "simmer"),
+                ("duration", "heat-water", 15.0, 10.0)}
+        result = history.compare(self.ws, self.first, second)
+        self.assertEqual(set(self.pairs(result["variables"])), both)
+        result = history.compare(self.ws, second, self.first)
+        self.assertEqual(set(self.pairs(result["variables"])),
+                         {(kind, item, b, a) for kind, item, a, b in both})
+
+    def test_what_only_one_version_has(self):
+        def change(workflow):
+            del workflow["steps"][4], workflow["phases"][4], workflow["operations"]["cool"]
+            workflow["preparations"][1]["id"] = "warm-oven"
+            del workflow["measurements"]["mass"], workflow["steps"][0]["measurements"]
+        self.save(evaluation={"chew": 3, "old": {"a": 1}})
+        self.tell("observation", data={"kind": "mass", "value": 640})
+        self.version(change)
+        ingredients = self.personal()["ingredients"]
+        ingredients[2].update(id="sugar", role="sugar")
+        second = self.other_steps(self.PREPARED[1::2], STEPS[:4],
+                                  self.recipe(ingredients=ingredients))
+        self.save(evaluation={"chew": 3, "new": 5})
+        result = history.compare(self.ws, self.first, second)
+        found = self.pairs(result["variables"])
+        for expected in (("ingredient", "salt", 10, None), ("ingredient", "sugar", None, 10),
+                         ("step", "cool", "completed", None),
+                         ("preparation", "heat-oven", "heat-oven", None),
+                         ("preparation", "warm-oven", None, "warm-oven")):
+            self.assertIn(expected, found)
+        self.assertEqual(result["results"]["evaluation"], [
+            {"item": "old.a", "a": 1, "b": None}, {"item": "new", "a": None, "b": 5}])
+        self.assertEqual(result["results"]["measurements"], [{"item": "mass", "a": 640, "b": None}])
+        history.compare(self.ws, second, self.first)
 
     def test_the_kitchen(self):
         revision = workspace.profile_get(self.ws)["revision"]

@@ -270,6 +270,20 @@ def _reopened(state, plan, record):
         state["steps"][step_id] = {"status": "pending", "ended": None}
     state["times"] = [known for known in state["times"] if known["seq"] != last["seq"]]
     state["current"] = named
+    _take_back_reports(state)
+
+
+def _take_back_reports(state: dict) -> None:
+    """What was reported of a step that lies ahead again is as if reported now: not applied.
+
+    One that a later change had replaced already is dropped.
+    """
+    last = {(change["step_id"], change["field"]): change for change in state["changes"]}
+    ahead = [change for change in later_changes(state, state["changes"])
+             if change["by"] == "reported"]
+    state["changes"] = [change for change in state["changes"] if change not in ahead]
+    state["not_applied"] += [change for change in ahead
+                             if change is last[change["step_id"], change["field"]]]
 
 
 def _known_ends(state: dict) -> list:

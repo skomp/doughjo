@@ -222,7 +222,8 @@ def equipment_findings(steps: list, preparations: list, equipment: dict,
     """What is missing, unknown or too weak, with at most one finding of a kind per item.
 
     ``equipment`` is that of a profile and ``declared`` that of a workflow, which gives titles
-    and says what is not heated. An optional item counts only if the profile has it.
+    and says what is not heated. An optional item counts only if the profile has it. What is
+    needed keeps its known rating even if the profile says it is not there: it may yet turn up.
     """
     declared = declared or {}
     uses = {}  # name: [needed by any, [(id, temperature or None)]]
@@ -243,12 +244,12 @@ def equipment_findings(steps: list, preparations: list, equipment: dict,
         heated = [(ident, value) for ident, value in places
                   if value is not None and _heated(name, declared)]
         if available is False:
-            if needed:
-                findings.append(_finding(
-                    "error", "equipment_unavailable",
-                    f"{called} is needed, and the profile says it is not there", everywhere,
-                    item=name))
-            continue
+            if not needed:
+                continue
+            findings.append(_finding(
+                "error", "equipment_unavailable",
+                f"{called} is needed, and the profile says it is not there", everywhere,
+                item=name))
         if needed and is_unknown(available):
             and_rating = heated and is_unknown(rating)
             findings.append(_finding(
@@ -264,7 +265,7 @@ def equipment_findings(steps: list, preparations: list, equipment: dict,
             hotter = [] if is_unknown(rating) else [
                 (ident, value) for ident, value in places
                 if value is not None and value > rating]
-            if hotter and available is not False:
+            if hotter:
                 findings.append(_finding(
                     "warning", "rating_below_unheated",
                     f"you recorded {_number(rating)} °C for {called}, and this plan uses it at "

@@ -4,7 +4,7 @@ import unittest
 
 from doughjo import workspace
 from tests.unit.test_run import STEPS, RunCase
-from tests.unit.test_workspace import BOIL
+from tests.unit.test_workspace import BOIL, unknown
 
 NOW = {"occurred_at": "now"}
 HOT = "settings.temperature_c"
@@ -84,6 +84,111 @@ class RatingTest(DeviationCase):
         self.begin()
         told = self.propose(("bake", HOT, 260), ("heat-oven", HOT, 260))
         self.assertEqual(self.codes(told), ["temperature_exceeds_rating"] * 2)
+
+
+class EscapeTest(DeviationCase):
+    """Every way in which a thing might get around the check of its rating."""
+
+    def workflow(self, change):
+        self.edit(BOIL, "workflows/main.json", change)
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, "0.2.0")
+
+    def found(self, answer, code):
+        return [w["values"]["item"] for w in answer["warnings"] if w["code"] == code]
+
+    def test_what_is_unavailable_keeps_its_rating(self):
+        self.begin()
+        self.report(("heat-oven", HOT, 300))
+        self.kitchen(oven={"available": True, "max_temperature_c": 300},
+                     tray={"available": False, "max_temperature_c": 250})
+        error = self.refused(("bake", HOT, 290), words=("250", "290"))
+        self.assertEqual([f["values"]["item"] for f in error.details], ["tray"])
+
+    def test_what_is_unavailable_is_said_while_it_is_needed(self):
+        self.begin()
+        self.kitchen(tray={"available": False, "max_temperature_c": 250})
+        self.assertEqual(self.codes(self.see()), ["equipment_unavailable"])
+        told = self.agree(("prove", "duration_minutes", {"min": 40, "max": 70}))
+        self.assertEqual(self.found(told, "equipment_unavailable"), ["tray"])
+        for step_id in STEPS[:4]:
+            self.done(step_id)
+        self.assertEqual(self.found(self.see(), "equipment_unavailable"), [])
+
+    def test_a_preparation_that_is_done_needs_nothing_more(self):
+        def change(workflow):
+            workflow["preparations"][0]["equipment"] = ["kettle"]
+        self.workflow(change)
+        self.kitchen(kettle={"available": True, "max_temperature_c": 100})
+        self.begin()
+        self.kitchen(kettle={"available": False})
+        self.assertEqual(self.found(self.see(), "equipment_unavailable"), ["kettle"])
+        self.tell("preparation_done", data={"preparation_id": "heat-water"})
+        self.assertEqual(self.found(self.see(), "equipment_unavailable"), [])
+
+    def test_unknown_whether_it_is_there(self):
+        self.begin()
+        self.kitchen(tray={"available": unknown("not_known"), "max_temperature_c": 250},
+                     oven={"available": True, "max_temperature_c": 300})
+        self.refused(("bake", HOT, 290), words=("250", "290"))
+
+    def test_an_unknown_rating_is_said_though_something_was_hotter_already(self):
+        self.begin()
+        self.kitchen(oven={"available": True, "max_temperature_c": unknown("not_known")})
+        self.report(("heat-oven", HOT, 300))
+        self.assertEqual(self.found(self.agree(("bake", HOT, 240)), "rating_unknown"), ["oven"])
+
+    def test_missing_from_the_profile(self):
+        def change(workflow):
+            workflow["steps"][3]["equipment"] = ["oven", "stone"]
+        self.workflow(change)
+        self.begin()
+        told = self.agree(("bake", HOT, 240))
+        self.assertEqual(self.found(told, "equipment_unknown"), ["stone"])
+
+    def test_what_the_bundle_calls_not_heated_is_a_warning(self):
+        def change(workflow):
+            workflow["equipment"] = {"tray": {"title": {"en": "Tray"}, "heated": False}}
+        self.workflow(change)
+        self.kitchen(oven={"available": True, "max_temperature_c": 300})
+        self.begin()
+        told = self.agree(("bake", HOT, 290))
+        self.assertEqual(self.found(told, "rating_below_unheated"), ["tray"])
+        self.kitchen(oven={"available": True, "max_temperature_c": 300},
+                     tray={"available": False, "max_temperature_c": 250})
+        told = self.agree(("bake", HOT, 280))
+        self.assertEqual(self.found(told, "rating_below_unheated"), ["tray"])
+
+    def test_each_of_several_things_counts(self):
+        self.begin()
+        for low in ("oven", "tray"):
+            facts = {name: {"available": True, "max_temperature_c": 250 if name == low else 300}
+                     for name in ("oven", "tray")}
+            self.kitchen(**facts)
+            error = self.refused(("bake", HOT, 290))
+            self.assertEqual([f["values"]["item"] for f in error.details], [low])
+
+    def test_what_only_a_preparation_uses(self):
+        def change(workflow):
+            workflow["preparations"][1]["equipment"] = ["oven", "stone"]
+        self.workflow(change)
+        self.kitchen(oven={"available": True, "max_temperature_c": 300},
+                     stone={"available": True, "max_temperature_c": 250})
+        self.begin()
+        self.refused(("heat-oven", HOT, 290), words=("250", "290"))
+        self.report(("heat-oven", HOT, 290))
+        self.assertEqual(self.found(self.see(), "temperature_exceeds_rating"), ["stone"])
+
+    def test_optional_things_count_unless_they_are_not_there(self):
+        def change(workflow):
+            workflow["steps"][3].update(equipment=["oven"], optional_equipment=["tray"])
+        self.workflow(change)
+        self.kitchen(oven={"available": True, "max_temperature_c": 300})
+        self.begin()
+        self.refused(("bake", HOT, 290), words=("250",))
+        self.kitchen(oven={"available": True, "max_temperature_c": 300},
+                     tray={"available": False, "max_temperature_c": 250})
+        self.assertEqual(self.codes(self.agree(("bake", HOT, 290), ("heat-oven", HOT, 290))), [])
 
 
 class HotEquipmentTest(DeviationCase):

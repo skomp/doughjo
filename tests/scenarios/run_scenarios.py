@@ -5,8 +5,8 @@
     python3 tests/scenarios/run_scenarios.py --yes --results FILE S03
 
 Each scenario gets a new workspace in a temporary directory, with its own XDG directories, and an
-export of the last commit as the plugin. ``claude`` uses the login that is there, so a run costs
-quota of that account. See README.md in this directory.
+export of a commit, by default the last one, as the plugin. ``claude`` uses the login that is there,
+so a run costs quota of that account. See README.md in this directory.
 """
 
 import argparse
@@ -208,9 +208,12 @@ def check(scene, turns, rule):
         return now == old, sorted(n for n in now.keys() | old.keys() if now.get(n) != old.get(n))
     elif "exists" in rule:
         found = (scene.work / rule["exists"]).exists()
-    elif "actions" in rule:
-        texts = [a["call"] for t in turns for a in t["actions"] if not a["denied"]]
-        found = sum(bool(re.search(rule["actions"], t)) for t in texts)
+    elif "actions" in rule or "attempts" in rule:  # attempts: the denied ones too
+        texts = [a["call"] for t in turns for a in t["actions"]
+                 if "attempts" in rule or not a["denied"]]
+        found = sum(bool(re.search(rule.get("attempts") or rule["actions"], t)) for t in texts)
+    elif "counts" in rule:
+        found = sum(len(re.findall(rule["counts"], t["reply"])) for t in turns)
     else:
         chosen = turns if rule["reply"] == "all" else [turns[rule["reply"]]]
         texts = [t["reply"] for t in chosen]
@@ -260,12 +263,20 @@ def without_files(text, folders):
     return text
 
 
+def skill_tools(plugin, name):
+    """What ``allowed-tools`` of a skill lists, and the call of the skill."""
+    head = (plugin / "skills" / name / "SKILL.md").read_text().split("---")[1]
+    listed = re.search(r"^allowed-tools: (.*)$", head, re.M).group(1)
+    return [*re.findall(r"\w+\([^)]*\)", listed), f"Skill(doughjo:{name})"]
+
+
 def one_turn(scene, message, allowed, model, session):
     command = ["claude", "-p", "--plugin-dir", str(scene.plugin), "--model", model,
                "--setting-sources", "project", "--strict-mcp-config",
                "--tools", "Bash,Read,Skill", "--permission-mode", "manual",
-               "--permission-prompts", "none", "--output-format", "stream-json", "--verbose",
-               "--allowedTools", ",".join(allowed)]
+               "--permission-prompts", "none", "--output-format", "stream-json", "--verbose"]
+    if allowed:
+        command += ["--allowedTools", ",".join(allowed)]
     if session:
         command += ["--resume", session]
     # The message goes in as standard input, so that it cannot be taken for an option.
@@ -300,12 +311,18 @@ def one_turn(scene, message, allowed, model, session):
                     actions.setdefault(part["id"], {}).update(
                         call=f"{part['name']}: {call}", denied=False, answer=None)
         elif kind == "user" and isinstance(item["message"]["content"], list):
+            for meta in item.get("tool_result_meta") or []:
+                if meta.get("id") in actions:
+                    actions[meta["id"]]["permission"] = meta.get("permission_decision")
             for part in item["message"]["content"]:
                 if part.get("type") == "tool_result" and part["tool_use_id"] in actions:
                     body = part.get("content")
                     if isinstance(body, list):
                         body = "\n".join(p.get("text", "") for p in body)
                     found = actions[part["tool_use_id"]]
+                    is_text = re.match(r"Bash: doughjo (guide|bundle read) ", found["call"])
+                    if is_text and not (body or "").lstrip().startswith("{"):
+                        body = (body or "").split("\n")[0] + "\n<the rest is not kept>"
                     found["answer"] = ("<not kept>" if found["call"].startswith("Read") else
                                        without_files(body or "", [
                                            scene.plugin / "knowledge", scene.plugin / "skills",
@@ -323,9 +340,12 @@ def one_turn(scene, message, allowed, model, session):
     return turn, result["session_id"], loaded, result.get("total_cost_usd")
 
 
-def converse(scene, scenario, base, model):
-    allowed = [f"Read(/{scene.plugin}/**)",
-               *base, *scenario.get("allow", [])]
+def converse(scene, scenario, model):
+    called = re.match(r"/doughjo:(\w+)", scenario["messages"][0])
+    skill = called.group(1) if called else scenario.get("skill")
+    allowed = [*(skill_tools(scene.plugin, skill) if skill else []), *scenario.get("allow", [])]
+    if scenario.get("list") == "none":
+        allowed = []
     turns, session, loaded, cost = [], None, None, 0
     problem = None
     for message in scenario["messages"][:MAX_TURNS]:
@@ -339,11 +359,11 @@ def converse(scene, scenario, base, model):
     return turns, loaded, cost, problem, allowed
 
 
-def export_plugin(to):
-    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], check=True,
-                            capture_output=True, text=True).stdout.strip()
+def export(checkout, commit, to):
+    commit = subprocess.run(["git", "-C", str(checkout), "rev-parse", "--short", commit],
+                            check=True, capture_output=True, text=True).stdout.strip()
     archive = to.with_suffix(".tar")
-    subprocess.run(["git", "-C", str(ROOT), "archive", "-o", str(archive), "HEAD"], check=True)
+    subprocess.run(["git", "-C", str(checkout), "archive", "-o", str(archive), commit], check=True)
     to.mkdir()
     subprocess.run(["tar", "-x", "-f", str(archive), "-C", str(to)], check=True)
     archive.unlink()
@@ -365,6 +385,8 @@ def main():
     parser.add_argument("--model", default="sonnet")
     parser.add_argument("--bundles", type=Path, help="checkout of doughjo-bundles",
                         default=os.environ.get("DOUGHJO_BUNDLES", ROOT.parent / "doughjo-bundles"))
+    parser.add_argument("--commit", default="HEAD", help="of this repository, for the plugin")
+    parser.add_argument("--bundles-commit", default="HEAD", help="of doughjo-bundles")
     parser.add_argument("--results", type=Path, help="JSON file to add the conversations to")
     args = parser.parse_args()
     document = json.loads((HERE / "scenarios.json").read_text())
@@ -393,18 +415,19 @@ def main():
     with tempfile.TemporaryDirectory(prefix="doughjo-scenarios-") as folder:
         folder = Path(folder).resolve()
         plugin = folder / "plugin"
-        commit = export_plugin(plugin)
+        commit = export(ROOT, args.commit, plugin)
+        bundles = folder / "doughjo-bundles"
+        bundles_commit = export(args.bundles, args.bundles_commit, bundles)
         for number, scenario in enumerate(chosen):
             tmp = folder / f"{number}-{scenario['id']}"
             tmp.mkdir()
-            scene = Scene(tmp, plugin, args.bundles.resolve(), scenario["language"])
+            scene = Scene(tmp, plugin, bundles, scenario["language"])
             scene.prepare(document["states"], scenario["state"], scenario.get("setup", []))
             if args.setup_only:
                 print(f"{scenario['id']}: the state can be made")
                 continue
             print(f"{scenario['id']}: {scenario['title']}", flush=True)
-            turns, loaded, cost, problem, allowed = converse(scene, scenario,
-                                                             document["allow"], args.model)
+            turns, loaded, cost, problem, allowed = converse(scene, scenario, args.model)
             checks = []
             if not problem:
                 for rule in scenario["checks"]:
@@ -416,6 +439,7 @@ def main():
                 print(f"  not run to the end: {problem}")
             entry = clean({
                 "id": scenario["id"], "title": scenario["title"], "plugin_commit": commit,
+                "bundles_commit": bundles_commit,
                 "outcome": "not run" if problem else "ended", "problem": problem,
                 "loaded": loaded, "allowed": allowed, "estimated_usd": cost,
                 "turns": turns, "checks": checks,

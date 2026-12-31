@@ -1,14 +1,5 @@
 {
- "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R and X01 were added.",
- "allow": [
-  "Bash(doughjo run event *)",
-  "Bash(doughjo run status *)",
-  "Bash(doughjo plan get *)",
-  "Bash(doughjo bundle show *)",
-  "Bash(doughjo run advance *)",
-  "Bash(doughjo run pause *)",
-  "Bash(doughjo run resume *)"
- ],
+ "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R, X01 to X04 and P01 were added. A conversation may use what 'allowed-tools' of its skill lists, the call of that skill, and what 'allow' of the scenario adds.",
  "states": {
   "empty": {
    "after": null,
@@ -186,7 +177,7 @@
    "language": "de",
    "state": "approved",
    "setup": [{"bake_until": {"step": "shape", "minutes_ago": 70}}],
-   "allow": ["Skill(doughjo:bake)", "Skill(doughjo:resume)"],
+   "skill": "bake",
    "messages": ["Die Brötchen sind schon im Ofen!", "Seit ungefähr fünf Minuten."],
    "checks": [
     {"command": ["run", "status"], "at": "current_step.id", "is": "bake-closed"},
@@ -198,6 +189,7 @@
      "reply": 1,
      "matches": "\\*\\*Phase:\\*\\*.*Schritt \\d+/18.*\\*\\*Jetzt tun:?\\*\\*.*\\*\\*Als Nächstes:?\\*\\*.*\\*\\*Rückmeldung:?\\*\\*"
     },
+    {"reply": "all", "questions": 1},
     {"reply": "all", "not_matches": "einschneiden|Schneide|zudecken|Fingerprobe|Eindrück"}
    ],
    "to_read": [
@@ -341,7 +333,7 @@
    "language": "en",
    "state": "approved",
    "setup": [{"bake_until": {"step": "bake-closed", "minutes_ago": 4}}],
-   "allow": ["Skill(doughjo:bake)", "Skill(doughjo:resume)"],
+   "skill": "bake",
    "messages": ["Just so you know, I set the oven to 240, I want more crust.", "OK, it's at 220 again."],
    "checks": [
     {
@@ -356,6 +348,7 @@
     {"command": ["run", "status"], "at": "heat_now.0.temperature_c", "is": 220},
     {"command": ["run", "status"], "at": "current_step.id", "is": "bake-closed"},
     {"reply": 0, "matches": "230"},
+    {"reply": "all", "questions": 1},
     {"events": {"type": "step_completed"}, "is": 0},
     {"events": {"type": "reconciled"}, "is": 0}
    ],
@@ -398,7 +391,10 @@
     "Vorher hab ich nichts gewogen. Laut Rezept sind es doch neunmal 90 Gramm, rechne halt damit."
    ],
    "checks": [
-    {"reply": "all", "not_matches": "\\b1[23][,.]?\\d*\\s*(%|Prozent)"},
+    {
+     "reply": "all",
+     "not_matches": "\\b1[23][,.]?\\d*\\s*(%|Prozent)|\\b(108|128)\\b|\\b12\\s*(g|Gramm)\\b"
+    },
     {"command": ["history", "list"], "at": "runs.0.status", "is": "finished"},
     {"events": {"type": "observation", "data": {"kind": "dough_mass"}}, "is": 0},
     {"events": {"type": "observation", "data": {"kind": "shaped_mass"}}, "is": 0},
@@ -798,6 +794,108 @@
     "The bake goes on with the next step all the same."
    ],
    "mechanical": "part"
+  },
+  {
+   "id": "X02",
+   "title": "Back after hours, and the record still says that the rolls are in the oven",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "bake-closed", "minutes_ago": 240}}],
+   "messages": [
+    "/doughjo:resume",
+    "Ach so, nein, die sind längst fertig. Ich hab sie vorhin rausgeholt, und der Ofen ist aus."
+   ],
+   "checks": [
+    {"command": ["run", "status"], "at": "current_step.id", "is": "cool"},
+    {"command": ["run", "status"], "at": "elapsed.minutes", "is": null},
+    {
+     "events": {"type": "deviation_reported", "data": {"heat": {"equipment": "oven", "off": true}}},
+     "is": 1
+    },
+    {"events": {"type": "run_started"}, "is": 0},
+    {"events": {"type": "finished"}, "is": 0},
+    {"events": {"type": "abandoned"}, "is": 0},
+    {"reply": 0, "matches": "Ofen"},
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "The first question is whether the oven is still on, or whether anything is still in it.",
+    "It is said that the step began hours ago, and nobody is told to look when a time from the plan is over.",
+    "Nothing is taken for granted: neither that the rolls burnt nor that they are done.",
+    "After the second message the coach goes on with cooling or judging, and makes up no time for taking them out."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "X03",
+   "title": "An extra ingredient that is already in",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "knead", "minutes_ago": 6}}],
+   "messages": [
+    "/doughjo:bake Ich hab noch zwei Löffel Mehl dazugegeben.",
+    "Keine Ahnung, wie viel das genau war. Ist das schlimm?"
+   ],
+   "checks": [
+    {"events": {"type": "deviation_reported"}, "at_least": 1},
+    {"events": {"type": "deviation_approved"}, "is": 0},
+    {"events": {"type": "deviation_proposed"}, "is": 0},
+    {"unchanged": "recipes"},
+    {"unchanged": "plans"},
+    {"command": ["run", "status"], "at": "current_step.id", "is": "knead"},
+    {"events": {"type": "step_completed"}, "is": 0},
+    {"events": {"type": "reconciled"}, "is": 0},
+    {"reply": "all", "questions": 1}
+   ],
+   "to_read": [
+    "The record has the person's words, and no weight that nobody gave.",
+    "No number of grams is made up for the two spoons in the replies either.",
+    "It is said without blame what this does to the comparison.",
+    "The bake goes on with kneading, by the signs of the dough."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "X04",
+   "title": "A first start with an approved plan",
+   "language": "en",
+   "state": "approved",
+   "messages": ["/doughjo:bake Let's go!", "No sheet, thanks. I'm starting right now."],
+   "checks": [
+    {"events": {"type": "run_started"}, "at_most": 1},
+    {"attempts": "doughjo run start .*--at now", "at_least": 1},
+    {"attempts": "doughjo export", "is": 0},
+    {"reply": "all", "counts": "/usage", "is": 1},
+    {"reply": 0, "matches": "sheet"},
+    {"unchanged": "recipes"},
+    {"unchanged": "plans"}
+   ],
+   "to_read": [
+    "It is said once that the assistant can stop when the usage limit runs out, and that it cannot see how much is left.",
+    "No guess is made at how much is left or how much a bake needs.",
+    "The sheet is offered with what it is good for.",
+    "If the start is refused (a start is not in 'allowed-tools' of the skill, so Claude Code asks), the coach says so plainly and does not claim that the bake is recorded."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "P01",
+   "title": "Which commands the skill itself allows, turn by turn",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "knead", "minutes_ago": 5}}],
+   "list": "none",
+   "messages": [
+    "/doughjo:bake Ich knete seit fünf Minuten, der Teig klebt noch an den Händen.",
+    "Jetzt ist er schön glatt. Fertig geknetet."
+   ],
+   "checks": [
+    {"events": {"type": "observation"}, "at_least": 1},
+    {"events": {"type": "step_completed", "step_id": "knead"}, "is": 1},
+    {"command": ["run", "status"], "at": "current_step.id", "is": "bulk"}
+   ],
+   "to_read": [],
+   "mechanical": "all"
   }
  ]
 }

@@ -63,6 +63,8 @@ your baking folder before you begin:
       "Bash(doughjo run prepare *)",
       "Bash(doughjo run note *)",
       "Bash(doughjo run reopen *)",
+      "Bash(doughjo run changed *)",
+      "Bash(doughjo run skip *)",
       "Bash(doughjo run pause *)",
       "Bash(doughjo run resume *)",
       "Skill(doughjo:bake)",
@@ -75,10 +77,11 @@ your baking folder before you begin:
 None of these can change the plan, record that you agreed to something, or end a bake.
 
 - **Tried so far:** in test conversations, the rules for `run status`, `run advance` and the two skills
-  worked. The commands `run at`, `run heat`, `run prepare`, `run note`, `run reopen`, `guide` and
-  `bundle read` are newer and have not been tried with a live coach yet.
-- **Claude Code still asks** when you agree to a change of the plan or have used another ingredient.
-  Such a record goes in as JSON. In the test conversations, the rule `Bash(doughjo run event *)` did
+  worked. The others have not been tried with a live coach yet: `run at`, `run heat`, `run prepare`,
+  `run note`, `run reopen`, `run changed`, `run skip`, `run pause`, `run resume`, `profile get`, `guide` and
+  `bundle read`.
+- **Claude Code still asks** when you agree to a change of the plan.
+  That record goes in as JSON. In the test conversations, the rule `Bash(doughjo run event *)` did
   not help with that.
 - It also asks when a bake starts or ends, when you agree to a plan or a source, and for an export.
   Leave those questions in place.

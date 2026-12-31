@@ -25,4 +25,4 @@ If the person reports something new in the same message, say where it stands and
 `/doughjo:bake`.
 
 Exit 3 or a run that is over: say that nothing is going on, and what the last one was. Exit 7: a
-record is damaged. Say which file; `/doughjo:resume` has the choices.
+record is damaged. The contract has the choices.

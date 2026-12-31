@@ -61,7 +61,7 @@ doughjo run prepare RUN --preparation PREPARATION --done --at now
 
 **They are further on than the record.** Name the step they are in now, not the ones passed over. The
 time is when that step *began*, so never use "now" for "it is already in". Give one only if the person
-did.
+did. If they also say when an earlier step ended, put that into a note.
 
 ```sh
 doughjo run at RUN --step LATER_STEP --reason 'It is in already'
@@ -74,18 +74,28 @@ start counts again. Only the last ending can be taken back.
 doughjo run reopen RUN --step LAST_STEP --reason 'Reported by mistake'
 ```
 
-**The beginning of the current step turns out to be known, or was wrong.** It is the end of the step
-before. Take that end back, then say with the right time that they are at the current step:
+**The beginning of the current step turns out to be known, or was wrong.**
 
 ```sh
-doughjo run reopen RUN --step LAST_STEP --reason 'The time was missing or wrong'
-doughjo run at RUN --step STEP --minutes-ago 5
+doughjo run at RUN --step STEP --correct --minutes-ago 5
 ```
 
-`LAST_STEP` is `previous_step` of the status. If several steps were passed over at once, it is the
-first of them; the error message names it. Never stop between the two. If the second is refused
-because of the time, send it again at once without one: the beginning is then unknown, and the record
-is at the right step.
+If the time is refused, nothing was changed and **the old time still stands**. Do not calculate from
+it. Send it again without a time: the beginning is then unknown. The first step began with the run,
+so its beginning cannot be corrected.
+
+**Something else was done in another way than planned,** such as an extra or another ingredient. Give
+the amount, or say that it is unknown. For heat there is `run heat`.
+
+```sh
+doughjo run changed RUN --at now --statement 'I added a spoon of water, amount unknown'
+```
+
+**The current step is left out.**
+
+```sh
+doughjo run skip RUN --step STEP --reason 'No time for it' --at now
+```
 
 ## Heat
 
@@ -116,8 +126,9 @@ doughjo run prepare RUN --preparation PREPARATION --started --at now
 - `heat_now` lists what was reported, with the thing, its temperature or `off`, and since when. An
   empty list means that nobody said anything, not that everything is off.
 - That it is set right does not say that it is hot. If `ready_in_minutes` is null, nobody knows, and
-  `ready_reason` says why. Do not name a time. Ask whether it is on, at what temperature and since
-  when. If the person does not know, the step waits for the sign that it is hot, such as its own
+  `ready_reason` says why. Do not name a time. Ask first whether it is on. If it is, ask in the next
+  message what it is set to, then since when. If you may ask only one thing: "Has the signal that it is
+  hot come yet?" If the person does not know, the step waits for the sign that it is hot, such as its own
   signal, or for the full heating time from now.
 - Once the person has seen the sign: `run prepare` with `--done --at now`. Without "now" it does not
   count as ready.
@@ -136,8 +147,6 @@ JSON
 ```jsonl
 {"type": "deviation_proposed", "data": {"reason": "Browns too fast", "impact": "Takes longer", "changes": [{"step_id": "LATER_STEP", "field": "settings.temperature_c", "to": 200}]}}
 {"type": "deviation_rejected", "data": {"proposal_id": "PROPOSAL"}}
-{"type": "deviation_reported", "data": {"statement": "I added a spoon of water, amount unknown"}}
-{"type": "step_skipped", "step_id": "STEP", "data": {"reason": "No time for it"}}
 {"type": "observation", "data": {"kind": "correction", "corrects": "EVENT", "note": "It was 26, not 24"}}
 ```
 
@@ -147,10 +156,8 @@ JSON
   person's yes is recorded with `deviation_approved`.
 - **`deviation_rejected`**: with their words as `statement` if they said no. Leave `statement` out if
   it was not possible in the first place.
-- **`deviation_reported`**: it was done already, for example an extra or another ingredient, with the
-  amount or that it is unknown. A setting other than heat, a duration or an instruction of the
-  current step goes into `changes`, as in a proposal. For a step still to come, propose it as well.
-  If the command is refused, keep the words with `run note`.
+- A setting other than heat, a duration or an instruction was changed already: `run changed`. If it
+  is to count for a step still to come, propose it as well.
 - A wrong record is never edited. Correct it with a `correction` that names the event, or with
   `run reopen`.
 

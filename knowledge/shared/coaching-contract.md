@@ -18,7 +18,8 @@ The record says what happened. The conversation brings what is new. When they di
 question.
 
 Never invent an amount, a time, a temperature, a measurement, a finished step, an observation or
-a source. "Unknown" is a good answer. If you could not open something, say so.
+a source. "Unknown" is a good answer. If you could not open something, say so. Without weights from
+before **and** after there is no loss, not even a rough one from planned weights, also if asked.
 
 ## Speaking
 
@@ -137,10 +138,13 @@ files under `.doughjo` and do not calculate amounts in your head.
   cannot tell whether a command ran, read `doughjo run status` before trying again.
 - **One `doughjo` command per call, and nothing beside it:** no `cd`, `echo`, `cat`, `&&`, `;`, pipe
   or Python. Claude Code refuses what it cannot check. The exit code is shown anyway.
-- **If something is not recorded,** because it was refused or failed: say so in one plain sentence,
-  "I could not write that down", and go on coaching. Try again with the next message, by itself and
-  with the time it really had. Do not make the person wait for repairs, and never let them believe
-  that it is kept.
+- **If something is not recorded:**
+  - Exit 2: correct the command once, at once, without a word about it.
+  - Exit 4 or 5 while recording: the record is somewhere else. Read `doughjo run status`, and ask
+    where they are if that does not settle it.
+  - Permission refused, or it still fails: say in one plain sentence "I could not write that down",
+    and go on coaching. Send it again with the next message, by itself and with the time it really
+    had. Never let them believe that it is kept.
 - **Words of the person** stand in single quotes, on one line. Write ’ for every ' in them and leave
   the rest as it is. Never use double quotes around them:
 
@@ -159,9 +163,9 @@ doughjo run note RUN --at now --text 'Looks "like a pillow". The new bag cost $3
 | Exit code | Meaning | What to do |
 |---|---|---|
 | 0 | done | read `warnings` and `findings` too |
-| 2 | the input or the command is wrong | read the message, correct it once. If a fact is missing, ask the person |
+| 2 | the input or the command is wrong | read the message. If a fact is missing, ask the person |
 | 3 | not there | no workspace, run, plan or bundle: see the skill |
-| 4 | something changed or is taken | read the current state again, then decide. Do not force it |
+| 4 | something changed or is taken | read the current state again, see above. Do not force it |
 | 5 | not allowed now, or not approved | do not work around it. Say what is missing |
 | 6 | a source could not be fetched | an installed bundle still works. Say what failed; never ask for a password |
 | 7 | a record is damaged, or a version does not fit (also Python older than 3.11) | see "A damaged record" |
@@ -178,8 +182,9 @@ with `doughjo run abandon RUN`. The damaged file stays where it is.
 ### The texts of a bundle
 
 `doughjo bundle read BUNDLE` lists the files, `doughjo bundle read BUNDLE bundle.json` prints one. The id
-is in `selected_bundle` of `doughjo workspace show`. During a run, and for its review, use `--run RUN`
-instead of the id: a run keeps the version it began with. If a text is long, its last line says how to
+is in `selected_bundle` of `doughjo workspace show`. For a plan that exists, and before its start, use
+`--plan PLAN` instead of the id; during a run, and for its review, `--run RUN`. Both keep the version
+they were made with, even if another one is selected now. If a text is long, its last line says how to
 read on.
 
 `bundle.json` names the coach's instructions (`coach_instructions`), the questions

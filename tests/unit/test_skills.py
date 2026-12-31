@@ -38,10 +38,10 @@ READING = {
     "bundle read", "guide"}
 # These write down what the person reports, and nothing else. A prompt for each is in the way.
 STEPPING = {"run advance", "run at", "run heat", "run prepare", "run note", "run reopen",
-            "run pause", "run resume"}
+            "run changed", "run skip", "run pause", "run resume"}
 # What has a short command, by the type of the event.
-SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "preparation_started",
-               "preparation_done"}
+SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "step_skipped",
+               "preparation_started", "preparation_done", "deviation_reported"}
 # These belong to a bundle. ``doughjo`` is one word and does not count.
 PRODUCT = re.compile(
     r"\b(dough\w*|proof\w*|proving|knead\w*|scor(e[sd]?|ing)|ovens?|yeasts?|flours?|br(ö|oe)tchen|"
@@ -76,6 +76,7 @@ _EVENT = "doughjo run event RUN --input -"
 # JSON in the running text, by its first key: the command it is for, and the input around it.
 FRAGMENTS = {
     "language": (_PROFILE, "{%s}"),
+    "max_temperature_c": (_PROFILE, '{"equipment": {"EQUIPMENT": {%s}}}'),
     "$remove": (_PROFILE, '{"equipment": {"EQUIPMENT": %s}}'),
     "type": ("doughjo catalog add --input -", '{"id": "CATALOG", "source": %s}'),
     "masses": ("doughjo review save RUN --input -",
@@ -89,10 +90,11 @@ RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
     "derived_from", "equipment_unavailable", "heat_reported_in_part", "invalid",
     "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
-    "out_of_range", "paused", "preparation_timing_unknown", "preparation_too_late",
-    "proposal_exceeds_rating", "rating_unknown", "readiness_unknown", "record_cut_off",
-    "run_damaged", "several_changes", "single_change", "stale", "supported",
-    "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported", "warning"}
+    "not_counted_as_heat", "out_of_range", "paused", "preparation_timing_unknown",
+    "preparation_too_late", "proposal_exceeds_rating", "rating_unknown", "readiness_unknown",
+    "record_cut_off", "report_not_applied", "run_damaged", "several_changes", "single_change",
+    "stale", "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed",
+    "user_reported", "warning"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
@@ -224,6 +226,22 @@ def _command(line: str) -> str:
     return " ".join(line.split()[1:3])
 
 
+def headings_of(text: str) -> list:
+    return re.findall(r"^#+ (.*)$", _FENCE.sub("", text), re.MULTILINE)
+
+
+def section(path: Path, heading: str) -> str:
+    """The text below ``heading``, up to the next one of level two."""
+    return path.read_text("utf-8").split(f"## {heading}\n")[1].split("\n## ")[0]
+
+
+def sections_named(text: str) -> list:
+    """The sections that ``text`` points to: ``see "X"``, ``with "X"`` or ``"X" in``."""
+    text = " ".join(text.split())
+    return re.findall(r'(?:[Ss]ee|with) "([A-Z][^"]*)"', text) + re.findall(
+        r'"([A-Z][^".?!]*)" in (?:the|`doughjo guide)', text)
+
+
 def missing_guides(text: str) -> list:
     """The guides named in ``text`` that the program cannot print."""
     return [name for name in re.findall(r"doughjo guide ([\w-]+)", text)
@@ -237,7 +255,7 @@ def needless_json(text: str) -> list:
     found = []
     for event in (e for shown in events for e in _listed(json.loads(shown))):
         data = event.get("data", {})
-        if event.get("type") in SHORT_FORMS or "heat" in data or (
+        if event.get("type") in SHORT_FORMS or (
                 event.get("type") == "observation" and data.get("kind") != "correction"):
             found.append(event["type"])
     return found
@@ -276,8 +294,12 @@ class CheckersTest(unittest.TestCase):
         self.assertEqual(missing_guides("`doughjo guide none` `doughjo guide coaching-contract`"),
                          ["none"])
 
+    def test_a_reference_to_a_section_is_found(self):
+        self.assertEqual(sections_named('see\n"A change". Begin with "Coming back" in the guide.'),
+                         ["A change", "Coming back", "Coming back"])
+
     def test_needless_json_and_joined_commands_are_found(self):
-        text = ("```jsonl\n{\"type\": \"reconciled\"}\n{\"type\": \"step_skipped\"}\n```\n"
+        text = ("```jsonl\n{\"type\": \"reconciled\"}\n{\"type\": \"deviation_proposed\"}\n```\n"
                 "```sh\ndoughjo run status; echo $?\ndoughjo run note RUN --text 'a; b'\n```\n")
         self.assertEqual(needless_json(text), ["reconciled"])
         self.assertEqual(joined(text), ["doughjo run status; echo $?"])
@@ -379,6 +401,18 @@ class ReferencesTest(unittest.TestCase):
                 self.assertEqual(missing_guides(text), [])
                 self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
                 self.assertNotIn("bundle show", text)
+
+    def test_sections_named_exist(self):
+        """A rule that moves takes the references to it along."""
+        texts = {path: path.read_text("utf-8") for path in (*SKILLS.values(), *KNOWLEDGE)}
+        headings = {heading for text in texts.values() for heading in headings_of(text)}
+        total = 0
+        for path, text in texts.items():
+            for name in sections_named(text):
+                total += 1
+                with self.subTest(path.relative_to(ROOT), section=name):
+                    self.assertIn(name, headings)
+        self.assertGreater(total, 6)
 
     def test_every_command_of_the_plugin_that_is_named_exists(self):
         for path in EVERYTHING:
@@ -640,7 +674,7 @@ class InputsTest(unittest.TestCase):
 
     def test_every_event_in_the_list_is_accepted(self):
         lines = self.event_lines()
-        self.assertGreater(len(lines), 3)
+        self.assertGreater(len(lines), 2)
         for line in lines:
             with self.subTest(line):
                 self.give("doughjo run event RUN --input -", line)
@@ -758,20 +792,48 @@ class InputsTest(unittest.TestCase):
             self.assertEqual(answer["open_deviations"], [])
 
     def test_a_wrong_beginning_is_corrected_although_something_was_recorded_after_it(self):
-        reopen, at = next(body for _, body in blocks(RECORDING.read_text("utf-8"))
-                          if "run reopen" in body and "run at" in body).splitlines()
+        correct = self.shown("run at", "--correct")
         with self.fresh():
             self.type(self.shown("run prepare", "--done"))
-            self.type(reopen)
-            answer = self.type(at)
+            answer = self.type(correct)
             self.assertEqual(answer["current_step"]["id"], self.values["STEP"])
             self.assertAlmostEqual(answer["elapsed"]["minutes"], 5, delta=1)
-            self.type(reopen)
-            impossible = at.replace("--minutes-ago 5", "--minutes-ago 500")
+            impossible = correct.replace("--minutes-ago 5", "--minutes-ago 500")
             self.assertRaises(AssertionError, self.type, impossible)
-            answer = self.type(at.replace(" --minutes-ago 5", ""))
+            answer = self.type("doughjo run status")  # the text: the old time still stands
+            self.assertAlmostEqual(answer["elapsed"]["minutes"], 5, delta=1)
+            answer = self.type(correct.replace(" --minutes-ago 5", ""))
             self.assertEqual(answer["current_step"]["id"], self.values["STEP"])
             self.assertIsNone(answer["elapsed"]["minutes"])
+
+    def test_coming_back_to_heat_that_nobody_reported(self):
+        """Who follows the plan reports no heat, so the status shows it in the step only."""
+        with self.fresh():
+            self.type(self.shown("--started", "--at now"))
+            answer = self.type(self.shown("run at", "LATER_STEP"))
+        self.assertEqual(answer["heat_now"], [])
+        self.assertIn("temperature_c", answer["current_step"]["settings"])
+        named = names_in(section(DURING, "Coming back"))
+        self.assertLessEqual({"heat_now", "settings"}, named)
+
+    def test_the_bundle_that_counts_is_read(self):
+        """Another version may be selected than the one the plan or the run was made with."""
+        start = commands(section(SKILLS["bake"], "Start"))
+        self.assertIn("doughjo bundle read --plan PLAN", start)
+        during = commands(DURING.read_text("utf-8"))
+        self.assertIn("doughjo bundle read --run RUN", during)
+        self.assertNotIn("doughjo bundle read BUNDLE", start + during)
+        for command in ("doughjo bundle read --plan PLAN", "doughjo bundle read --run RUN"):
+            with self.fresh():
+                self.assertTrue(self.type(command)["files"])
+
+    def test_unknown_can_be_stored_where_a_limit_is_asked_for(self):
+        """Without the form for it, a model takes null, which is refused, or the example."""
+        for name in ("setup", "plan"):
+            with self.subTest(name):
+                self.assertIn('"unknown_reason"', SKILLS[name].read_text("utf-8"))
+        with self.assertRaisesRegex(AssertionError, "exit 2"):
+            self.give(_PROFILE, '{"equipment": {"EQUIPMENT": {"max_temperature_c": null}}}')
 
     def test_a_path_with_a_space_survives_a_real_shell(self):
         attach = next(c for c in commands(DURING.read_text("utf-8")) if " attach " in c)

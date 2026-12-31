@@ -1,15 +1,16 @@
 ---
 description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("let's go", "los geht's") or reports on a Doughjo bake that is going on. Not for other work.
 argument-hint: "[what just happened]"
-allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
 
 # Bake
 
 First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
-`doughjo guide during-a-bake`, each in a call of its own, and follow them.
+`doughjo guide during-a-bake`, each in a call of its own, unless you have read them in this
+conversation and still have their text. Follow them.
 
-`doughjo run status`, every time this skill is called:
+With every message, first send again what could not be recorded before. Then `doughjo run status`:
 
 - **`active`:** go on from there. Never start again, whatever the person calls it. If you have not
   seen this run in this conversation, begin with "Coming back" in the last guide.
@@ -24,13 +25,15 @@ First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-pro
 2. Before the start, say this once, unless it was said in this conversation already, and never again
    during the bake: "I can stop answering in the middle of it, when your usage limit runs out. I
    cannot see how much is left, so please look at `/usage`." Offer the kitchen sheet, from which the
-   bake can be finished without you. Never guess how much is left. After a yes to the folder:
+   bake can be finished without you; what is agreed later is not on it. Never guess how much is left.
+   After a yes to the folder:
 
    ```sh
    doughjo export plan PLAN --revision N --to 'DIR'
    ```
 
-3. Read the bundle's instructions for the time of the bake, and `doughjo profile get` for what each
+3. Read the instructions of the plan's bundle for the time of the bake, with
+   `doughjo bundle read --plan PLAN` as the contract says, and `doughjo profile get` for what each
    thing can stand. Say in one sentence what is about to be made. When the person wants to begin now:
 
    ```sh

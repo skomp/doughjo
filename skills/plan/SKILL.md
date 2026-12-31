@@ -23,14 +23,16 @@ its own, and follow them.
    kind of heat, sizes, ingredients they really have. Doughjo compares temperatures and presence
    only. A plan without findings can still be wrong for this kitchen.
 5. Ask for what is missing and can stop or change this plan, one question at a time. That includes
-   how hot things may get that the plan heats. Unknown stays unknown. Store each
-   answer; `N` is the `revision` of the profile:
+   how hot things may get that the plan heats. Store each answer; `N` is the `revision` of the profile:
 
    ```sh
    doughjo profile update --expect-revision N --input - <<'JSON'
    {"equipment": {"EQUIPMENT": {"available": true, "max_temperature_c": 230}}}
    JSON
    ```
+
+   Not known: `"max_temperature_c": {"value": null, "unknown_reason": "not_known"}`. Never the number
+   from the example.
 
 ## Choose the way
 

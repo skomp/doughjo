@@ -10,11 +10,14 @@ If you have not seen this run in this conversation:
 1. If the person has already said what happened, use that. Else say in two or three sentences which
    step the record is at, since when and how sure that is ("at most 50 minutes"), and what was under
    way: heat that was on (`heat_now`), a preparation that was due, a change not yet agreed.
-2. Ask **one** question about what has happened since. If heat was on, ask about that: is it still on?
-   Otherwise ask what they are doing right now.
+2. **Heat first.** If `heat_now` names something that is on, or the current step has a temperature in
+   `settings`, or something was heating up, ask only: "Is it still on, and is somebody with it?" An
+   empty `heat_now` does not mean that everything is off. If the bake is hours past its end, something
+   hot and alone matters more than the result: say so. Otherwise ask **one** question about what has
+   happened since, such as what they are doing right now.
 3. Record the answer. If `paused`, also `doughjo run resume RUN`.
-4. Read the bundle's instructions for the time of the bake, and `doughjo profile get` for what each
-   thing can stand.
+4. Read the bundle's instructions for the time of the bake, with `doughjo bundle read --run RUN` as the
+   contract says, and `doughjo profile get` for what each thing can stand.
 
 Do not assume that the planned next step happened, or that nothing did. The time of a step does not
 start again because the conversation is new, and `last_recorded_at` is not when something happened.
@@ -25,7 +28,7 @@ that in doubt it should not be eaten.
 
 1. **Danger or a safety question?** Answer that first, before any command. When a temperature is
    mentioned, compare it with the limits in the profile yourself, even if no warning comes.
-2. **Was something not recorded before?** Try that again now, with the time it really had.
+2. **Was something not recorded before?** Send it again now, with the time it really had.
 3. **What has happened?** Record what was said, not what should have happened, in the order in which
    it happened:
    - the step is done: `run advance`;
@@ -35,7 +38,8 @@ that in doubt it should not be eaten.
    - they are further on: `run at` with the step they are in now. If this step depends on how long it
      has been going, ask "since about when?" and correct the beginning;
    - a slip: `run reopen`;
-   - something else done differently: `deviation_reported`. Only wished for: see "A change";
+   - something else done differently, such as another ingredient: `run changed`. A step left out:
+     `run skip`. Only wished for: see "A change";
    - only a question: nothing. Unclear whether the step is done: nothing yet, ask.
 4. **Read the answer.** It is the new status. Look at `warnings` first. If time has passed since, read
    `doughjo run status` again before you speak of times.
@@ -45,6 +49,7 @@ that in doubt it should not be eaten.
      `settings` are the ones that hold; `changed` says what differs from the plan.
    - *Next* from `next_step` and `preparations_due_now`; for what is under way, when it is ready
      (`preparations_outstanding`). What is due stays here until they report it.
+     Name what is due in the next minutes ahead of time.
    - *Check-in* from `check_in`, or instead something more important that is open, such as a
      preparation the next step needs.
 
@@ -64,6 +69,8 @@ step needs something not ready yet, use `ready_in_minutes` and the bundle's advi
 | `preparation_not_ready` | say when it is ready (`ready_at`), and let the step wait |
 | `readiness_unknown` | nobody knows whether it is hot. Ask, and let the step wait until it is known |
 | `late_heat_not_applied` | `counts` still holds. Ask what the thing is set to now, and report that as what holds now |
+| `not_counted_as_heat` | it is written down, but only as words. Use `run heat` for the temperature |
+| `report_not_applied` | what they had changed no longer counts for this step. Record it again |
 | `equipment_unavailable` | say what is missing before the step that needs it. Look for a safe substitute in the bundle |
 | `preparation_not_recorded` | if the current step depends on it, ask whether it is done. Else let it go |
 | `preparation_too_late`, `preparation_timing_unknown` | say that it may not be ready in time, and what to do until then |
@@ -85,7 +92,7 @@ possible and what the limit is, record `deviation_rejected` without a `statement
 way.
 
 Amounts of ingredients cannot be proposed. Say what adding some would do, and that this bake then
-compares less well. If they do it, record `deviation_reported` with the amount, or "amount unknown".
+compares less well. If they do it, `run changed` with the amount, or "amount unknown".
 
 ## Pause, end, give up
 

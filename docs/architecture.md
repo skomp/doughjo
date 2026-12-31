@@ -251,14 +251,17 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 - `deviation_reported` may carry `heat`: `equipment` with `temperature_c`, or with `off: true`. It says
   what the thing is set to now, counts for every step and preparation that is not over and uses the
   thing at a temperature, and its rating warnings appear at once. Status lists it in `heat_now`.
-- Only a report that is certainly newer, or an approval, ends a heat. If the order of two reports
-  cannot be known, the higher one counts. An approved temperature of a later step takes over when
-  that step begins or is passed over. `step_reopened` leaves the heat as it is.
-- A lower value in `changes`, or for a later step, never ends an excess warning while the heat stands.
-- After `off`, `heat_is_off` names the steps and preparations that still need the thing. A
-  preparation it had heated is outstanding again, with unknown readiness, even if it was done.
-- A temperature reported in `changes` counts for its step only, and warns (`reported_for_one_step`)
-  if other steps with the same equipment keep another one.
+- A heat report without `late` is the newest word about its thing, whatever the clock says. A `late`
+  one counts only if it is higher than what stands; otherwise it is only in the journal
+  (`late_heat_not_applied`). A step shows the hottest standing heat among its things, unless a
+  temperature approved since took over. `step_reopened` leaves the heat as it is.
+- `changes` of `deviation_reported` refuses a temperature for equipment that is heated: `heat` is the
+  only way to report it.
+- After `off`, `heat_is_off` names the steps and preparations that still need the thing.
+- Whether a heated preparation is ready is known only from a start or end that was not told late, with
+  nothing else said about its thing since. Otherwise `ready_reason_code` says why, and
+  `readiness_unknown` warns until the first step that uses the heat is over, or the preparation is
+  recorded as started or done anew. A heat report alone does not end it.
 - `proposal_exceeds_rating` is about a proposal: nothing is set yet, and it cannot be approved.
   `temperature_exceeds_rating` in a run is about a report or the plan now above a rating.
 - After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay

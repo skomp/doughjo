@@ -231,6 +231,7 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `step_skipped` | optional step, or any step with a reason |
 | `reconciled` | user reports being further on; steps passed over are completed, with unknown times unless given in `times`. Its own time is when the named step began |
 | `step_reopened` | a step was recorded as over by mistake: it is current again with its earlier start. Needs a reason; refused once a later step is completed |
+| `beginning_corrected` | the current step began at another time, or nobody knows when. Nothing else changes. Refused for the first step |
 | `preparation_started`, `preparation_done` | recorded; no step change |
 | `observation` | recorded; never advances or resets anything. Also allowed after the end, marked `after_run` |
 | `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
@@ -280,7 +281,8 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   start. It is never estimated from `recorded_at`.
 - A time in the future by more than 2 minutes is refused. So is one before the last known time,
   unless the record is marked `late`; a late record never changes the current step's elapsed time.
-  `reconciled` may not name a time before the run start or a known step end.
+  `reconciled` and `beginning_corrected` may name a time before the last known one, but not one
+  before the run start or a known step end.
 - `exact` means read from this computer's clock. If the clock is set back during a run, times read
   from it before that are treated as unknown from the next record on, until the user states a time.
   A slow clock that is set forward cannot be recognised.
@@ -299,8 +301,9 @@ allows further names. More than 500 fields are refused, nested ones included.
 
 `run at`, `run heat`, `run prepare`, `run note`, `run reopen`, `run changed` and `run skip` are short forms of `run event` without
 JSON. They only record: none can propose or approve a change, or end a run. A permission rule for
-note-taking can name them. The `statement` of a reported heat and the `reason` of `reconciled` may be
-an explicit unknown.
+note-taking can name them. The `statement` of a reported heat and the `reason` of `reconciled` and
+`beginning_corrected` may be an explicit unknown. `plan approve --statement` and `profile equipment` are
+short forms too, and not part of such a rule.
 
 `guide NAME` prints a file of `knowledge/shared/`, and `bundle read` a file of an installed bundle after
 checking its digest, marked as data. Both print text, not JSON.

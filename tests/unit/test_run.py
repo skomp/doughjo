@@ -566,8 +566,9 @@ class PreparationTest(RunCase):
         self.assertEqual(self.ids(seen["preparations_due_now"]), ["heat-oven"])
         self.assertEqual(seen["preparations_due_now"][0], {
             "id": "heat-oven", "title": "Heat the oven", "duration_minutes": 30,
-            "settings": {"temperature_c": 220}, "equipment": ["oven"],
-            "before_step": {"id": "bake", "title": "Bake"}})
+            "settings": {"temperature_c": 220}, "settings_in_words": {
+                "temperature_c": {"title": "Temperature", "value": 220, "unit": "C"}},
+            "equipment": ["oven"], "before_step": {"id": "bake", "title": "Bake"}})
         self.assertEqual(seen["preparations_outstanding"], [{
             "id": "heat-water", "title": "Heat the water", "status": "not_started",
             "ready_in_minutes": None,
@@ -643,7 +644,8 @@ class DeviationTest(RunCase):
         seen = self.see()
         self.assertEqual(seen["open_deviations"], [{
             "id": proposed["recorded"][0]["id"], "reason": "to try", "changes": [
-                {"step_id": "bake", "field": "settings.temperature_c", "from": 220, "to": 230},
+                {"step_id": "bake", "field": "settings.temperature_c", "from": 220, "to": 230,
+                 "in_words": {"title": "Temperature", "from": 220, "to": 230, "unit": "C"}},
                 {"step_id": "prepare", "field": "instruction", "from": "Put the parts together.",
                  "to": "Slowly."},
                 {"step_id": "prove", "field": "duration_minutes",
@@ -824,7 +826,8 @@ class StatusTest(RunCase):
             "id": made["id"], "revision": 1, "title": "Synthetic baseline", "ingredients": [
                 {"name": "Mehl", "mass_g": 500}, {"name": "Wasser", "mass_g": 290},
                 {"name": "Salz", "mass_g": 10, "optional": True}],
-            "pieces": {"count": 8, "target_mass_g": 95}})
+            "pieces": {"count": 8, "target_mass_g": 95}, "assumptions": [
+                {"key": "boil_seconds", "title": "Kochzeit je Stück", "value": 40, "unit": "s"}]})
 
     def test_an_unknown_start_has_no_due_time(self):
         self.begin()

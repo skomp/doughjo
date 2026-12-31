@@ -580,6 +580,21 @@ def _register_run(subparsers):
         return {"type": "reconciled", "step_id": args.step,
                 "data": {"reason": not_said, **words(args, "reason")}}
 
+    def at_or_corrected(args):
+        if not args.correct:
+            return noted(at)(args)
+        opened, reason = opened_for(args), words(args, "reason").get("reason")
+        result = run.correct_start(opened, args.run, args.step, given_by(args, id=args.event_id),
+                                   reason, args.expect_version)
+        return shown(opened, args, args.run, result)
+
+    def changed(args):
+        return {"type": "deviation_reported", "data": words(args, "statement"),
+                **({} if args.step is None else {"step_id": args.step})}
+
+    def skip(args):
+        return {"type": "step_skipped", "step_id": args.step, "data": words(args, "reason")}
+
     def heat(args):
         now = {"off": True} if args.off else {"temperature_c": args.temperature}
         return {"type": "deviation_reported", "data": {
@@ -652,10 +667,14 @@ def _register_run(subparsers):
     advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
     advanced.add_argument("--basis", required=True, choices=("user_confirmed", "user_reported"),
                           help="whether they were asked and said yes, or told it themselves")
-    parser = answering("at", noted(at), "they are at this step already, and those before it are "
-                       "over; the time is when it began", timed=True, examples=(
+    parser = answering("at", at_or_corrected, "they are at this step already, and those before it "
+                       "are over; the time is when it began", timed=True, examples=(
                            "--step prepare --minutes-ago 5",
-                           "--step prepare --reason 'We began while we talked'"))
+                           "--step prepare --reason 'We began while we talked'",
+                           "--step prepare --correct --minutes-ago 20"))
+    parser.add_argument("--correct", action="store_true",
+                        help="the step is the current one already, and only the time it began was "
+                        "wrong; without a time it is then not known")
     parser.add_argument("--step", required=True, metavar="ID", help="the step they are at")
     parser.add_argument("--reason", metavar="TEXT", help="in their words, if they said why")
     parser = answering("heat", noted(heat), "what a thing is set to now, or that it is off",
@@ -667,6 +686,16 @@ def _register_run(subparsers):
     which.add_argument("--temperature", type=_number, metavar="N", help="in °C")
     which.add_argument("--off", action="store_true")
     parser.add_argument("--statement", metavar="TEXT", help="in their words")
+    parser = answering("changed", noted(changed), "something was done in another way than "
+                       "planned; for another temperature use heat", timed=True, late=True,
+                       examples=("--statement 'I added two spoons of flour' --at now",
+                                 "--statement 'Half the salt' --step prepare"))
+    parser.add_argument("--statement", required=True, metavar="TEXT", help="in their words")
+    parser.add_argument("--step", metavar="ID", help="default: the current one")
+    parser = answering("skip", noted(skip), "the current step is left out", timed=True, examples=(
+        "--step prepare --reason 'It was done already' --at now",))
+    parser.add_argument("--step", required=True, metavar="ID", help="the step that is left out")
+    parser.add_argument("--reason", required=True, metavar="TEXT")
     parser = answering("prepare", noted(prepare), "a preparation was started or is done",
                        timed=True, late=True, examples=(
                            "--preparation preheat --started --at now",

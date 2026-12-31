@@ -5,6 +5,7 @@ preparations still of use, with the time that has passed taken off.
 """
 
 import math
+import re
 from datetime import datetime
 
 from . import plan as plans, state as states, workspace as workspaces
@@ -305,6 +306,21 @@ def _not_applied(run_plan: dict, before: dict, heat: dict) -> list:
         "now, report it without late", equipment=name, heat=heat, counts=counts)]
 
 
+_DEGREES = re.compile(r"[°º]|\bgrad\b|\bdegrees?\b|\bcelsius\b|\bfahrenheit\b"
+                      r"|\d\s*(?-i:[CF])\b", re.IGNORECASE)
+
+
+def _only_in_words(run_plan: dict, data: dict) -> list:
+    """A temperature that is only in the words of a report: nothing reckons with it."""
+    if "heat" in data or is_unknown(data["statement"]) or not (
+            _DEGREES.search(data["statement"]) and states.heat_users(run_plan)):
+        return []
+    return [warning(
+        "not_counted_as_heat", "it is recorded as it was said, but the degrees in it do not "
+        "count: no warning and no ready time takes them into account. If something is set to "
+        "another temperature now, record that with 'doughjo run heat'")]
+
+
 def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after: dict,
                clock: Clock) -> list:
     """What the person should hear about a record that can be written."""
@@ -317,6 +333,7 @@ def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after:
     if record["type"] == "deviation_reported":
         later = states.later_changes(before, data.get("changes", []))
         said = equipment_warnings(run_plan, after, *equipment_now(ws, run_plan)[:1], "en")
+        said += _only_in_words(run_plan, data)
         if "heat" in data and record.get("late"):
             said += _not_applied(run_plan, before, data["heat"])
         if later:

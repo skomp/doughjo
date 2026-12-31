@@ -65,8 +65,9 @@ class ReportedHeatTest(HeatCase):
         self.over(*STEPS[:3])
         step = self.see()["current_step"]
         self.assertEqual(step["settings"]["temperature_c"], 240)
-        self.assertEqual(step["changed"], [{"field": HOT, "from": 220, "to": 240,
-                                            "by": "reported"}])
+        self.assertEqual(step["changed"], [{
+            "field": HOT, "from": 220, "to": 240, "by": "reported", "in_words": {
+                "title": "Temperature", "from": 220, "to": 240, "unit": "C"}}])
         self.assertEqual(self.excess(), {"tray": 240})
 
     def test_it_goes_on_in_the_next_step(self):

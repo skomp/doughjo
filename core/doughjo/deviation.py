@@ -175,15 +175,12 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
         used = states.heated_by(item, run_plan) & set(live)
         return max((degrees for name in used for degrees in (
             live[name].get("temperature_c", live[name].get("late_c")),) if degrees), default=None)
-    parts = _reported_in_part(run_plan, state, live, left)
 
     def at_most(item):
         """``item`` as hot as it is agreed to be, or as anything it uses may be now if that is
         more.
         """
-        found = [item["settings"].get("temperature_c"), hottest(item), *(
-            degrees for part in parts if item["id"] in part["steps"]
-            for degrees in (other["temperature_c"] for other in part["as_planned"]))]
+        found = [item["settings"].get("temperature_c"), hottest(item)]
         if planned[item["id"]] is None or found[1] is None:
             return item
         return {**item, "settings": {**item["settings"], "temperature_c": max(
@@ -204,7 +201,8 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
             for f in _of_equipment(code, run_plan, (users, items), equipment, language)] + (
         _unknown_ratings(run_plan, hotter, equipment, language)
         + _off(run_plan, state, live, (*left, *to_do), language)
-        + [_part_warning(run_plan, part, language) for part in parts])
+        + [_part_warning(run_plan, part, language) for part in _reported_in_part(
+            run_plan, state, live, left)])
 
 
 def _title(run_plan: dict, name: str, language: str) -> str:

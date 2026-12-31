@@ -530,6 +530,9 @@ class OnlyOneReportedTest(HeatCase):
         self.kitchen(oven={"available": True, "max_temperature_c": 210},
                      tray={"available": True, "max_temperature_c": 230})
         self.assertEqual(self.excess()["oven"], 220)
+        self.over("bake")
+        self.assertEqual([w["values"]["steps"] for w in self.see()["warnings"]
+                          if w["code"] == self.CODE], [["cool"]])
         self.heat(200)
         self.assertNotIn(self.CODE, self.codes(self.see()))
         self.assertEqual(self.excess(), {})
@@ -551,6 +554,20 @@ class OnlyOneReportedTest(HeatCase):
         self.over(*STEPS[:4])
         self.heat(150, "tray")
         self.agree(("cool", HOT, 200))
+        self.assertNotIn(self.CODE, self.codes(self.see()))
+
+    def test_a_step_ahead_that_was_agreed_to_since(self):
+        self.begin()
+        self.over(*STEPS[:3])
+        self.heat(150, "tray")
+        self.agree(("cool", HOT, 200))
+        self.assertEqual([w["values"]["steps"] for w in self.see()["warnings"]
+                          if w["code"] == self.CODE], [["bake"]])
+
+    def test_what_one_preparation_heats_together(self):
+        self.changed(lambda w: w["preparations"][1].update(equipment=["oven", "tray"]), "0.3.0")
+        self.begin()
+        self.heat(200)
         self.assertNotIn(self.CODE, self.codes(self.see()))
 
 
@@ -653,6 +670,19 @@ class ReadinessTest(HeatCase):
         self.assertEqual(self.codes(self.tell("deviation_approved", **answer)),
                          ["preparation_timing_unknown"])
 
+    def test_a_start_without_a_time_may_have_been_long_ago(self):
+        self.begin("10:00")
+        self.tell("preparation_done", data={"preparation_id": "heat-water"})
+        self.oven("started")
+        told = self.agree(("prove", "duration_minutes", {"min": 5, "max": 20}))
+        self.assertEqual(self.codes(told), ["preparation_timing_unknown"])
+
+    def test_what_was_there_already_is_not_said_again(self):
+        self.begin()
+        self.assertEqual(self.codes(self.agree(("bake", HOT, 225))),
+                         ["preparation_temperature_differs"])
+        self.assertEqual(self.codes(self.agree(("prove", "instruction", "Wait."))), [])
+
     def test_a_shorter_step_that_nobody_knows_the_start_of(self):
         self.begin("10:00")
         self.tell("preparation_done", data={"preparation_id": "heat-water"})
@@ -672,9 +702,15 @@ class ReadinessTest(HeatCase):
                            ("preparation_done", {"preparation_id": "heat-oven"})):
             self.assertRefused("invalid", kind, data=data, minutes_ago=20, words=(
                 "leave the time out if it still holds", "late", "only if it is over"))
-        error = self.assertRefused("invalid", "observation", data={"kind": "look"},
-                                   minutes_ago=20, words=('mark it with "late": true',))
-        self.assertNotIn("still holds", error.message)
+        self.tell("abandoned")
+        self.changed(lambda w: w["preparations"][1].update(settings={}), "0.3.0")
+        self.begin("10:00")
+        for kind, data in (("observation", {"kind": "look"}),
+                           ("preparation_done", {"preparation_id": "heat-oven"})):
+            self.tell("observation", clock="10:40", data={"kind": "look"}, **NOW)
+            error = self.assertRefused("invalid", kind, data=data, minutes_ago=20,
+                                       words=('mark it with "late": true',))
+            self.assertNotIn("still holds", error.message)
 
     def test_only_what_was_said_is_given_as_the_reason(self):
         self.begin("11:00")

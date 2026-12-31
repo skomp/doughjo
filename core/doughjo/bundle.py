@@ -44,6 +44,8 @@ QUESTION_KINDS = ("text", "number", "choice")
 
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{1,8})*")
+# No room for a sentence: a file name stands in lines that people and models read.
+_FILE_NAME = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._][A-Za-z0-9._-]*)*")
 _NUMERIC = r"(0|[1-9][0-9]*)"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # A link target in Markdown: inline, a reference definition, or an HTML "src". Every
@@ -241,6 +243,9 @@ def _file_problem(name: str, mode: int) -> str | None:
         return "the file name is not UTF-8"
     if jsonio.has_hidden_in_name(name):
         return "the file name has hidden characters or unusual spaces"
+    if not _FILE_NAME.fullmatch(name):
+        return ("a file name may have only the letters a-z and A-Z, digits, '.', '_' and '-', and "
+                "neither it nor a directory may begin with '-'")
     if stat.S_ISLNK(mode):
         return "is a symlink"
     if not stat.S_ISREG(mode):
@@ -825,7 +830,7 @@ class _Reader:
             "steps": _list_of(step, non_empty=True),
             "preparations": _list_of(preparation),
         }, {"equipment": _map_of(_object({"title": _language_map}, {"heated": _boolean})),
-            "settings": _titled_settings})
+            "settings": _titled_settings, "emergency": _list_of(_language_map, non_empty=True)})
         self.unused_equipment(name, raw)
         return workflow, good.get("formula")
 

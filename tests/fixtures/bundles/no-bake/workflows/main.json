@@ -23,6 +23,11 @@
     }
   },
   "measurements": {},
+  "emergency": [
+    {
+      "en": "Synthetic: nothing here gets hot."
+    }
+  ],
   "phases": [
     {
       "id": "mixing",

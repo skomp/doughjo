@@ -70,6 +70,16 @@
       }
     }
   },
+  "emergency": [
+    {
+      "en": "Synthetic: switch the oven off.",
+      "de": "Synthetisch: Schalte den Ofen aus."
+    },
+    {
+      "en": "Synthetic: ask somebody for help.",
+      "de": "Synthetisch: Hol jemanden zu Hilfe."
+    }
+  ],
   "phases": [
     {
       "id": "preparing",

@@ -379,5 +379,7 @@ def status(ws: Workspace, run_id: str | None = None, now: str | None = None,
         "run_damaged", entry["problem"], run_id=entry["run_id"]) for entry in damaged]
     shown["warnings"] += warnings
     if full:
+        shown["emergency"] = [plans._text(text, language)
+                              for text in run.plan.get("emergency", [])]
         return {**shown, "state": run.state, "plan_in_full": run.plan, "events": run.records}
     return shown

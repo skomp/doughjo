@@ -82,6 +82,18 @@ class SettingsMapTest(Base):
         self.assertFindings((f"{WORKFLOW}#/settings", "must be an object"))
 
 
+class EmergencyTest(Base):
+    def test_its_form(self):
+        self.copy()
+        at = f"{WORKFLOW}#/emergency"
+        for value, path, words in (([], "", "must not be empty"), ("x", "", "must be a list"),
+                                   (["x"], "/0", "language map"), ([{"de": "x"}], "/0", "'en'")):
+            self.edit(WORKFLOW, lambda w: w.update(emergency=value))
+            self.assertFindings((at + path, words))
+        self.edit(WORKFLOW, lambda w: w.pop("emergency"))
+        self.assertFindings()
+
+
 class FormulaTitlesTest(Base):
     def setUp(self):
         super().setUp()
@@ -189,11 +201,13 @@ class ShownTest(RunCase):
         page = self.sheet(made, "de")
         for text in ("- **Temperatur: 220 °C**\n",
                      "- Einstellungen: lid: half open, Heizart: Ober- und Unterhitze\n",
-                     "- Einstellungen: Heizart: fan\n", "\n- Kochzeit je Stück: 40 s\n",
+                     "- Einstellungen: Heizart: fan\n",
                      "nichts geprüft hat: Heizart."):
             self.assertIn(text, page)
         self.assertIn("- Settings: lid: half open, Heat: top and bottom heat\n",
                       self.sheet(made, "en"))
+
+        self.assertIn("\n- Kochzeit je Stück: 40 s\n", self.sheet(self.approved(), "de"))
 
     def test_a_range_and_other_values_on_the_sheet(self):
         def change(recipe):

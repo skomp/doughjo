@@ -77,6 +77,15 @@ class RecordTest(ShortCase):
                      ("--temperature", "24,5")):
             self.refused("usage", "heat", "--equipment", "oven", *argv)
 
+    def test_what_is_not_a_number(self):
+        for given, *words in (("24,5", "'24,5' is not a number", "such as 24.5"),
+                              ("-3,25", "such as -3.25"), ("warm", "'warm'", "such as 24.5"),
+                              ("1,2,3", "such as 24.5"), ("nan", "'nan'"), ("inf", "'inf'")):
+            for name, *options in (("note", "--text", "x", "--value"),
+                                   ("heat", "--equipment", "oven", "--temperature")):
+                self.refused("usage", name, *options, given,
+                             words=(f"argument {options[-1]}: ", "decimal point", *words))
+
     def test_prepare(self):
         answer, record = self.short("prepare", "--preparation", "heat-oven", "--started",
                                     "--at", "now")

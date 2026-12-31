@@ -613,6 +613,15 @@ class ExportTest(ReviewCase):
         self.assertIn("2. Prove: completed, actual 40 min, planned 30–60 min", page)
         self.assertIn("- free notes (11)", page)
 
+    def test_words_that_nobody_said_are_not_counted(self):
+        self.begin()
+        self.data("run", "heat", self.id, "--equipment", "pot", "--temperature", "90")
+        self.data("run", "at", self.id, "--step", "boil")
+        self.tell("abandoned")
+        told = export.export(self.ws, "run", [self.id], self.out)
+        self.assertEqual(told["left_out"], [{"what": "profile", "count": 1},
+                                            {"what": "free notes", "count": 1}])  # the approval
+
     def test_no_free_text_of_a_setting_or_an_override_slips_through(self):
         """Every text that comes from this run and not from its recipe says "private"."""
         def before():

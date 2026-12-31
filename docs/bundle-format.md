@@ -26,13 +26,14 @@ harmless. Test what you publish, and say in the text what is untested.
   Anything else is an error, for example `.DS_Store`. At the top of the bundle only, `LICENSE`,
   `LICENSE.md`, `LICENSE.txt`, `NOTICE`, `.gitignore` and `.gitattributes` are also allowed, with
   no warning. A `.git` directory or file at the top is ignored.
-- No symlinks, no executable files, no other special files. File names must be UTF-8.
-- All text is UTF-8. Neither a text or key in a JSON file, nor a Markdown or text file the
-  manifest names, nor a file name may hold control characters or characters that change the
-  direction of text or cannot be seen; a file name may besides hold no space but the ordinary
-  one. Line breaks and tabs are fine inside texts and files (a
-  file may also use `\r\n` and start with a byte order mark), and so are no-break spaces,
-  joiners and soft hyphens.
+- No symlinks, no executable files, no other special files.
+- The names of files and directories have only the letters `a-z` and `A-Z`, digits, `.`, `_` and
+  `-`, and do not begin with `-`. No spaces, no umlauts: a name is shown to people and to the coach
+  as it is, and must not be able to look like a sentence.
+- All text is UTF-8. Neither a text or key in a JSON file nor a Markdown or text file the
+  manifest names may hold control characters or characters that change the direction of text or
+  cannot be seen. Line breaks and tabs are fine inside texts and files (a file may also use `\r\n`
+  and start with a byte order mark), and so are no-break spaces, joiners and soft hyphens.
 - At most 2000 files and directories together, 20 MiB in all, and 4 MiB per JSON file.
 - JSON is strict UTF-8: no comments, no `NaN` or `Infinity`, no key twice in one object.
   A number too large for a 64-bit float (such as `1e999`, or `1` with 400 zeros) is refused.
@@ -81,8 +82,8 @@ records, safety or evidence.
 
 ## Workflow
 
-All keys of the top level are required except `equipment` and `settings`. `operations`,
-`measurements` and `preparations` may be empty (`{}`, `[]`).
+All keys of the top level are required except `equipment`, `settings` and `emergency`.
+`operations`, `measurements` and `preparations` may be empty (`{}`, `[]`).
 
 | Key | Type | What it affects |
 |---|---|---|
@@ -97,10 +98,18 @@ All keys of the top level are required except `equipment` and `settings`. `opera
 | `preparations` | list of preparations | things to start early enough for a later step |
 | `equipment` | object: name → `{"title": language map, "heated"?: true or false}` (optional) | what people see instead of the name, and whether the thing gets as hot as the step (default `true`) |
 | `settings` | object: name → `{"title": language map, "values"?: object, "unit"?: text}` (optional) | what people see instead of the names and values of settings; see below |
+| `emergency` | list of language maps, at least one (optional) | what to do when something goes wrong; see below |
 
 A **measurement definition** has `title` (language map, required), `unit` (text, required; for
 example `C`, `g`, `mm`, `points`), and optionally `minimum` and `maximum` (numbers) for
 plausible values.
+
+**Emergency.** Say in `emergency` what to do when something goes wrong: fire or smoke, nobody there
+to help, the product ready before the source of heat is. It stands in a box at the top of the sheet
+that people print, and in `run status --full`. One short instruction per entry, the most urgent
+first, and complete without the rest of the bundle. Name no temperature or time of the recipe, since
+a plan may change them. Without it the sheet has one line: if you cannot go on, switch off every
+source of heat.
 
 ### Steps
 
@@ -225,7 +234,9 @@ it for what the recipe assumes and a person should know, such as the temperature
 }
 ```
 
-This is shown as "Assumed kitchen temperature: 20 to 25 °C". Each key must be one of `formula`, and
+This is shown as "Assumed kitchen temperature: 20 to 25 °C". The printed sheet leaves these values
+and the `goal` out when the plan changes any step, since they may no longer hold, and never has the
+`hypothesis`. Each key must be one of `formula`, and
 its value a number, a text, `true` or `false`, or an object of just the numbers `min` and `max`. A
 text is shown as it is, in every language. Adding or changing titles changes what the recipe says,
 so it needs a new `revision` once people have the recipe.

@@ -236,7 +236,8 @@ class _WithoutWords:
         self.plan, self.words = plan, 0
 
     def only(self, value: dict, allowed: tuple) -> dict:
-        self.words += len(set(value) - set(allowed))
+        # Where nobody said anything, nothing is left out.
+        self.words += sum(key not in allowed and not is_unknown(value[key]) for key in value)
         return {key: value[key] for key in value if key in allowed}
 
     def item(self, item: dict) -> dict:

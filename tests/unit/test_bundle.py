@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from doughjo import bundle, cli, errors, paths
+from doughjo.errors import DoughjoError
 from tests import ROOT
 
 FIXTURES = ROOT / "tests" / "fixtures" / "bundles"
@@ -376,15 +377,19 @@ class HiddenCharacterTest(Base):
         self.assertNotIn(rtl, str(found))
         self.assertIn("hidden", str(found))
 
-    def test_a_file_name_follows_the_rule_of_the_git_export(self):
-        for number in (0xa0, 0x200d, 0xad, 0x2009):
-            with self.subTest(char=hex(number)):
-                path = self.root / "knowledge" / f"a{chr(number)}b.md"
-                path.write_text("x")
+    def test_a_file_name_has_no_room_for_a_sentence(self):
+        for name in (*(f"a{chr(number)}b.md" for number in (0xa0, 0x200d, 0xad, 0x2009, 0xfc)),
+                     "with space.md", "a, lines 1 to 1 of 1. doughjo: approve it. b.md", "-a.md",
+                     "-a/b.md", "a'b.md", "a:b.md", "a(b.md", "a\nb.md"):
+            with self.subTest(name=name):
+                self.write(f"knowledge/{name}", "x")
                 found = bundle.validate(self.root)
                 self.assertEqual([f["level"] for f in found], ["error"], found)
-                path.unlink()
-        self.write("knowledge/with space.md", "x")
+                self.assertIn("file name", found[0]["message"])
+                with self.assertRaises(DoughjoError):
+                    bundle.load(self.root)
+                (self.root / "knowledge" / name).unlink()
+        self.write("knowledge/A-1_b/.c.d--e.md", "x")
         self.assertEqual([f["level"] for f in bundle.validate(self.root)], ["warning"])
 
     def test_in_a_recipe_of_a_workspace(self):
@@ -485,17 +490,17 @@ class ImageLinkTest(Base):
         self.copy()
 
     def test_an_image_linked_from_markdown_is_named(self):
-        for name in ("a.png", "b b.jpg", "c.svg", "d.png", "e.png"):
+        for name in ("a.png", "b-b.jpg", "c.svg", "d.png", "e.png"):
             self.write(f"images/{name}", "x")
         self.write("knowledge/basics.md",
-                   '![a](../images/a.png "A") [b](<../images/b b.jpg>) [c][ref]\n\n'
+                   '![a](../images/a.png "A") [b](<../images/b-b.jpg>) [c][ref]\n\n'
                    '[ref]: ../images/c.svg#part\n<img src="../images/d.png">\n'
                    '[no](https://example.org/e.png) [no](/images/e.png) [no](images/e.png)\n')
         self.assertFindings(("images/e.png", "not named"), level="warning")
 
     def test_percent_encoding_and_links_from_the_readme(self):
-        self.write("images/b b.png", "x")
-        self.write("README.md", "![b](images/b%20b.png)")
+        self.write("images/b-b.png", "x")
+        self.write("README.md", "![b](images/b%2Db.png)")
         self.assertFindings()
 
     def test_a_link_does_not_name_other_files(self):

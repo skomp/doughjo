@@ -7,12 +7,15 @@ a person wrote goes through ``page.text``, which escapes it.
 import re
 
 from . import plan as plans, schema
+from .workspace import is_personal
 
 _WORDS = {
     "en": {
         "state": "Revision {revision}, {approved}",
         "approved": "approved", "not_approved": "NOT APPROVED: nobody has agreed to it yet",
-        "point": ".", "goal": "Goal", "assumed": "Assumptions", "note": "Note",
+        "point": ".", "goal": "Goal", "note": "Note",
+        "emergency": "If something goes wrong",
+        "stop": "If you cannot go on, switch off every source of heat.",
         "whole": "All steps together: {time}, if they take as long as usual",
         "at_least": "at least {time}", "between": "{low} to {high}",
         "warnings": "Look out", "ingredients": "Ingredients", "optional": "optional",
@@ -34,7 +37,9 @@ _WORDS = {
         "state": "Revision {revision}, {approved}",
         "approved": "freigegeben",
         "not_approved": "NICHT FREIGEGEBEN: Noch hat niemand zugestimmt",
-        "point": ",", "goal": "Ziel", "assumed": "Annahmen", "note": "Notiz",
+        "point": ",", "goal": "Ziel", "note": "Notiz",
+        "emergency": "Wenn etwas schiefgeht",
+        "stop": "Wenn du nicht weitermachen kannst, schalte jede Hitzequelle aus.",
         "whole": "Alle Schritte zusammen: {time}, wenn sie so lange dauern wie üblich",
         "at_least": "mindestens {time}", "between": "{low} bis {high}",
         "warnings": "Darauf achten", "ingredients": "Zutaten", "optional": "nicht unbedingt nötig",
@@ -182,20 +187,31 @@ class _Sheet:
 
     # --- the parts ---------------------------------------------------------------------
 
+    def changed(self) -> bool:
+        """Whether a step is not as the recipe's own words were written for: they may then name
+        a temperature or a time that no longer holds. A person's recipe often has the words of
+        the one it was made from. What a recipe expects may do so in any case, and is left out.
+        """
+        recipe = self.plan["recipe"]
+        return bool(self.plan["overrides"]
+                    or is_personal(recipe["id"]) and recipe["step_overrides"])
+
     def top(self, record: dict):
         plan, recipe, total = self.plan, self.plan["recipe"], self.plan["schedule"]["total"]
         approved = self.words["not_approved" if record["approval"] is None else "approved"]
         whole = self.between(total["usual_min"], total["usual_max"])
         if total["lower_bound"]:
             whole = self.say("at_least", time=self.time(total["usual_min"]))
+        emergency = [self.page.text(text) for text in plan.get("emergency", [])]
         self.lines += [f"# {self.page.text(recipe['title'])}", "",
-                       f"- {self.say('state', revision=plan['revision'], approved=approved)}",
-                       f"- {self.words['goal']}: {self.page.text(recipe['goal'])}"]
-        if recipe["hypothesis"] is not None:
-            self.lines.append(f"- {self.words['assumed']}: {self.page.text(recipe['hypothesis'])}")
-        self.lines += [f"- {self.page.text(entry['title'])}: "
-                       f"{self.value(entry['value'], entry.get('unit'))}"
-                       for entry in plans.assumptions(recipe, self.page.language)]
+                       f"> **{self.words['emergency']}**", ">",
+                       *(f"> - {text}" for text in emergency or [self.words["stop"]]), "",
+                       f"- {self.say('state', revision=plan['revision'], approved=approved)}"]
+        if not self.changed():
+            self.lines.append(f"- {self.words['goal']}: {self.page.text(recipe['goal'])}")
+            self.lines += [f"- {self.page.text(entry['title'])}: "
+                           f"{self.value(entry['value'], entry.get('unit'))}"
+                           for entry in plans.assumptions(recipe, self.page.language)]
         if plan.get("note"):
             self.lines.append(f"- {self.words['note']}: {self.page.text(plan['note'])}")
         self.lines.append(f"- {self.say('whole', time=whole)}")

@@ -8,6 +8,7 @@ from doughjo import export, plan, sheet, workspace
 from doughjo.errors import DoughjoError
 from tests import ROOT
 from tests.unit.test_run import RunCase
+from tests.unit.test_workspace import BOIL
 
 TIME_OF_DAY = re.compile(r"\d{1,2}:\d{2}|\d{4}-\d{2}-\d{2}")
 
@@ -41,7 +42,7 @@ class ContentTest(SheetCase):
         self.assertEqual((record["kind"], record["plan"]["steps"], record["findings"]),
                          ("plan", made["steps"], made["findings"]))
         self.assertTrue(page.startswith("# Synthetic baseline\n"))
-        for text in ("- Revision 1, approved\n", "- Assumptions: The tests stay green.\n",
+        for text in ("- Revision 1, approved\n", "- Goal: Synthetic test data",
                      "- [ ] Flour: **500 g** (100 %)\n", "- [ ] Water: **290 g** (58 %)\n",
                      "- [ ] Salz: **10 g** (2 %), optional\n", "- Together: 800 g\n",
                      "- Water, all of it: 290 g (58 %)\n", "- Pieces: 8 of 95 g each\n",
@@ -146,6 +147,73 @@ class ContentTest(SheetCase):
             for words in table.values():
                 self.assertEqual({key: fields(text) for key, text in words.items()},
                                  {key: fields(text) for key, text in table["en"].items()})
+
+
+class OnlyThisPlanTest(SheetCase):
+    """What a recipe says in words may name a value that the plan has changed."""
+
+    WORDS = ("The tests stay green.", "Synthetic test data", "Boiling time")
+
+    def words_on(self, made):
+        page, *_ = self.sheet(made)
+        return [word for word in self.WORDS if word in page]
+
+    def test_without_and_with_overrides(self):
+        self.assertEqual(self.words_on(self.approved()), list(self.WORDS[1:]))
+        self.assertEqual(self.words_on(self.approved({"step_overrides": {
+            "bake": {"settings": {"temperature_c": 200}},
+            "heat-oven": {"settings": {"temperature_c": 200}}}})), [])
+
+    def test_a_recipe_of_a_person_with_steps_changed(self):
+        """Its goal is often still that of the recipe it was made from."""
+        def own(**changes):
+            stored = workspace.recipe_get(self.ws, "baseline")
+            return {**stored, "derived_from": {"id": "baseline", "revision": 1},
+                    "parent_revision": None, **changes}
+        workspace.recipe_create(self.ws, own(id="my-one"))
+        self.assertEqual(self.words_on(self.approved(recipe="my-one")), list(self.WORDS[1:]))
+        workspace.recipe_create(self.ws, own(id="my-two", step_overrides={
+            "prove": {"duration_minutes": {"min": 40, "max": 70}}}))
+        self.assertEqual(self.words_on(self.approved(recipe="my-two")), [])
+
+
+class EmergencyTest(SheetCase):
+    def test_a_box_before_everything_else(self):
+        for language, title, text in (
+                ("en", "If something goes wrong", "Synthetic: switch the oven off."),
+                ("de", "Wenn etwas schiefgeht", "Synthetisch: Schalte den Ofen aus.")):
+            page, record, _ = self.sheet(self.approved(), language)
+            self.assertIn(f"# Synthetic baseline\n\n> **{title}**\n>\n> - {text}\n> - ", page)
+            self.assertLess(page.index(text), page.index("Revision 1"))
+            self.assertEqual(len(record["plan"]["emergency"]), 2)
+
+    def test_a_bundle_without_one(self):
+        self.edit(BOIL, "workflows/main.json", lambda w: w.pop("emergency"))
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, "0.2.0")
+        made = self.approved()
+        for language, text in (
+                ("en", "If you cannot go on, switch off every source of heat."),
+                ("de", "Wenn du nicht weitermachen kannst, schalte jede Hitzequelle aus.")):
+            self.assertIn(f">\n> - {text}\n\n", self.sheet(made, language)[0])
+        # A plan from before has no such key.
+        stored = plan.get(self.ws, made["id"])
+        del stored["plan"]["emergency"]
+        with mock.patch.object(plan, "get", return_value=stored):
+            self.assertIn("switch off every source of heat", self.sheet(made)[0])
+
+    def test_its_text_stays_in_the_box(self):
+        self.edit(BOIL, "workflows/main.json", lambda w: w.update(
+            emergency=[{"en": "one\n\n# two <b>"}]))
+        self.new_version(BOIL, "0.2.0")
+        workspace.select_bundle(self.ws, BOIL, "0.2.0")
+        self.assertIn("\n> - one \\# two &lt;b&gt;\n\n", self.sheet(self.approved())[0])
+
+    def test_the_status_has_it_in_full(self):
+        self.begin()
+        full = self.data("run", "status", "--full", "--language", "de")
+        self.assertEqual(full["emergency"][0], "Synthetisch: Schalte den Ofen aus.")
+        self.assertNotIn("emergency", self.data("run", "status"))
 
 
 class TitleTest(SheetCase):

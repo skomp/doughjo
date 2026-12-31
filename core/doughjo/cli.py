@@ -53,8 +53,9 @@ def _shows(parser, *examples):
 
 
 MAX_TEXT = 1000
-# Options for words of a person. What follows one is its value, even if it begins with "-".
-_FREE_TEXT = ("--text", "--statement", "--reason", "--note")
+# Options for words or a figure of a person. What follows one is its value, even if it begins
+# with "-".
+_FREE_TEXT = ("--text", "--statement", "--reason", "--note", "--value", "--temperature")
 
 
 def _with_free_text(argv: list[str]) -> list[str]:
@@ -85,13 +86,21 @@ def _one_line(value: str | None, option: str) -> str | None:
 
 
 def _number(value: str):
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError
+    """A number given as an option; what is wrong with it is said with the right form."""
+    def read(text):
+        try:
+            number = float(text)
+        except ValueError:
+            return None
+        return number if math.isfinite(number) else None
+
+    number = read(value)
+    if number is None:
+        meant = value.replace(",", ".")
+        raise argparse.ArgumentTypeError(
+            f"{value!r:.80} is not a number: write it with digits and a decimal point, such as "
+            f"{'24.5' if read(meant) is None else meant}")
     return int(number) if number.is_integer() else number
-
-
-_number.__name__ = "number, with a decimal point"  # as a usage error calls it
 
 
 def _input_value(args):

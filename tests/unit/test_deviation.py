@@ -33,9 +33,9 @@ class DeviationCase(RunCase):
             "statement": "so I did", "changes": self.changes(changes)}, **more)
 
     def heat(self, degrees, equipment="oven", clock=None, **more):
+        value = degrees if isinstance(degrees, dict) else {"temperature_c": degrees}
         return self.tell("deviation_reported", clock=clock, data={
-            "statement": f"set to {degrees}",
-            "heat": {"equipment": equipment, "temperature_c": degrees}}, **more)
+            "statement": f"set to {degrees}", "heat": {"equipment": equipment, **value}}, **more)
 
     def oven(self, kind, clock=None, **more):
         return self.tell(f"preparation_{kind}", clock=clock,
@@ -319,8 +319,8 @@ class PreheatTest(DeviationCase):
         self.agree(("heat-oven", HOT, 250), ("bake", HOT, 250))
         self.oven("started", "10:30", minutes_ago=20, late=True)
         self.assertIsNone(self.outstanding()["ready_in_minutes"])
-        self.oven("started", "10:40", minutes_ago=15)
-        self.assertEqual(self.outstanding()["ready_in_minutes"], 15.0)
+        self.oven("started", "10:40", minutes_ago=15)  # the change has no time to compare
+        self.assertIsNone(self.outstanding()["ready_in_minutes"])
 
     def outstanding(self, clock=None):
         return next(p for p in self.see(clock)["preparations_outstanding"]

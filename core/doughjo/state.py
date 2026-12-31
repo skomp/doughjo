@@ -24,6 +24,7 @@ TOLERANCE = timedelta(minutes=2)
 TEMPERATURE = "settings.temperature_c"  # the field of a change
 # Why nobody knows when a preparation is ready.
 SWITCHED_OFF, OTHER_TEMPERATURE, TOLD_LATE = "switched_off", "other_temperature", "told_late"
+NOT_SAID_NOW = "not_said_now"
 # What may be told late. The end of a step is told late with "reconciled" instead.
 MAY_BE_LATE = ("observation", "preparation_started", "preparation_done", "deviation_reported")
 
@@ -94,7 +95,7 @@ def advance(state: dict, plan: dict, record: dict) -> dict:
     if not after_run:
         if set_back:
             _doubt_the_clock(state)
-        _check_order(state, record)
+        _check_order(state, plan, record)
         _EFFECTS[record["type"]](state, plan, record)
         _follow_heat(state, plan)
         if not record.get("late"):
@@ -156,7 +157,7 @@ def latest_known(state: dict) -> dict | None:
     return max(state["times"], key=when, default=None)
 
 
-def _check_order(state: dict, record: dict) -> None:
+def _check_order(state: dict, plan: dict, record: dict) -> None:
     if record.get("late") and record["type"] not in MAY_BE_LATE:
         raise DoughjoError("invalid", f"{record['type']} cannot be marked late; record "
                            "'reconciled' for a step that was over earlier")
@@ -165,8 +166,15 @@ def _check_order(state: dict, record: dict) -> None:
     if given is None or known is None or given >= known or record.get("late") or (
             record["type"] == "reconciled"):
         return
-    way = ('mark it with "late": true' if record["type"] in MAY_BE_LATE else
-           "leave the time out if it is not certain, or record 'reconciled'")
+    ident = record["data"].get("preparation_id")
+    if "heat" in record["data"] or any(item["id"] == ident and "temperature_c" in item["settings"]
+                                       for item in plan["preparations"]):
+        way = ('leave the time out if it still holds, and mark it with "late": true only if it '
+               "is over")
+    elif record["type"] in MAY_BE_LATE:
+        way = 'mark it with "late": true'
+    else:
+        way = "leave the time out if it is not certain, or record 'reconciled'"
     raise DoughjoError(
         "invalid", f"the time {record['occurred_at']} is before the last known time, "
         f"{last['occurred_at']}. If it is right, {way}",
@@ -317,16 +325,28 @@ def _preparation(status):
         if status == "started":
             entry["done"] = None
         item = next(item for item in plan["preparations"] if item["id"] == ident)
-        entry["unready"] = None
-        if "temperature_c" in item["settings"]:
-            hottest, off = heats_of(item, plan, heat_now(state, plan))
-            if record.get("late"):
-                entry["unready"] = TOLD_LATE
-            elif off:
-                entry["unready"] = SWITCHED_OFF
-            elif status == "started" and hottest and hottest != agreed(item, state):
-                entry["unready"] = OTHER_TEMPERATURE
+        entry["unready"] = _why_unready(state, plan, record, item)
     return effect
+
+
+def _why_unready(state: dict, plan: dict, record: dict, item: dict) -> str | None:
+    """Why it is not known when ``item`` is ready, though ``record`` says it started or is done.
+
+    What is not said to be now may have been before what was said about the same thing.
+    """
+    if "temperature_c" not in item["settings"]:
+        return None
+    if record.get("late"):
+        return TOLD_LATE
+    heated, live = heated_by(item, plan), heat_now(state, plan)
+    set_to = [live[name].get("temperature_c") for name in heated & set(live)]
+    if None in set_to:
+        return SWITCHED_OFF
+    if record["type"] == "preparation_started" and set(set_to) - {agreed(item, state)}:
+        return OTHER_TEMPERATURE
+    spoken_of = _approved_last(item, state) is not None or any(
+        said.get("heat", {}).get("equipment") in heated for said in state["deviations"].values())
+    return NOT_SAID_NOW if spoken_of and record.get("time_given") != "now" else None
 
 
 def _nothing(state, plan, record):
@@ -533,17 +553,22 @@ def _heat(state: dict, plan: dict, record: dict) -> None:
     """Note what a thing is set to, or that it is off.
 
     What is said now is the newest word, whatever any clock says. Of what is told late nobody
-    can be sure that it is, so it counts only if it is higher: no heat is hidden by it.
+    can be sure that it is, so it counts only if it is higher: no heat is hidden by it. After
+    "off" it does not count, but it may be that hot still.
     """
     heat = record["data"]["heat"]
     name, counts = heat["equipment"], what_counts(state, plan, heat["equipment"])
+    if record.get("late") and counts == "off":
+        if "off" not in heat:
+            entry = state["heat"][name]
+            entry["late_c"] = max(heat["temperature_c"], entry.get("late_c", 0))
+        return
     for item in heat_users(plan)[name]:
         entry = state["preparations"].get(item["id"])
         if entry and entry["status"] != "open" and (
                 "off" in heat or heat["temperature_c"] != agreed(item, state)):
             entry["unready"] = SWITCHED_OFF if "off" in heat else OTHER_TEMPERATURE
-    if record.get("late") and ("off" in heat or (
-            counts != "off" and heat["temperature_c"] <= counts)):
+    if record.get("late") and ("off" in heat or heat["temperature_c"] <= counts):
         return
     state["heat"][name] = {
         **{key: heat[key] for key in heat if key != "equipment"}, "said": _held(record),

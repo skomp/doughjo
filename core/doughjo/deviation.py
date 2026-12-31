@@ -4,6 +4,7 @@ The planner's checks are made again for what is left of a run: the steps not ove
 preparations still of use, with the time that has passed taken off.
 """
 
+import math
 from datetime import datetime
 
 from . import plan as plans, state as states, workspace as workspaces
@@ -13,49 +14,58 @@ from .workspace import Workspace, is_unknown, unknown
 
 
 def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tuple:
-    """``(steps, preparations, unsure)``: what is left to do, with the time already spent taken
-    off. ``unsure`` are the preparations under way that nobody knows the end of.
+    """``(steps, preparations, unsure, spare)``: what is left to do, with the time already spent
+    taken off. ``unsure`` are the preparations under way that nobody knows the end of; they are
+    given the least time they can need. ``spare`` has the minutes that each preparation has left
+    over, less than none if it is too late, as far as anyone knows.
     """
     steps, preparations = plans.with_changes(run_plan, state["changes"] + changes)
     passed = states.elapsed(state, run_plan, now)["minutes"]
-    left, unsure = [], []
+    left, whole, unsure, spare = [], [], [], {}
     for step in steps:
         if states.is_over(state, step["id"]):
             continue
         duration = step["duration_minutes"]
         if step["id"] == state["current"] and duration is not None:
             if passed is None:
+                whole.append({**step, "optional": False})
                 step = {**step, "duration_minutes": None, "optional": False}
             else:
                 step = {**step, "duration_minutes": {
                     **duration, "earliest": max(0, round(duration["earliest"] - passed, 2))}}
         left.append(step)
-    waiting = []
+        whole += [step] if len(whole) < len(left) else []
+    waiting, begins = [], plans._offsets(whole)
     for item in preparations:
         if states.is_over(state, item["before_step"]):
             continue
         entry, start = state["preparations"][item["id"]], item["start_at"]
+        needed = item["duration_minutes"]
         if entry["status"] == "done":  # still at its temperature
             if entry["unready"]:
                 unsure.append(item["id"])
             else:
-                item = {**item, "duration_minutes": 0}
+                needed = 0
+            item = {**item, "duration_minutes": 0}
             start = {"step": state["current"], "offset_minutes": 0}
         elif entry["status"] == "started":
             spent = states.since(entry["started"], state, now)["minutes"]
             if spent is None or entry["unready"] or not states.duration_known(
                     changes, item["id"]):
                 unsure.append(item["id"])
-            else:
-                item = {**item, "duration_minutes": max(
-                    0, round(item["duration_minutes"] - spent, 2))}
+            if spent is not None:
+                needed = max(0, round(needed - spent, 2))
+            item = {**item, "duration_minutes": 0 if spent is None else needed}
             start = {"step": state["current"], "offset_minutes": 0}
         elif start["step"] == state["current"] and passed is not None:
             start = {**start, "offset_minutes": max(0, round(start["offset_minutes"] - passed, 2))}
         elif states.is_over(state, start["step"]):
             start = {"step": state["current"], "offset_minutes": 0}
         waiting.append({**item, "start_at": start})
-    return left, waiting, unsure
+        spare[item["id"]] = round(float(
+            begins[item["before_step"]]["earliest"] - begins[start["step"]]["earliest"])
+            - start["offset_minutes"] - needed, 2)
+    return left, waiting, unsure, spare
 
 
 _RATING, _MISSING = "temperature_exceeds_rating", "equipment_unavailable"
@@ -64,45 +74,44 @@ _PROPOSED = "proposal_exceeds_rating"
 
 def _findings(run_plan: dict, state: dict, now: datetime, equipment: dict,
               changes: list) -> list:
-    """The planner's checks of what is left to do, in words that fit a run, without what
-    ``equipment_warnings`` says.
+    """``(finding, spare)`` for each of the planner's checks of what is left to do, in words that
+    fit a run, without what ``equipment_warnings`` says. ``spare`` are the minutes that a
+    preparation has left over, for a finding about its time.
     """
-    steps, preparations, unsure = _remaining(run_plan, state, now, changes)
+    steps, preparations, unsure, spare = _remaining(run_plan, state, now, changes)
     declared = run_plan["equipment"]
-    findings = [f for f in plans.equipment_findings(steps, preparations, equipment, declared)
-                if f["code"] not in (_RATING, _MISSING)]
+    findings = [(f, None) for f in plans.equipment_findings(
+        steps, preparations, equipment, declared) if f["code"] not in (_RATING, _MISSING)]
+    unknown_time = {item["id"]: item["before_step"] for item in preparations
+                    if item["id"] in unsure}
     for finding in plans.timing_findings(steps, preparations, declared):
         values = finding["values"]
-        if finding["code"] == "preparation_too_late" and values["item"] not in unsure:
+        if finding["code"] == "preparation_timing_unknown":
+            unknown_time[values["item"]] = values["step"]
+            continue
+        if finding["code"] == "preparation_too_late":
             minutes, available = values["minutes"], values["available_minutes"]
             finding = {**finding, "message": (
                 f"{values['item']!r} needs {minutes:g} more minutes, and {values['step']!r} can "
                 f"begin in {available:g}"), "values": {
                     key: values[key] for key in ("item", "step", "minutes", "available_minutes")}}
-        elif finding["code"] in ("preparation_too_late", "preparation_timing_unknown"):
-            finding = {**finding, "level": "warning", "code": "preparation_timing_unknown",
-                       "message": f"whether {values['item']!r} is ready before "
-                       f"{values['step']!r} cannot be told, because a time is not known",
-                       "values": {key: values[key] for key in ("item", "step")}}
-        findings.append(finding)
-    return findings
+            findings.append((finding, spare[values["item"]]))
+        else:
+            findings.append((finding, None))
+    return findings + [({
+        "level": "warning", "code": "preparation_timing_unknown",
+        "message": f"whether {ident!r} is ready before {step!r} cannot be told, because a time is "
+        "not known", "values": {"item": ident, "step": step}}, spare[ident])
+        for ident, step in unknown_time.items()]
 
 
-def _is_new(finding: dict, before: list) -> bool:
-    """Whether ``finding`` was not there before, or, about a time, was not as bad."""
+def _is_new(finding: dict, spare: float | None, before: list) -> bool:
+    """Whether ``finding`` was not there before, or, about a time, there was more to spare."""
     values = finding["values"]
-    for old in before:
-        known = old["values"]
-        if old["code"] != finding["code"]:
-            continue
-        if finding["code"] != "preparation_too_late":
-            if known == values:
-                return False
-        elif ((known["item"], known["step"]) == (values["item"], values["step"])
-              and values["minutes"] - values["available_minutes"]
-              <= known["minutes"] - known["available_minutes"]):
-            return False
-    return True
+    same = [(old["values"], had) for old, had in before if old["code"] == finding["code"]]
+    if spare is None:
+        return all(known != values for known, _ in same)
+    return not any(known["item"] == values["item"] and spare >= had for known, had in same)
 
 
 def _of_equipment(code: str, run_plan: dict, items: tuple, equipment: dict,
@@ -128,8 +137,8 @@ def _check_changes(run_plan: dict, state: dict, changes: list, clock: Clock, equ
     comes too late, unless it did without them already.
     """
     before = _findings(run_plan, state, clock.now, equipment, [])
-    new = [f for f in _findings(run_plan, state, clock.now, equipment, changes)
-           if _is_new(f, before)]
+    new = [f for f, spare in _findings(run_plan, state, clock.now, equipment, changes)
+           if _is_new(f, spare, before)]
     only_these = plans.with_changes(run_plan, changes)
     heated = {change["step_id"] for change in changes if change["field"] == states.TEMPERATURE}
     # What is set to a temperature is looked at alone, or something hotter would hide it.
@@ -161,10 +170,20 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
     planned = {item["id"]: item["settings"].get("temperature_c")
                for item in (*run_plan["steps"], *run_plan["preparations"])}
 
+    def hottest(item):
+        """The highest temperature of what ``item`` uses; after "off" the one told late."""
+        used = states.heated_by(item, run_plan) & set(live)
+        return max((degrees for name in used for degrees in (
+            live[name].get("temperature_c", live[name].get("late_c")),) if degrees), default=None)
+    parts = _reported_in_part(run_plan, state, live, left)
+
     def at_most(item):
-        """``item`` as hot as it is agreed to be, or as what it uses is now if that is more."""
-        found = [item["settings"].get("temperature_c"),
-                 states.heats_of(item, run_plan, live)[0]]
+        """``item`` as hot as it is agreed to be, or as anything it uses may be now if that is
+        more.
+        """
+        found = [item["settings"].get("temperature_c"), hottest(item), *(
+            degrees for part in parts if item["id"] in part["steps"]
+            for degrees in (other["temperature_c"] for other in part["as_planned"]))]
         if planned[item["id"]] is None or found[1] is None:
             return item
         return {**item, "settings": {**item["settings"], "temperature_c": max(
@@ -178,13 +197,55 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
     users = [at_most(step) for step in left]
     hotter = tuple([item for item in items if planned[item["id"]] is not None
                     and item["settings"].get("temperature_c", planned[item["id"]])
-                    > planned[item["id"]] and states.heats_of(item, run_plan, live)[0]]
+                    > planned[item["id"]] and hottest(item)]
                    for items in (users, hot))
     return [warning(f["code"], f["message"], **f["values"])
             for code, items in ((_MISSING, to_do), (_RATING, hot))
             for f in _of_equipment(code, run_plan, (users, items), equipment, language)] + (
         _unknown_ratings(run_plan, hotter, equipment, language)
-        + _off(run_plan, state, live, (*left, *to_do), language))
+        + _off(run_plan, state, live, (*left, *to_do), language)
+        + [_part_warning(run_plan, part, language) for part in parts])
+
+
+def _title(run_plan: dict, name: str, language: str) -> str:
+    return plans._text(run_plan["equipment"].get(name, {}).get("title", name), language)
+
+
+def _reported_in_part(run_plan: dict, state: dict, live: dict, left: list) -> list:
+    """What was reported at less than planned, while a step in ``left`` uses it together with
+    something else that a preparation heats and that nobody said anything about.
+    """
+    heated = [states.heated_by(item, run_plan) for item in run_plan["preparations"]
+              if "temperature_c" in item["settings"]]
+    found = []
+    for name, entry in live.items():
+        others = {other for names in heated if name not in names for other in names - set(live)}
+        steps = [step for step in run_plan["steps"] if "temperature_c" in step["settings"]
+                 and step["id"] in {still["id"] for still in left}
+                 and name in states.heated_by(step, run_plan)
+                 and states.heated_by(step, run_plan) & others
+                 and not states._took_over(step, state, entry)
+                 and entry.get("temperature_c", math.inf) < states.agreed(step, state)]
+        if steps:
+            silent = others & set().union(*(states.heated_by(s, run_plan) for s in steps))
+            found.append({
+                "equipment": name, "temperature_c": entry["temperature_c"],
+                "steps": [step["id"] for step in steps], "as_planned": [
+                    {"equipment": other,
+                     "temperature_c": states.what_counts(state, run_plan, other)}
+                    for other in sorted(silent)]})
+    return found
+
+
+def _part_warning(run_plan: dict, part: dict, language: str) -> dict:
+    others = ", ".join(f"{_title(run_plan, other['equipment'], language)!r} at "
+                       f"{plans._number(other['temperature_c'])} °C"
+                       for other in part["as_planned"])
+    return warning(
+        "heat_reported_in_part", f"only {_title(run_plan, part['equipment'], language)!r} was "
+        f"reported, as set to {plans._number(part['temperature_c'])} °C. Nothing was said of what "
+        f"is used with it, so that still counts as planned: {others}. If it is set to something "
+        "else, report it as heat too", **part)
 
 
 def _off(run_plan: dict, state: dict, live: dict, items: tuple, language: str) -> list:
@@ -195,7 +256,7 @@ def _off(run_plan: dict, state: dict, live: dict, items: tuple, language: str) -
             needed_by.setdefault(name, []).append(item)
     said = []
     for name, found in needed_by.items():
-        title = plans._text(run_plan["equipment"].get(name, {}).get("title", name), language)
+        title = _title(run_plan, name, language)
         users = ", ".join(f"{item['id']!r} at {plans._number(item['settings']['temperature_c'])} °C"
                           for item in found)
         said.append(warning(
@@ -225,15 +286,15 @@ def equipment_now(ws: Workspace, run_plan: dict) -> tuple:
 
 
 def _not_applied(run_plan: dict, before: dict, heat: dict) -> list:
-    """That a heat told late does not change what counts, which was higher ``before``."""
+    """That a heat told late does not change what counted ``before``: more, or "off"."""
     name, said = heat["equipment"], "off" if "off" in heat else heat["temperature_c"]
     counts = states.what_counts(before, run_plan, name)
-    if said == counts or counts == "off" or (said != "off" and said > counts):
+    if said == counts or "off" not in (said, counts) and said > counts:
         return []
-    title = plans._text(run_plan["equipment"].get(name, {}).get("title", name), "en")
+    now = "it is off" if counts == "off" else f"{plans._number(counts)} °C"
     return [warning(
-        "late_heat_not_applied", f"what was said of {title!r} is recorded, but it was told late "
-        f"and does not change what counts now: {plans._number(counts)} °C. If it is set like that "
+        "late_heat_not_applied", f"what was said of {_title(run_plan, name, 'en')!r} is recorded, "
+        f"but it was told late and does not change what counts now: {now}. If it is set like that "
         "now, report it without late", equipment=name, heat=heat, counts=counts)]
 
 

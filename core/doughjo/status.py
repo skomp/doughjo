@@ -14,12 +14,16 @@ from .events import out_of_range, warning
 from .workspace import Workspace, is_unknown
 
 RECENT = 5  # observations shown
+_START_UNKNOWN = "start_unknown"
 # Why it is not known when a preparation is ready.
 _UNREADY = {
     states.SWITCHED_OFF: "what it heats was reported as switched off",
     states.OTHER_TEMPERATURE: "what it heats was set to another temperature than it says, and how "
     "long it takes then is not known",
     states.TOLD_LATE: "it was told late, and what it heats may have been changed since",
+    states.NOT_SAID_NOW: "something was said about the temperature of what it heats, and this was "
+    "not said to be now, so it may have been before that",
+    _START_UNKNOWN: "how long ago it was started is not known",
 }
 MAX_NOTE = 300  # characters of a note shown; --full has all of it
 
@@ -169,19 +173,31 @@ class _View:
             entry = self.state["preparations"][item["id"]]
             served = item["before_step"]
             needed = self.first_use(item, ids)
-            unready = entry["unready"] and ids.index(needed) >= index
-            if unready and ids.index(served) <= index:
+            in_time = ids.index(needed) >= index
+            under_way = entry["status"] == "started" and self.under_way(item, entry)
+            reason = entry["unready"] or under_way and under_way.get("ready_reason_code")
+            if in_time and ids.index(served) <= index and reason:
                 warnings.append(warning(
                     "readiness_unknown", f"whether {self.said(item['title'])!r} is ready for "
                     f"{self.said(self.original[needed]['title'])!r} is not known: "
-                    f"{_UNREADY[entry['unready']]}. Ask, and record preparation_started or "
-                    "preparation_done without late", preparation_id=item["id"], step=needed,
-                    status=entry["status"], reason=entry["unready"]))
+                    f"{_UNREADY[reason]}. Ask whether it is ready now, and record "
+                    "preparation_done, or else preparation_started, with occurred_at \"now\"",
+                    preparation_id=item["id"], step=needed,
+                    status=entry["status"], reason=reason))
+            elif (in_time and ids.index(served) <= index and under_way
+                    and under_way["ready_in_minutes"]):
+                minutes, at = under_way["ready_in_minutes"], under_way["ready_at_earliest"]
+                warnings.append(warning(
+                    "preparation_not_ready", f"{self.said(item['title'])!r} is not ready for "
+                    f"{self.said(self.original[needed]['title'])!r} yet: it takes {minutes:g} more "
+                    f"minutes, until {at[11:16]} at the earliest", preparation_id=item["id"],
+                    step=needed, ready_in_minutes=minutes, ready_at=at,
+                    precision=under_way["ready_precision"]))
             if entry["status"] == "done":
-                if unready:
+                if reason and in_time:
                     outstanding.append({
                         **self.named(item["id"]), "before_step": self.named(served),
-                        "status": "done", **self.unready(entry)})
+                        "status": "done", **self.unready(reason)})
                 continue
             if ids.index(served) <= index:
                 warnings.append(warning(
@@ -189,13 +205,12 @@ class _View:
                     f"recorded as done, and {self.said(self.original[served]['title'])!r} is "
                     f"{'under way' if served == self.current else 'over'}",
                     preparation_id=item["id"], step=served, status=entry["status"]))
-            if not unready and (
-                    ids.index(served) < index or served == self.current and underway):
-                continue
             shown = {**self.named(item["id"]), "before_step": self.named(served)}
-            if entry["status"] == "started":
-                outstanding.append({**shown, "status": "started",
-                                    **self.under_way(item, entry)})
+            if under_way:
+                if in_time:
+                    outstanding.append({**shown, "status": "started", **under_way})
+                continue
+            if ids.index(served) < index or served == self.current and underway:
                 continue
             waits = self.waits(item, ids)
             if waits is None:
@@ -208,7 +223,10 @@ class _View:
     def first_use(self, item: dict, ids: list) -> str:
         """The step that needs what the preparation ``item`` heated to be hot: the first one from
         ``before_step`` on that heats the same thing and was not skipped, else ``before_step``.
+        That is also the step if ``item`` heats nothing.
         """
+        if "temperature_c" not in item["settings"]:
+            return item["before_step"]
         heated, served = states.heated_by(item, self.plan), item["before_step"]
         return next((ident for ident in ids[ids.index(served):]
                      if "temperature_c" in self.original[ident]["settings"]
@@ -232,9 +250,9 @@ class _View:
         return None if left <= 0 else {
             "due_in_minutes": left, "due_precision": self.elapsed["precision"]}
 
-    def unready(self, entry: dict) -> dict:
+    def unready(self, reason: str) -> dict:
         return {"ready_in_minutes": None, "ready_precision": "unknown",
-                "ready_reason": _UNREADY[entry["unready"]], "ready_reason_code": entry["unready"]}
+                "ready_reason": _UNREADY[reason], "ready_reason_code": reason}
 
     def under_way(self, item: dict, entry: dict) -> dict:
         started = entry["started"]
@@ -242,15 +260,12 @@ class _View:
         shown = {"started": self.clock_of(started), "elapsed": passed,
                  "duration_minutes": item["duration_minutes"], "ready_at_earliest": None,
                  "ready_precision": started["time_precision"]}
-        if entry["unready"]:
-            return {**shown, **self.unready(entry)}
-        if states.when(started) is not None:
-            shown["ready_at_earliest"] = self.clock(
-                self.after(started, item["duration_minutes"]))
-        if passed["minutes"] is not None:
-            shown["ready_in_minutes"] = max(
-                0, round(item["duration_minutes"] - passed["minutes"], 2))
-        return shown
+        if entry["unready"] or passed["minutes"] is None:
+            return {**shown, **self.unready(entry["unready"] or _START_UNKNOWN)}
+        return {**shown, "ready_at_earliest": self.clock(
+                    self.after(started, item["duration_minutes"])),
+                "ready_in_minutes": max(0, round(
+                    item["duration_minutes"] - passed["minutes"], 2))}
 
     # --- what was recorded -------------------------------------------------------------
 

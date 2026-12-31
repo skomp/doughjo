@@ -92,6 +92,16 @@ class ReportedHeatTest(HeatCase):
         self.assertIsNone(self.ready())
         self.assertEqual(self.excess(), {"tray": 240})
 
+    def test_a_preparation_that_starts_at_another_temperature(self):
+        for degrees, minutes in ((240, None), (220, 25.0)):
+            self.begin()
+            self.heat(degrees, clock="10:05")
+            self.oven("started", "10:05", **NOW)
+            self.assertEqual(self.ready("10:10"), minutes)
+            self.oven("started", "10:10", minutes_ago=2, late=True)
+            self.assertEqual(self.ready("10:10"), minutes and 28.0)
+            self.tell("abandoned")
+
     def ready(self, clock=None):
         return next(p for p in self.see(clock)["preparations_outstanding"]
                     if p["id"] == "heat-oven")["ready_in_minutes"]
@@ -155,6 +165,7 @@ class ReportedHeatTest(HeatCase):
         self.kitchen(tray={"available": True, "max_temperature_c": unknown("not_known")})
         self.begin()
         self.assertEqual(self.codes(self.heat(220)), [])
+        self.assertEqual(self.codes(self.heat(200)), [])
         self.assertEqual(self.codes(self.heat(240)), ["rating_unknown"])
         self.assertEqual(self.codes(self.see()), ["rating_unknown"])
 
@@ -205,6 +216,14 @@ class ApprovedAfterHeatTest(HeatCase):
         self.assertEqual((self.degrees()["heat-oven"], self.degrees()["bake"], self.now_set()),
                          (225, 220, {}))
 
+    def test_of_a_step_that_was_passed_over_does_so_too(self):
+        self.begin()
+        self.heat(240)
+        self.agree(("bake", HOT, 225))
+        self.assertEqual(self.now_set(), {"oven": 240})
+        self.tell("reconciled", "cool", data={"reason": "it is done"})
+        self.assertEqual((self.now_set(), self.degrees()["cool"]), ({}, 220))
+
     def test_of_something_else_does_not(self):
         self.begin()
         self.heat(240)
@@ -222,6 +241,21 @@ class HeatAndStepsTest(HeatCase):
         self.tell("step_reopened", "bake", data={"reason": "too early"})
         self.assertEqual((self.degrees()["bake"], self.degrees()["cool"]), (240, 240))
         self.assertEqual((self.now_set(), self.excess()), ({"oven": 240}, {"tray": 240}))
+
+    def test_steps_opened_again_have_what_is_set_now(self):
+        self.begin()
+        self.heat(240)
+        self.tell("reconciled", "cool", data={"reason": "it is done"})
+        self.heat(220)
+        self.assertEqual(self.degrees()["bake"], 240)
+        self.tell("step_reopened", "prepare", data={"reason": "it is not"})
+        self.assertEqual((self.degrees()["bake"], self.excess()), (220, {}))
+
+    def test_it_takes_the_place_of_what_was_said_of_a_later_step(self):
+        self.begin()
+        self.assertEqual(self.excess(self.report(("bake", HOT, 240))), {"tray": 240})
+        self.heat(220)
+        self.assertEqual(self.excess(), {})
 
     def test_a_reconciled_past_the_hot_steps(self):
         self.changed(lambda w: w["steps"][4].update(equipment=[], settings={}), "0.3.0")
@@ -262,9 +296,10 @@ class HeatAndStepsTest(HeatCase):
     def test_both_in_one_report(self):
         self.begin()
         self.over(*STEPS[:3])
-        self.tell("deviation_reported", data={
+        told = self.tell("deviation_reported", data={
             "statement": "x", "changes": self.changes([("bake", HOT, 225), ("cool", HOT, 210)]),
             "heat": {"equipment": "oven", "temperature_c": 240}})
+        self.assertNotIn("reported_for_one_step", self.codes(told))
         self.assertEqual((self.degrees()["bake"], self.degrees()["cool"]), (225, 240))
         self.assertEqual(self.excess(), {"tray": 240})
 
@@ -273,6 +308,13 @@ class HeatAndStepsTest(HeatCase):
         self.over(*STEPS)
         self.tell("finished")
         first = self.id
+        self.begin("12:00")
+        self.heat(220)  # which is what the plan says
+        self.over(*STEPS)
+        self.assertEqual(self.now_set(), {"oven": 220})
+        self.tell("finished")
+        self.assertEqual(self.now_set(), {})  # nobody says anything of it any more
+        self.assertEqual(history.compare(self.ws, first, self.id)["variables"], [])
         self.begin("13:00")
         self.over(*STEPS[:3])
         told = self.heat(225)

@@ -313,12 +313,15 @@ def _preparation(status):
         entry[status] = told
         if status == "started":
             entry["done"] = None
-            entry["ready_known"] = True
+            entry["ready_known"] = not any(
+                change["step_id"] == record["data"]["preparation_id"] and "heat" in change
+                for change in state["changes"])
             if record.get("late"):  # what was changed since then may have been before or after
                 at = when(told)
                 since = [change for change in state["changes"]
                          if at is None or timeutil.parse(change["recorded_at"]) > at]
-                entry["ready_known"] = ready_known(since, record["data"]["preparation_id"], True)
+                entry["ready_known"] = ready_known(
+                    since, record["data"]["preparation_id"], entry["ready_known"])
     return effect
 
 

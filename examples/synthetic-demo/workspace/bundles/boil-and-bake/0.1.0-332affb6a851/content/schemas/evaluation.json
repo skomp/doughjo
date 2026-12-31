@@ -1,0 +1,14 @@
+{
+  "title": "Synthetic test data for Doughjo. It is not a recipe to make.",
+  "type": "object",
+  "required": [
+    "chew"
+  ],
+  "properties": {
+    "chew": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    }
+  }
+}

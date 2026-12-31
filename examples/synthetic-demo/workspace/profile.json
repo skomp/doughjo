@@ -1,0 +1,25 @@
+{
+  "data": {
+    "boil-and-bake": {
+      "nickname": "Synthetic rings"
+    },
+    "equipment": {
+      "bowl": {
+        "available": true
+      },
+      "oven": {
+        "available": true,
+        "max_temperature_c": 250
+      },
+      "pot": {
+        "available": true,
+        "max_temperature_c": 200
+      },
+      "tray": {
+        "available": true,
+        "max_temperature_c": 230
+      }
+    }
+  },
+  "revision": 1
+}

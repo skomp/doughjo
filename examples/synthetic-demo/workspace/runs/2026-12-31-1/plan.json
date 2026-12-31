@@ -1,0 +1,465 @@
+{
+  "bundle": {
+    "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+    "id": "boil-and-bake",
+    "name": {
+      "de": "Kochen und backen (synthetisch)",
+      "en": "Boil and bake (synthetic)"
+    },
+    "version": "0.1.0"
+  },
+  "computed": {
+    "bakers_percentages": {
+      "flour": 100.0,
+      "salt": 2.0,
+      "water": 58.0
+    },
+    "flour_g": 500.0,
+    "formula": "bakers_percent",
+    "hydration_percent": 58.0,
+    "pieces": {
+      "count": 8,
+      "target_mass_g": 95,
+      "total_g": 760.0
+    },
+    "total_g": 800.0,
+    "water_g": 290.0
+  },
+  "created_at": "2026-12-31T06:55:50+00:00",
+  "equipment": {},
+  "evaluation_schema": {
+    "properties": {
+      "chew": {
+        "maximum": 5,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "chew"
+    ],
+    "title": "Synthetic test data for Doughjo. It is not a recipe to make.",
+    "type": "object"
+  },
+  "findings": [],
+  "id": "plan-090e06b72eab",
+  "measurements": {
+    "mass": {
+      "minimum": 0,
+      "title": {
+        "en": "Mass"
+      },
+      "unit": "g"
+    },
+    "water_temperature": {
+      "maximum": 110,
+      "minimum": 0,
+      "title": {
+        "en": "Water temperature"
+      },
+      "unit": "C"
+    }
+  },
+  "note": null,
+  "operations": {
+    "bake": {
+      "title": {
+        "en": "Bake"
+      }
+    },
+    "boil": {
+      "title": {
+        "en": "Boil"
+      }
+    },
+    "cool": {
+      "title": {
+        "en": "Cool"
+      }
+    },
+    "prepare": {
+      "title": {
+        "en": "Prepare"
+      }
+    },
+    "prove": {
+      "title": {
+        "en": "Prove"
+      }
+    }
+  },
+  "overrides": {},
+  "phases": [
+    {
+      "id": "preparing",
+      "title": {
+        "en": "Preparing"
+      }
+    },
+    {
+      "id": "proving",
+      "title": {
+        "en": "Proving"
+      }
+    },
+    {
+      "id": "boiling",
+      "title": {
+        "en": "Boiling"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "en": "Baking"
+      }
+    },
+    {
+      "id": "cooling",
+      "title": {
+        "en": "Cooling"
+      }
+    }
+  ],
+  "preparations": [
+    {
+      "before_step": "boil",
+      "duration_minutes": 15,
+      "equipment": [
+        "pot"
+      ],
+      "id": "heat-water",
+      "optional_equipment": [],
+      "settings": {
+        "temperature_c": 100
+      },
+      "start_at": {
+        "offset_minutes": 0,
+        "step": "prove"
+      },
+      "title": {
+        "en": "Heat the water"
+      }
+    },
+    {
+      "before_step": "bake",
+      "duration_minutes": 30,
+      "equipment": [
+        "oven"
+      ],
+      "id": "heat-oven",
+      "optional_equipment": [],
+      "settings": {
+        "temperature_c": 220
+      },
+      "start_at": {
+        "offset_minutes": 0,
+        "step": "prepare"
+      },
+      "title": {
+        "en": "Heat the oven"
+      }
+    }
+  ],
+  "profile": {
+    "equipment": {
+      "bowl": {
+        "available": true,
+        "max_temperature_c": {
+          "unknown_reason": "not_asked",
+          "value": null
+        }
+      },
+      "oven": {
+        "available": true,
+        "max_temperature_c": 250
+      },
+      "pot": {
+        "available": true,
+        "max_temperature_c": 200
+      },
+      "tray": {
+        "available": true,
+        "max_temperature_c": 230
+      }
+    },
+    "revision": 1
+  },
+  "recipe": {
+    "bundle": {
+      "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+      "id": "boil-and-bake",
+      "version": "0.1.0"
+    },
+    "changes": [],
+    "formula": {
+      "boil_seconds": 40
+    },
+    "goal": {
+      "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+    },
+    "hypothesis": {
+      "en": "The tests stay green."
+    },
+    "id": "baseline",
+    "ingredients": [
+      {
+        "id": "flour",
+        "mass_g": 500,
+        "name": {
+          "de": "Mehl",
+          "en": "Flour"
+        },
+        "optional": false,
+        "role": "flour"
+      },
+      {
+        "id": "water",
+        "mass_g": 290,
+        "name": {
+          "de": "Wasser",
+          "en": "Water"
+        },
+        "optional": false,
+        "role": "water"
+      },
+      {
+        "id": "salt",
+        "mass_g": 10,
+        "name": "Salz",
+        "optional": true,
+        "role": "salt"
+      }
+    ],
+    "parent_revision": null,
+    "pieces": {
+      "count": 8,
+      "target_mass_g": 95
+    },
+    "revision": 1,
+    "schema_version": 1,
+    "sources": [
+      "Synthetic test data for Doughjo. It is not a recipe to make."
+    ],
+    "status": "hypothesis",
+    "step_overrides": {},
+    "title": {
+      "en": "Synthetic baseline"
+    }
+  },
+  "revision": 1,
+  "schedule": {
+    "entries": [
+      {
+        "earliest": 0,
+        "id": "prepare",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 0,
+        "usual_min": 0
+      },
+      {
+        "earliest": 10,
+        "id": "prove",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 15,
+        "usual_min": 10
+      },
+      {
+        "earliest": 35,
+        "id": "boil",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 75,
+        "usual_min": 40
+      },
+      {
+        "earliest": 36,
+        "id": "bake",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 77,
+        "usual_min": 41
+      },
+      {
+        "earliest": 54,
+        "id": "cool",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 99,
+        "usual_min": 59
+      },
+      {
+        "earliest": 10,
+        "id": "heat-water",
+        "kind": "preparation",
+        "lower_bound": false,
+        "usual_max": 15,
+        "usual_min": 10
+      },
+      {
+        "earliest": 0,
+        "id": "heat-oven",
+        "kind": "preparation",
+        "lower_bound": false,
+        "usual_max": 0,
+        "usual_min": 0
+      }
+    ],
+    "steps_without_duration": [
+      "cool"
+    ],
+    "total": {
+      "earliest": 54,
+      "lower_bound": true,
+      "usual_max": 99,
+      "usual_min": 59
+    }
+  },
+  "schema_version": 1,
+  "steps": [
+    {
+      "duration_minutes": {
+        "earliest": 10,
+        "max": 15,
+        "min": 10
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "id": "prepare",
+      "instruction": {
+        "de": "Alles zusammenfügen.",
+        "en": "Put the parts together."
+      },
+      "measurements": [
+        "mass"
+      ],
+      "operation": "prepare",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "preparing",
+      "readiness": [],
+      "settings": {},
+      "title": {
+        "en": "Prepare"
+      }
+    },
+    {
+      "check_in": {
+        "en": "How does it look?"
+      },
+      "duration_minutes": {
+        "earliest": 25,
+        "max": 60,
+        "min": 30
+      },
+      "equipment": [],
+      "id": "prove",
+      "instruction": {
+        "en": "Let it rest."
+      },
+      "measurements": [],
+      "operation": "prove",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": true,
+      "phase": "proving",
+      "readiness": [
+        {
+          "en": "It has grown."
+        }
+      ],
+      "settings": {},
+      "title": {
+        "en": "Prove"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 1,
+        "max": 2,
+        "min": 1
+      },
+      "equipment": [
+        "pot"
+      ],
+      "id": "boil",
+      "instruction": {
+        "en": "Boil briefly."
+      },
+      "measurements": [
+        "water_temperature"
+      ],
+      "operation": "boil",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "boiling",
+      "readiness": [],
+      "settings": {
+        "temperature_c": 100
+      },
+      "title": {
+        "en": "Boil"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 18,
+        "max": 22,
+        "min": 18
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "id": "bake",
+      "instruction": {
+        "en": "Bake until browned."
+      },
+      "measurements": [],
+      "operation": "bake",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "baking",
+      "readiness": [],
+      "settings": {
+        "mode": "top-bottom",
+        "temperature_c": 220
+      },
+      "title": {
+        "en": "Bake"
+      }
+    },
+    {
+      "duration_minutes": null,
+      "equipment": [],
+      "id": "cool",
+      "instruction": {
+        "en": "Leave on a rack."
+      },
+      "measurements": [],
+      "operation": "cool",
+      "optional": true,
+      "optional_equipment": [],
+      "passive": true,
+      "phase": "cooling",
+      "readiness": [],
+      "settings": {},
+      "title": {
+        "en": "Cool"
+      }
+    }
+  ],
+  "workflow": {
+    "formula": "bakers_percent",
+    "id": "boil-and-bake",
+    "title": {
+      "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+    }
+  }
+}

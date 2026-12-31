@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "baseline",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {
+    "id": "boil-and-bake",
+    "version": "0.1.0"
+  },
+  "title": {
+    "en": "Synthetic baseline"
+  },
+  "goal": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green."
+  },
+  "changes": [],
+  "ingredients": [
+    {
+      "id": "flour",
+      "name": {
+        "en": "Flour",
+        "de": "Mehl"
+      },
+      "role": "flour",
+      "mass_g": 500,
+      "optional": false
+    },
+    {
+      "id": "water",
+      "name": {
+        "en": "Water",
+        "de": "Wasser"
+      },
+      "role": "water",
+      "mass_g": 290,
+      "optional": false
+    },
+    {
+      "id": "salt",
+      "name": "Salz",
+      "role": "salt",
+      "mass_g": 10,
+      "optional": true
+    }
+  ],
+  "pieces": {
+    "count": 8,
+    "target_mass_g": 95
+  },
+  "formula": {
+    "boil_seconds": 40
+  },
+  "step_overrides": {},
+  "sources": [
+    "Synthetic test data for Doughjo. It is not a recipe to make."
+  ]
+}

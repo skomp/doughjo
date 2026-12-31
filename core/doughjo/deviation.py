@@ -36,15 +36,15 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
             continue
         entry, start = state["preparations"][item["id"]], item["start_at"]
         if entry["status"] == "done":  # still at its temperature
-            if entry["ready_known"]:
-                item = {**item, "duration_minutes": 0}
-            else:  # it was switched off since
+            if entry["unready"]:
                 unsure.append(item["id"])
+            else:
+                item = {**item, "duration_minutes": 0}
             start = {"step": state["current"], "offset_minutes": 0}
         elif entry["status"] == "started":
             spent = states.since(entry["started"], state, now)["minutes"]
-            if spent is None or not states.ready_known(
-                    changes, item["id"], entry["ready_known"]):
+            if spent is None or entry["unready"] or not states.duration_known(
+                    changes, item["id"]):
                 unsure.append(item["id"])
             else:
                 item = {**item, "duration_minutes": max(
@@ -155,40 +155,35 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
     above its rating by it, or is that hot still.
     """
     steps, preparations = plans.with_changes(run_plan, state["changes"])
-    live, reported = states.heat_now(state, run_plan), {}
-    # What was said of a step still to come is not applied, but it may be how hot it will be.
-    for change in state["not_applied"]:
-        if change["field"] == states.TEMPERATURE:
-            reported.setdefault(change["step_id"], []).append(change["to"])
+    live = states.heat_now(state, run_plan)
     left = [step for step in steps if not states.is_over(state, step["id"])]
     to_do = [item for item in preparations if not states.is_settled(state, run_plan, item["id"])]
     planned = {item["id"]: item["settings"].get("temperature_c")
                for item in (*run_plan["steps"], *run_plan["preparations"])}
-    heated = {}
 
     def at_most(item):
-        """``item`` at the highest temperature that anything known says it is or will be at."""
-        hottest, _ = states.heats_of(item, run_plan, live)
-        found = [*reported.get(item["id"], ()), item["settings"].get("temperature_c")]
-        if hottest and planned[item["id"]] is not None:
-            heated[item["id"]] = hottest[1]["temperature_c"]
-            found.append(heated[item["id"]])
-        found = [degrees for degrees in found if degrees is not None]
-        return {**item, "settings": {**item["settings"], "temperature_c": max(found)}} if (
-            found) else item
+        """``item`` as hot as it is agreed to be, or as what it uses is now if that is more."""
+        found = [item["settings"].get("temperature_c"),
+                 states.heats_of(item, run_plan, live)[0]]
+        if planned[item["id"]] is None or found[1] is None:
+            return item
+        return {**item, "settings": {**item["settings"], "temperature_c": max(
+            degrees for degrees in found if degrees is not None)}}
     hot = [at_most(item) for item in to_do]
     for item in preparations:
-        if item in to_do or not _in_use(item, run_plan, state, steps):
-            continue
-        if _still_hot(item, run_plan, state, steps, live):
+        if item not in to_do and states.in_use(item, state, run_plan):
+            if not states.still_hot(item, state, run_plan, live):
+                item = {**item, "settings": {}}
             hot.append(at_most(item))
-        elif states.heats_of(item, run_plan, live)[0]:
-            hot.append(at_most({**item, "settings": {}}))
     users = [at_most(step) for step in left]
+    hotter = tuple([item for item in items if planned[item["id"]] is not None
+                    and item["settings"].get("temperature_c", planned[item["id"]])
+                    > planned[item["id"]] and states.heats_of(item, run_plan, live)[0]]
+                   for items in (users, hot))
     return [warning(f["code"], f["message"], **f["values"])
             for code, items in ((_MISSING, to_do), (_RATING, hot))
             for f in _of_equipment(code, run_plan, (users, items), equipment, language)] + (
-        _unknown_ratings(run_plan, heated, (users, hot), equipment, language)
+        _unknown_ratings(run_plan, hotter, equipment, language)
         + _off(run_plan, state, live, (*left, *to_do), language))
 
 
@@ -210,75 +205,13 @@ def _off(run_plan: dict, state: dict, live: dict, items: tuple, language: str) -
     return said
 
 
-def _unknown_ratings(run_plan: dict, heated: dict, items: tuple, equipment: dict,
-                     language: str) -> list:
-    """What nobody knows the rating of, where the reported heat is more than was agreed to."""
-    agreed = {item["id"]: item["settings"].get("temperature_c")
-              for item in (*run_plan["steps"], *run_plan["preparations"])}
-    hotter = tuple([item for item in kind if item["id"] in heated
-                    and heated[item["id"]] > agreed[item["id"]]] for kind in items)
+def _unknown_ratings(run_plan: dict, hotter: tuple, equipment: dict, language: str) -> list:
+    """What nobody knows the rating of, where the heat is more than was planned."""
     return [warning(f["code"], f["message"], **f["values"])
             for f in plans.equipment_findings(*hotter, equipment, run_plan["equipment"], language)
             if f["code"] in ("rating_unknown", "equipment_unknown") and is_unknown(
                 equipment.get(f["values"]["item"], {}).get(
                     "max_temperature_c", unknown("not_asked")))]
-
-
-def _users(item: dict, run_plan: dict, steps: list) -> list:
-    """The steps that heat the same things as the preparation ``item``."""
-    heated = states.heated_by(item, run_plan)
-    return [step["id"] for step in steps if states.heated_by(step, run_plan) & heated]
-
-
-def _in_use(item: dict, run_plan: dict, state: dict, steps: list) -> bool:
-    return not all(states.is_over(state, ident)
-                   for ident in (item["before_step"], *_users(item, run_plan, steps)))
-
-
-def _still_hot(item: dict, run_plan: dict, state: dict, steps: list, live: dict) -> bool:
-    """Whether what the preparation ``item``, done and in use, heated is still as hot as it says.
-
-    Once a step that uses the same things has begun, a temperature set later for it takes the
-    place of its own, and so does what was reported of one of the things.
-    """
-    begun = [ident for ident in _users(item, run_plan, steps)
-             if ident == state["current"] or states.is_over(state, ident)]
-    last = states.last_said(state, (item["id"], *begun))
-    if last is not None and last["step_id"] != item["id"]:
-        return False
-    used = states.heated_by(item, run_plan)
-    return not any(name in used and (last is None or states.counts_before(entry, last))
-                   for name, entry in live.items())
-
-
-def _reported_for_one_step(run_plan: dict, state: dict, data: dict) -> list:
-    """That a temperature was reported of one step, and others with the same heat keep theirs."""
-    changes = [c for c in data.get("changes", []) if c["field"] == states.TEMPERATURE]
-    items = [item for kind in plans.with_changes(run_plan, state["changes"] + changes)
-             for item in kind]
-    heat, heated = data.get("heat", {}).get("equipment"), set(states.heat_users(run_plan))
-    said = []
-    for change in changes:
-        own = heated & next(
-            states.heated_by(i, run_plan) for i in items if i["id"] == change["step_id"])
-        others, shared = [], set()
-        for item in items:
-            degrees, used = item["settings"].get("temperature_c"), states.heated_by(item, run_plan)
-            if (degrees not in (None, change["to"]) and used and (used & own or not own)
-                    and item["id"] != change["step_id"]
-                    and not states.is_settled(state, run_plan, item["id"])):
-                others.append({"id": item["id"], "temperature": degrees})
-                shared |= used & own or used
-        if not others or heat in shared:
-            continue
-        said.append(warning(
-            "reported_for_one_step", f"{plans._number(change['to'])} °C is recorded for "
-            f"{change['step_id']!r} alone. These keep another temperature: " + ", ".join(
-                f"{other['id']!r} {plans._number(other['temperature'])} °C" for other in others)
-            + f". If it is what {' or '.join(sorted(shared))} is set to now, report it as heat",
-            step=change["step_id"], temperature=change["to"], equipment=sorted(shared),
-            others=others))
-    return said
 
 
 def equipment_now(ws: Workspace, run_plan: dict) -> tuple:
@@ -289,6 +222,19 @@ def equipment_now(ws: Workspace, run_plan: dict) -> tuple:
         return run_plan["profile"]["equipment"], [warning(
             "profile_unreadable", f"{error.message}. What the plan says about the equipment "
             "is used")]
+
+
+def _not_applied(run_plan: dict, before: dict, heat: dict) -> list:
+    """That a heat told late does not change what counts, which was higher ``before``."""
+    name, said = heat["equipment"], "off" if "off" in heat else heat["temperature_c"]
+    counts = states.what_counts(before, run_plan, name)
+    if said == counts or counts == "off" or (said != "off" and said > counts):
+        return []
+    title = plans._text(run_plan["equipment"].get(name, {}).get("title", name), "en")
+    return [warning(
+        "late_heat_not_applied", f"what was said of {title!r} is recorded, but it was told late "
+        f"and does not change what counts now: {plans._number(counts)} °C. If it is set like that "
+        "now, report it without late", equipment=name, heat=heat, counts=counts)]
 
 
 def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after: dict,
@@ -303,7 +249,8 @@ def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after:
     if record["type"] == "deviation_reported":
         later = states.later_changes(before, data.get("changes", []))
         said = equipment_warnings(run_plan, after, *equipment_now(ws, run_plan)[:1], "en")
-        said += _reported_for_one_step(run_plan, after, data)
+        if "heat" in data and record.get("late"):
+            said += _not_applied(run_plan, before, data["heat"])
         if later:
             said.append(warning(
                 "later_step_not_changed", "it is recorded, but a step still to come is changed "

@@ -256,40 +256,35 @@ class ReopenedTest(TimeCase):
 
     def test_what_was_reported_of_a_step_ahead_again_is_not_applied(self):
         self.done("prove", "10:30")
-        hot = "settings.temperature_c"
-        for to in (92, 90):
-            self.tell("deviation_reported", data={"statement": "less", "changes": [
-                {"step_id": "boil", "field": hot, "to": to}]})
+        planned = self.see()["current_step"]["duration_minutes"]
+        for to in (2, 3):
+            self.report(to)
         self.reopen("prove")
         found = self.state()
         self.assertEqual(found["changes"], [])
-        self.assertEqual([(c["step_id"], c["to"]) for c in found["not_applied"]], [("boil", 90)])
+        self.assertEqual([(c["step_id"], c["to"]) for c in found["not_applied"]], [
+            ("boil", {"min": 1, "max": 3})])
         self.done("prove", "10:50")
         step = self.see()["current_step"]
-        self.assertEqual((step["settings"], step.get("changed")), ({"temperature_c": 100}, None))
+        self.assertEqual((step["duration_minutes"], step.get("changed")), (planned, None))
         self.assertEqual(len([r for r in run.load(self.ws, self.id).records
                               if r["type"] == "deviation_reported"]), 2)
 
-    def test_what_was_agreed_stays_and_so_does_the_warning(self):
-        self.done("prove", "10:30")
+    def report(self, longest):
+        self.tell("deviation_reported", data={"statement": "x", "changes": [
+            {"step_id": "boil", "field": "duration_minutes", "to": {"min": 1, "max": longest}}]})
 
-        def report(to):
-            self.tell("deviation_reported", data={"statement": "x", "changes": [
-                {"step_id": "boil", "field": "settings.temperature_c", "to": to}]})
-        report(300)
-        self.reopen("prove")
-        self.assertIn("temperature_exceeds_rating", self.codes(self.see()))
-        self.done("prove", "10:40")
-        report(300)
+    def test_what_was_agreed_stays(self):
+        self.done("prove", "10:30")
+        self.report(3)
         told = self.tell("deviation_proposed", data={"reason": "x", "changes": [
-            {"step_id": "boil", "field": "settings.temperature_c", "to": 95}]})
+            {"step_id": "boil", "field": "duration_minutes", "to": {"min": 1, "max": 4}}]})
         self.tell("deviation_approved", data={
             "proposal_id": told["recorded"][0]["id"], "statement": "yes"})
         self.reopen("prove")
         found = self.state()
         self.assertEqual(([(c["to"], c["by"]) for c in found["changes"]], found["not_applied"]),
-                         ([(95, "approved")], []))
-        self.assertNotIn("temperature_exceeds_rating", self.codes(self.see()))
+                         ([({"min": 1, "max": 4}, "approved")], []))
 
     def test_a_reconciled_is_taken_back_whole(self):
         self.tell("reconciled", "bake", "10:30", {"reason": "x"}, **NOW)

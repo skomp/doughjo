@@ -14,8 +14,13 @@ from .events import out_of_range, warning
 from .workspace import Workspace, is_unknown
 
 RECENT = 5  # observations shown
-_SWITCHED_OFF = ("what it heats was switched off after that, so it is not known when it is ready "
-                 "again")
+# Why it is not known when a preparation is ready.
+_UNREADY = {
+    states.SWITCHED_OFF: "what it heats was reported as switched off",
+    states.OTHER_TEMPERATURE: "what it heats was set to another temperature than it says, and how "
+    "long it takes then is not known",
+    states.TOLD_LATE: "it was told late, and what it heats may have been changed since",
+}
 MAX_NOTE = 300  # characters of a note shown; --full has all of it
 
 
@@ -163,14 +168,18 @@ class _View:
         for item in self.preparations:
             entry = self.state["preparations"][item["id"]]
             served = item["before_step"]
-            off = states.heats_of(item, self.plan, states.heat_now(self.state, self.plan))[1]
+            if entry["unready"] and served == self.current:
+                warnings.append(warning(
+                    "readiness_unknown", f"whether {self.said(item['title'])!r} is ready for "
+                    f"{self.said(self.original[served]['title'])!r} is not known: "
+                    f"{_UNREADY[entry['unready']]}. Ask, and record preparation_started or "
+                    "preparation_done without late", preparation_id=item["id"], step=served,
+                    status=entry["status"], reason=entry["unready"]))
             if entry["status"] == "done":
-                if not entry["ready_known"] and (
-                        ids.index(served) > index or off and served == self.current):
+                if entry["unready"] and ids.index(served) >= index:
                     outstanding.append({
                         **self.named(item["id"]), "before_step": self.named(served),
-                        "status": "done", "ready_in_minutes": None, "ready_precision": "unknown",
-                        "ready_reason": _SWITCHED_OFF})
+                        "status": "done", **self.unready(entry)})
                 continue
             if ids.index(served) <= index:
                 warnings.append(warning(
@@ -183,7 +192,7 @@ class _View:
             shown = {**self.named(item["id"]), "before_step": self.named(served)}
             if entry["status"] == "started":
                 outstanding.append({**shown, "status": "started",
-                                    **self.under_way(item, entry["started"], bool(off))})
+                                    **self.under_way(item, entry)})
                 continue
             waits = self.waits(item, ids)
             if waits is None:
@@ -210,15 +219,18 @@ class _View:
         return None if left <= 0 else {
             "due_in_minutes": left, "due_precision": self.elapsed["precision"]}
 
-    def under_way(self, item: dict, started: dict, off: bool) -> dict:
+    def unready(self, entry: dict) -> dict:
+        return {"ready_in_minutes": None, "ready_precision": "unknown",
+                "ready_reason": _UNREADY[entry["unready"]], "ready_reason_code": entry["unready"]}
+
+    def under_way(self, item: dict, entry: dict) -> dict:
+        started = entry["started"]
         passed = states.since(started, self.state, self.now)
         shown = {"started": self.clock_of(started), "elapsed": passed,
                  "duration_minutes": item["duration_minutes"], "ready_at_earliest": None,
                  "ready_precision": started["time_precision"]}
-        if not self.state["preparations"][item["id"]]["ready_known"]:
-            return {**shown, "ready_in_minutes": None, "ready_precision": "unknown",
-                    "ready_reason": _SWITCHED_OFF if off else "its temperature was changed "
-                    "after it was started, and how long it takes then is not known"}
+        if entry["unready"]:
+            return {**shown, **self.unready(entry)}
         if states.when(started) is not None:
             shown["ready_at_earliest"] = self.clock(
                 self.after(started, item["duration_minutes"]))

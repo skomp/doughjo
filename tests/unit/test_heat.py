@@ -29,11 +29,6 @@ class HeatCase(DeviationCase):
         self.new_version(BOIL, version)
         workspace.select_bundle(self.ws, BOIL, version)
 
-    def heat(self, degrees, equipment="oven", clock=None, **more):
-        return self.tell("deviation_reported", clock=clock, data={
-            "statement": f"set to {degrees}",
-            "heat": {"equipment": equipment, "temperature_c": degrees}}, **more)
-
     def over(self, *steps):
         for step_id in steps:
             self.done(step_id)
@@ -101,7 +96,7 @@ class ReportedHeatTest(HeatCase):
             self.oven("started", "10:05", **NOW)
             self.assertEqual(self.ready("10:10"), minutes)
             self.oven("started", "10:10", minutes_ago=2, late=True)
-            self.assertEqual(self.ready("10:10"), minutes and 28.0)
+            self.assertIsNone(self.ready("10:10"))  # told late
             self.tell("abandoned")
 
     def ready(self, clock=None):
@@ -171,14 +166,6 @@ class ReportedHeatTest(HeatCase):
         self.assertEqual(self.codes(self.heat(240)), ["rating_unknown"])
         self.assertEqual(self.codes(self.see()), ["rating_unknown"])
 
-    def test_told_late(self):
-        self.begin()
-        self.heat(220, clock="10:20", **NOW)
-        self.heat(240, clock="10:25", minutes_ago=15, late=True)  # before it was at 220
-        self.assertEqual(self.now_set(), {"oven": 220})
-        self.heat(240, clock="10:30", minutes_ago=5, late=True)
-        self.assertEqual(self.now_set(), {"oven": 240})
-
     def test_a_clock_that_was_set_back(self):
         self.begin()
         self.heat(240, clock="10:20", **NOW)
@@ -195,32 +182,6 @@ class HiddenHeatTest(HeatCase):
     def tray(self, degrees):
         self.kitchen(tray={"available": True, "max_temperature_c": degrees})
 
-    def test_a_report_about_a_later_step_hides_nothing(self):
-        for heat in (220, None):
-            with self.subTest(heat=heat):
-                self.tray(230)
-                self.begin()
-                if heat:
-                    self.heat(heat)
-                self.tray(200)
-                self.assertEqual(self.excess(), {"tray": 220})
-                told = self.report(("bake", HOT, 190))
-                self.assertEqual((self.excess(told), self.excess()),
-                                 ({"tray": 220}, {"tray": 220}))
-                self.assertEqual(self.excess(self.report(("bake", HOT, 240))), {"tray": 240})
-                self.report(("bake", HOT, 190))  # said anew
-                self.assertEqual(self.excess(), {"tray": 220})
-                self.tell("abandoned")
-
-    def test_the_newest_heat_counts_though_the_step_had_its_own(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        self.heat(240, "tray")
-        self.report(("bake", HOT, 220))
-        self.assertEqual(self.degrees()["bake"], 220)
-        self.heat(230)
-        self.assertEqual((self.degrees()["bake"], self.excess()), (240, {"tray": 240}))
-
     def test_nor_an_approval_in_between(self):
         self.begin()
         self.over(*STEPS[:3])
@@ -233,32 +194,6 @@ class HiddenHeatTest(HeatCase):
     def late(self, degrees, at, **more):
         return self.heat(degrees, occurred_at=self.time(at), time_precision="exact", late=True,
                          **more)
-
-    def test_a_late_report_and_a_heat_without_a_time(self):
-        self.begin()
-        self.heat(240, clock="11:00")
-        self.late(200, "11:05", clock="11:10")
-        self.assertEqual((self.now_set(), self.excess()), ({"oven": 240}, {"tray": 240}))
-        self.late(235, "11:05", clock="11:10")
-        self.assertEqual(self.now_set(), {"oven": 240})
-        self.late(250, "11:05", clock="11:10")
-        self.assertEqual(self.now_set(), {"oven": 250})
-
-    def test_a_higher_late_one_does_not_wipe_out_what_was_known(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        self.heat(235, clock="11:00")
-        self.late(260, "11:05", clock="11:20")
-        self.late(200, "11:10")  # after the 260, but was it after the 235?
-        self.assertEqual((self.now_set(), self.excess()["tray"]), ({"oven": 235}, 235))
-        self.heat(200)
-        self.report(("bake", HOT, 235))
-        self.report(("bake", HOT, 260), occurred_at=self.time("11:05"), time_precision="exact",
-                    late=True)
-        self.assertEqual(self.degrees()["bake"], 260)
-        self.report(("bake", HOT, 210), occurred_at=self.time("11:10"), time_precision="exact",
-                    late=True)
-        self.assertEqual((self.degrees()["bake"], self.excess()["tray"]), (235, 235))
 
     def test_a_time_that_became_unknown(self):
         self.begin()
@@ -292,71 +227,6 @@ class HiddenHeatTest(HeatCase):
                 self.assertEqual(self.now_set(), {"oven": kept})
                 self.tell("abandoned")
 
-    def test_times_so_close_that_they_give_no_order(self):
-        self.begin()
-        self.late(240, "11:00", clock="11:10")
-        self.late(200, "11:01")
-        self.assertEqual(self.now_set(), {"oven": 240})
-        self.late(200, "11:04")
-        self.assertEqual(self.now_set(), {"oven": 200})
-
-    def test_a_late_report_and_what_was_said_or_agreed_of_a_step(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        self.report(("bake", HOT, 240), clock="11:00")
-        self.late(200, "10:50", clock="11:10")
-        self.assertEqual((self.degrees()["bake"], self.excess()), (240, {"tray": 240}))
-        self.report(("bake", HOT, 210), minutes_ago=1, late=True)
-        self.assertEqual((self.degrees()["bake"], self.excess()), (240, {"tray": 240}))
-        self.agree(("bake", HOT, 225))
-        self.tray(210)
-        self.late(205, "11:09")
-        self.assertEqual((self.degrees()["bake"], self.excess()), (225, {"tray": 225}))
-
-    def test_a_late_report_leaves_a_higher_one_of_a_later_step(self):
-        self.begin()
-        self.report(("bake", HOT, 260), clock="11:00")
-        self.late(225, "10:50", clock="11:10")
-        self.assertEqual(self.excess()["tray"], 260)
-        self.report(("bake", HOT, 225), minutes_ago=20, late=True)
-        self.assertEqual(self.excess()["tray"], 260)
-
-    def test_a_step_opened_again_does_not_bring_back_what_was_replaced(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        self.report(("bake", HOT, 260))
-        self.heat(220)
-        self.tell("step_reopened", "boil", data={"reason": "not yet"})
-        self.assertEqual((self.degrees()["bake"], self.excess()), (220, {}))
-
-    def test_a_done_preparation_stays_hot_until_another_step_changes_that(self):
-        self.begin()
-        self.report(("heat-oven", HOT, 260))
-        self.oven("done")
-        self.over(*STEPS[:3])
-        self.agree(("cool", HOT, 200))  # which is still to come
-        self.assertEqual(self.excess(), {"oven": 260})
-        self.agree(("bake", HOT, 210))
-        self.assertEqual(self.excess(), {})
-
-    def test_a_lower_value_for_the_step_alone(self):
-        self.begin()
-        self.over(*STEPS[:4])
-        self.heat(240)
-        told = self.report(("cool", HOT, 220))
-        self.assertEqual((self.degrees()["cool"], self.now_set()), (220, {"oven": 240}))
-        self.assertEqual((self.excess(told), self.excess()), ({"tray": 240}, {"tray": 240}))
-        self.heat(220)
-        self.assertEqual(self.excess(), {})
-
-    def test_an_unknown_rating_is_said_for_it_too(self):
-        self.kitchen(tray={"available": True, "max_temperature_c": unknown("not_known")})
-        self.begin()
-        self.over(*STEPS[:4])
-        self.heat(240)
-        self.report(("cool", HOT, 220))
-        self.assertIn("rating_unknown", self.codes(self.see()))
-
 
 class SwitchedOffTest(HeatCase):
     def off(self, equipment="oven", clock=None, **more):
@@ -389,41 +259,6 @@ class SwitchedOffTest(HeatCase):
         self.over(*STEPS[3:])
         self.assertEqual(self.needed(), [])
 
-    def test_what_was_said_or_agreed_of_the_step(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        self.agree(("bake", HOT, 225))
-        self.report(("bake", HOT, 240))
-        self.off()
-        self.assertEqual((self.degrees()["bake"], self.excess()), (225, {}))
-        self.report(("bake", HOT, 240))
-        self.assertEqual((self.degrees()["bake"], self.excess()), (240, {"tray": 240}))
-
-    def test_a_preparation_is_not_ready_any_more(self):
-        self.begin()
-        self.oven("started", "10:05", **NOW)
-        self.assertEqual(self.ready(), {"heat-oven": ("started", 30.0)})
-        self.off(clock="10:06")
-        self.assertEqual(self.ready(), {"heat-oven": ("started", None)})
-        self.assertIn("switched off", self.reason())
-        self.oven("done")
-        self.assertEqual(self.ready(), {"heat-oven": ("done", None)})
-        self.heat(220)  # on again, but since when is it hot?
-        self.assertEqual((self.ready(), self.needed()), ({"heat-oven": ("done", None)}, []))
-        self.oven("done")
-        self.assertEqual(self.ready(), {})
-        self.off()
-        self.assertEqual(self.ready(), {"heat-oven": ("done", None)})
-        self.heat(220)
-        self.oven("started", "10:10", **NOW)
-        self.assertEqual(self.ready(), {"heat-oven": ("started", 30.0)})
-        self.oven("done")
-        self.over(*STEPS[:3])
-        self.off()
-        self.assertEqual(self.ready(), {"heat-oven": ("done", None)})
-        self.heat(220)  # its step has begun, so only what is set matters now
-        self.assertEqual(self.ready(), {})
-
     def reason(self):
         return next(p for p in self.see()["preparations_outstanding"]
                     if p["id"] == "heat-oven")["ready_reason"]
@@ -447,24 +282,6 @@ class SwitchedOffTest(HeatCase):
         self.off()
         self.heat(240)
         self.assertEqual((self.needed(), self.excess()), ([], {"tray": 240}))
-
-    def test_told_late(self):
-        self.begin()
-        self.heat(240, clock="11:00")
-        self.off(minutes_ago=0, late=True, clock="11:10")
-        self.assertEqual((self.now_set(), self.excess()), ({"oven": 240}, {"tray": 240}))
-        self.off()
-        self.heat(240, minutes_ago=5, late=True)
-        self.assertEqual(self.now_set(), {"oven": 240})
-
-    def test_a_done_preparation_said_to_be_hotter(self):
-        self.begin()
-        self.report(("heat-oven", HOT, 260), clock="11:00")
-        self.oven("done")
-        self.off(minutes_ago=5, late=True, clock="11:10")
-        self.assertEqual(self.excess(), {"oven": 260})
-        self.off()
-        self.assertEqual(self.excess(), {})
 
     def test_what_is_refused(self):
         self.begin()
@@ -500,10 +317,311 @@ class SwitchedOffTest(HeatCase):
         self.assertIn({"heat": off}, [event["data"] for event in record["events"]])
 
 
-class AnyOrderTest(HeatCase):
-    """Statements in any order, looked at with rules that know nothing of how it is done."""
+class LateHeatTest(HeatCase):
+    """A report that is not late is the newest word; a late one counts only if it is higher."""
 
-    RATING, SEEDS = 230, 6
+    def late(self, heat, at="11:05", clock=None):
+        return self.tell("deviation_reported", clock=clock, data={
+            "statement": "x", "heat": {"equipment": "oven", **heat}}, late=True,
+            occurred_at=self.time(at), time_precision="exact")
+
+    def not_applied(self, told):
+        return [w["values"] for w in told["warnings"] if w["code"] == "late_heat_not_applied"]
+
+    def test_after_a_clock_correction_what_is_said_now_counts(self):
+        for first, now, shown in (({"temperature_c": 230}, {"temperature_c": 250}, 250),
+                                  ({"temperature_c": 250}, {"off": True}, "off"),
+                                  ({"temperature_c": 250}, {"temperature_c": 225}, 225)):
+            with self.subTest(now=now):
+                self.begin("10:00")
+                self.late(first, clock="11:10")
+                self.tell("observation", clock="10:20", data={"kind": "look"})
+                self.tell("deviation_reported", clock="10:30", **NOW, data={
+                    "statement": "x", "heat": {"equipment": "oven", **now}})
+                self.assertEqual(self.now_set(), {"oven": shown})
+                self.assertEqual("tray" in self.excess(), shown == 250)
+                self.tell("abandoned")
+
+    def test_a_stated_time_does_not_matter_either(self):
+        self.begin()
+        self.late({"temperature_c": 240}, clock="11:10")
+        self.heat(220, occurred_at=self.time("10:30"), time_precision="exact")
+        self.assertEqual((self.now_set(), self.excess()), ({"oven": 220}, {}))
+
+    def test_against_a_reported_heat(self):
+        self.begin()
+        self.heat(240, clock="11:00")
+        for heat in ({"temperature_c": 200}, {"off": True}):
+            told = self.late(heat, clock="11:10")
+            self.assertEqual(self.not_applied(told), [
+                {"equipment": "oven", "heat": {"equipment": "oven", **heat}, "counts": 240}])
+            self.assertEqual((self.now_set(), self.excess()), ({"oven": 240}, {"tray": 240}))
+        self.assertEqual(self.not_applied(self.late({"temperature_c": 240})), [])
+        self.assertEqual(self.not_applied(self.late({"temperature_c": 250}, "10:10")), [])
+        self.assertEqual(self.now_set(), {"oven": 250})
+
+    def test_against_the_plan_and_what_was_agreed(self):
+        self.begin()
+        self.assertEqual(self.not_applied(self.late({"temperature_c": 200}, clock="11:10"))[0][
+            "counts"], 220)
+        self.assertEqual(self.now_set(), {})
+        self.over(*STEPS[:3])
+        self.heat(250)
+        self.agree(("bake", HOT, 225))
+        self.late({"temperature_c": 223})
+        self.assertEqual((self.now_set(), self.degrees()["bake"]), ({}, 225))
+        self.late({"temperature_c": 240})
+        self.assertEqual((self.now_set(), self.excess()), ({"oven": 240}, {"tray": 240}))
+
+    def test_against_what_a_done_preparation_heated(self):
+        self.kitchen(tray={"available": True, "max_temperature_c": 250})
+        self.begin()
+        self.agree(("heat-oven", HOT, 250))
+        self.oven("done")
+        self.kitchen(oven={"available": True, "max_temperature_c": 235},
+                     tray={"available": True, "max_temperature_c": 250})
+        self.assertEqual(self.excess(), {"oven": 250})
+        told = self.late({"temperature_c": 230}, clock="11:10")
+        self.assertEqual(self.not_applied(told)[0]["counts"], 250)
+        self.assertEqual(self.excess(), {"oven": 250})
+        self.over(*STEPS[:3])
+        self.agree(("bake", HOT, 200))  # from now on it is not that hot any more
+        self.late({"temperature_c": 230})
+        self.assertEqual(self.now_set(), {"oven": 230})
+
+    def test_against_what_is_off(self):
+        self.begin()
+        self.tell("deviation_reported", clock="11:00", data={
+            "statement": "x", "heat": {"equipment": "oven", "off": True}})
+        self.assertEqual(self.not_applied(self.late({"off": True}, clock="11:10")), [])
+        self.assertEqual(self.not_applied(self.late({"temperature_c": 200})), [])
+        self.assertEqual(self.now_set(), {"oven": 200})
+
+
+class OneWayToSayItTest(HeatCase):
+    def test_where_nothing_is_heated(self):
+        def cold(workflow):
+            for item in (*workflow["steps"], *workflow["preparations"]):
+                item["settings"] = {}
+        self.changed(cold, "0.3.0")
+        self.begin()
+        self.report(("prepare", HOT, 30))
+        self.assertEqual(self.degrees()["prepare"], 30)
+
+    def test_no_temperature_of_what_is_heated_as_a_change(self):
+        self.changed(lambda w: (w.update(equipment={"mat": {
+            "title": {"en": "Mat"}, "heated": False}}),
+            w["steps"][1].update(settings={"temperature_c": 26}, equipment=["mat"]),
+            w["steps"][0].update(equipment=["mat"])), "0.3.0")
+        self.begin()
+        # "prepare" heats nothing and has no temperature: 240 would be that of something else.
+        for ident in ("prepare", "bake", "cool", "boil", "heat-oven"):
+            with self.subTest(ident=ident):
+                self.assertRefused("invalid", "deviation_reported", data={
+                    "statement": "x", "changes": self.changes([(ident, HOT, 240)])},
+                    words=(repr(ident), "heat", "oven, pot, tray"))
+        self.done("prepare")
+        self.report(("prove", HOT, 30))
+        self.assertEqual(self.degrees()["prove"], 30)
+        self.agree(("bake", HOT, 225))  # a proposal is about the step
+
+
+class TwoThingsTest(HeatCase):
+    def test_a_step_without_a_temperature_makes_nothing_hot(self):
+        self.changed(lambda w: w["steps"][4].update(equipment=["tray", "rack"], settings={}),
+                     "0.3.0")
+        self.kitchen(tray={"available": True, "max_temperature_c": 300},
+                     rack={"available": True, "max_temperature_c": 100})
+        self.begin()
+        self.heat(240, "tray")
+        self.assertEqual(self.excess(), {})
+
+    def test_what_is_optional_may_be_off(self):
+        self.changed(lambda w: [w["steps"][i].update(
+            equipment=["oven"], optional_equipment=["tray"]) for i in (3, 4)], "0.3.0")
+        self.begin()
+        self.tell("deviation_reported", data={
+            "statement": "x", "heat": {"equipment": "tray", "off": True}})
+        self.assertNotIn("heat_is_off", self.codes(self.see()))
+
+    def test_a_step_ahead_does_not_cool_what_a_preparation_heated(self):
+        self.begin()
+        self.agree(("heat-oven", HOT, 230))
+        self.oven("done")
+        self.kitchen(oven={"available": True, "max_temperature_c": 225},
+                     tray={"available": True, "max_temperature_c": 230})
+        self.agree(("bake", HOT, 200))
+        self.assertEqual(self.excess(), {"oven": 230})
+        self.over(*STEPS[:3])
+        self.assertNotIn(230, self.excess().values())
+
+    def test_a_step_opened_again_follows_the_heat_only(self):
+        self.begin()
+        self.over("prepare", "prove")
+        self.heat(96, "pot")
+        self.assertEqual(self.degrees()["boil"], 96)
+        self.tell("step_reopened", "prove", data={"reason": "x"})
+        self.assertEqual((self.degrees()["boil"], self.state()["not_applied"]), (96, []))
+
+    def test_what_is_said_of_one_thing_says_nothing_of_the_other(self):
+        for more in ({"off": True}, {"temperature_c": 200}):
+            with self.subTest(more=more):
+                self.begin("10:00")
+                self.over(*STEPS[:3])
+                self.heat(260)
+                self.heat(250, "tray")
+                self.tell("deviation_reported", data={
+                    "statement": "x", "heat": {"equipment": "tray", **more}})
+                self.assertEqual(self.excess(), {"oven": 260, "tray": 260})
+                self.assertEqual(self.degrees()["bake"], 260)
+                self.tell("abandoned")
+
+    def test_nor_of_what_a_done_preparation_heated(self):
+        self.begin()
+        self.oven("done")
+        self.over(*STEPS[:3])
+        self.kitchen(oven={"available": True, "max_temperature_c": 210},
+                     tray={"available": True, "max_temperature_c": 230})
+        self.heat(200, "tray")
+        self.assertEqual(self.excess(), {"oven": 220})
+        self.heat(200)
+        self.assertEqual(self.excess(), {})
+
+    def test_an_agreed_temperature_of_a_later_step_and_a_newer_heat(self):
+        self.begin()
+        self.over(*STEPS[:3])
+        self.heat(240)
+        self.agree(("cool", HOT, 200))
+        self.heat(210, "tray")
+        self.assertEqual((self.degrees()["bake"], self.degrees()["cool"]), (240, 210))
+
+
+class ReadinessTest(HeatCase):
+    OFF = {"equipment": "oven", "off": True}
+
+    def said(self, heat, clock=None, **more):
+        return self.tell("deviation_reported", clock=clock,
+                         data={"statement": "x", "heat": heat}, **more)
+
+    def ready(self, clock=None):
+        """``(status, minutes, code)`` of the preparation, ``None`` if there is nothing to say."""
+        return next(((p["status"], p.get("ready_in_minutes"), p.get("ready_reason_code"))
+                     for p in self.see(clock)["preparations_outstanding"]
+                     if p["id"] == "heat-oven"), None)
+
+    def test_a_late_start_is_never_marked_exact(self):
+        for heat in (self.OFF, {"equipment": "oven", "temperature_c": 200}):
+            with self.subTest(heat=heat):
+                self.begin("10:00")
+                self.said(heat, "10:10", **NOW)
+                self.heat(220, clock="10:40", **NOW)
+                self.oven("started", "10:41", occurred_at=self.time("10:01"),
+                          time_precision="exact", late=True)
+                shown, = [p for p in self.see()["preparations_outstanding"]
+                          if p["id"] == "heat-oven"]
+                self.assertEqual({k: shown[k] for k in (
+                    "ready_in_minutes", "ready_at_earliest", "ready_precision",
+                    "ready_reason_code")}, {
+                        "ready_in_minutes": None, "ready_at_earliest": None,
+                        "ready_precision": "unknown", "ready_reason_code": "told_late"})
+                self.tell("abandoned")
+
+    def test_only_what_was_said_is_given_as_the_reason(self):
+        self.begin("11:00")
+        self.oven("started", "11:01", **NOW)
+        self.heat(200, clock="11:05", **NOW)
+        self.assertEqual(self.ready(), ("started", None, "other_temperature"))
+        self.oven("done", "11:45", occurred_at=self.time("11:40"), time_precision="exact",
+                  late=True)
+        self.assertEqual(self.ready(), ("done", None, "told_late"))
+        self.assertNotIn("switched off", json.dumps(self.see()))
+
+    def test_it_is_said_while_the_step_needs_it(self):
+        self.begin()
+        self.oven("done", "10:05", **NOW)
+        self.assertIsNone(self.ready())
+        self.said(self.OFF)
+        self.heat(220)
+        self.assertEqual(self.ready(), ("done", None, "switched_off"))
+        self.assertNotIn("readiness_unknown", self.codes(self.see()))
+        self.over(*STEPS[:3])
+        said, = [w for w in self.see()["warnings"] if w["code"] == "readiness_unknown"]
+        self.assertEqual(said["values"], {"preparation_id": "heat-oven", "step": "bake",
+                                          "status": "done", "reason": "switched_off"})
+        self.assertIn("switched off", said["message"])
+        self.heat(220)  # that it is set says nothing about being hot
+        self.assertIn("readiness_unknown", self.codes(self.see()))
+        self.oven("done")
+        self.assertEqual((self.codes(self.see()), self.ready()),
+                         (["preparation_not_recorded"], None))  # the other preparation
+        self.said(self.OFF)
+        self.assertIn("readiness_unknown", self.codes(self.see()))
+        self.done("bake")
+        self.assertNotIn("readiness_unknown", self.codes(self.see()))
+        self.assertIsNone(self.ready())
+
+    def test_an_approval_that_shortens_the_wait_says_that_it_is_not_known(self):
+        self.begin()
+        self.oven("started", "10:01", **NOW)
+        self.heat(240)
+        told = self.agree(("prove", "duration_minutes", {"min": 12, "max": 20}))
+        self.assertIn("preparation_timing_unknown", self.codes(told))
+
+    def test_what_leaves_it_known(self):
+        self.begin()
+        self.oven("started", "10:05", **NOW)
+        self.heat(220)
+        self.heat(300, "pot")
+        self.assertEqual(self.ready("10:10"), ("started", 25.0, None))
+        self.oven("started", "10:08", occurred_at=self.time("10:07"), time_precision="exact")
+        self.assertEqual(self.ready("10:10"), ("started", 27.0, None))
+
+    def test_what_is_told_late_makes_it_unknown_though_it_does_not_count(self):
+        for heat, code in ((self.OFF, "switched_off"),
+                           ({"equipment": "oven", "temperature_c": 200}, "other_temperature")):
+            with self.subTest(code=code):
+                self.begin("10:00")
+                self.oven("started", "10:05", **NOW)
+                self.said(heat, "10:20", minutes_ago=5, late=True)
+                self.assertEqual((self.ready(), self.now_set()), (("started", None, code), {}))
+                self.tell("abandoned")
+
+    def test_a_start_while_it_is_off_or_at_another_temperature(self):
+        self.begin()
+        self.said(self.OFF)
+        self.oven("started")
+        self.assertEqual(self.ready(), ("started", None, "switched_off"))
+        self.oven("done")
+        self.assertEqual(self.ready(), ("done", None, "switched_off"))
+        self.heat(200)
+        self.oven("started")
+        self.assertEqual(self.ready(), ("started", None, "other_temperature"))
+        self.oven("done")  # whoever says so has looked
+        self.assertIsNone(self.ready())
+        self.heat(220)
+        self.oven("started", "10:20", **NOW)
+        self.assertEqual(self.ready("10:30"), ("started", 20.0, None))
+
+    def test_a_preparation_without_a_temperature_is_as_ready_as_said(self):
+        self.changed(lambda w: w["preparations"][1].update(settings={}), "0.3.0")
+        self.begin()
+        self.oven("started", "10:05", **NOW)
+        self.oven("done", "10:15", occurred_at=self.time("10:10"), time_precision="exact",
+                  late=True)
+        self.heat(240)
+        self.assertIsNone(self.ready())
+
+    def test_a_late_start_leaves_what_is_done_as_it_is(self):
+        self.begin()
+        self.oven("done", "10:30", **NOW)
+        self.oven("started", occurred_at=self.time("10:02"), time_precision="exact", late=True)
+        self.assertIsNone(self.ready())
+
+
+class AnyOrderTest(HeatCase):
+    """Records in any order beside a model of the five rules, which knows no time at all."""
+
+    RATING, PLANNED, SEEDS = 230, 220, 8
 
     def test_any_order(self):
         for seed in range(self.SEEDS):
@@ -513,77 +631,101 @@ class AnyOrderTest(HeatCase):
 
     def walk(self, chance):
         self.begin("10:00")
-        self.minute, self.heats, self.log, self.current = 0, [], [], 0
-        self.set_back, seen = False, self.see()
+        self.minute, self.current, self.log = 0, 0, []
+        self.stands = {"oven": None, "tray": None}  # a temperature or "off"
+        self.agreed = {}  # step: temperature; what stands is newer, or gone
+        self.status, self.why = "open", None  # of the preparation that heats the oven
         for _ in range(14):
-            before = self.excess(seen)
-            self.log.append(None)
-            harmless = self.anything(chance)
-            seen = self.see()
-            if harmless:  # late, or of a step still to come: it cannot say that heat is gone
-                self.assertLessEqual(set(before), set(self.excess(seen)), self.log)
-            self.check(seen)
+            self.minute = max(0, self.minute + chance.randint(0, 6)
+                              - (40 if chance.random() < 0.1 else 0))
+            self.at(self.clock_at(self.minute))
+            getattr(self, chance.choice(("now", "now", "now", "late", "late", "agree_now", "next",
+                                         "next", "back", "prepare", "prepare")))(chance)
+            self.check(self.see())
 
-    def anything(self, chance):
-        self.minute += chance.randint(0, 6)
-        clock = f"{10 + self.minute // 60}:{self.minute % 60:02}"
-        self.at(clock)
-        if chance.random() < 0.05:
-            self.minute, self.set_back = max(0, self.minute - 30), True
-        kind = chance.choice(("heat", "heat", "heat", "off", "late", "late", "step", "later",
-                              "approve", "next", "back"))
-        degrees, name = chance.choice((200, 220, 235, 240, 260)), chance.choice(("oven", "tray"))
-        self.log[-1] = (clock, kind, name, degrees)
-        said = {}
-        if chance.random() < 0.5 and not self.set_back:
-            said = {"occurred_at": self.time(clock), "time_precision": "exact"}
-        if kind in ("heat", "off", "late"):
-            heat = {"equipment": name, "temperature_c": degrees}
-            if kind == "off":
-                heat = {"equipment": name, "off": True}
-            time = self.minute if said else None
-            if kind == "late":
-                time = max(0, self.minute - chance.randint(0, 12))
-                said = {"occurred_at": self.time(f"{10 + time // 60}:{time % 60:02}"),
-                        "time_precision": "exact", "late": True}
-            self.log[-1] += (time,)
-            self.tell("deviation_reported", data={"statement": "x", "heat": heat}, **said)
-            # Gone is a heat that something newer was said about for certain.
-            late = kind == "late"
-            known = [h for h in self.heats if h[0] == name]
-            self.heats = [h for h in self.heats if h[0] != name or late and (
-                h[2] is None or time <= h[2] + 2)]
-            if not late or not any(h[2] is not None and h[2] > time + 2 for h in known):
-                self.heats.append((name, 0 if kind == "off" else degrees, time))
-            return late and bool(known) and max(known, key=lambda h: h[1])[2] is None
-        step_id = STEPS[self.current]
-        if kind == "step" and self.current >= 3:
-            self.report((step_id, HOT, degrees))
-        elif kind == "later" and self.current < 4:
-            self.report((chance.choice(STEPS[max(3, self.current + 1):]), HOT, degrees))
-            return "later" not in [entry[1] for entry in self.log[:-1]]  # or it replaces that
-        elif kind == "approve" and self.current >= 3:
-            self.agree((step_id, HOT, 215))
-            self.heats = []
-        elif kind == "next" and self.current < 4:
-            self.done_sometime(step_id)
+    def clock_at(self, minute):
+        return f"{10 + minute // 60}:{minute % 60:02}"
+
+    def past(self, chance):
+        return {"late": True, "time_precision": "exact", "occurred_at": self.time(
+            self.clock_at(max(0, self.minute - chance.randint(0, 20))))}
+
+    def report_heat(self, chance, **more):
+        name = chance.choice(("oven", "oven", "tray"))
+        value = chance.choice(("off", 200, 220, 235, 240, 260))
+        self.log.append((name, value, more))
+        self.tell("deviation_reported", data={"statement": "x", "heat": {
+            "equipment": name, **({"off": True} if value == "off" else {"temperature_c": value})}},
+            **more)
+        if name == "oven" and self.status != "open" and value != self.PLANNED:
+            self.why = "switched_off" if value == "off" else "other_temperature"
+        return name, value
+
+    def now(self, chance):
+        name, value = self.report_heat(chance, **chance.choice(({}, NOW)))
+        self.stands[name] = value
+
+    def late(self, chance):
+        name, value = self.report_heat(chance, **self.past(chance))
+        stands = self.stands[name]
+        if stands is None:
+            stands = max(self.agreed.get(step, self.PLANNED) for step in STEPS[3:]
+                         if STEPS.index(step) >= self.current)
+        if value != "off" and (stands == "off" or value > stands):
+            self.stands[name] = value
+
+    def agree_now(self, chance):
+        if self.current < 3:
+            return
+        self.log.append("approve 215")
+        self.agree((STEPS[self.current], HOT, 215))
+        self.stands = {"oven": None, "tray": None}
+        self.agreed = {STEPS[self.current]: 215}
+
+    def next(self, chance):
+        if self.current < 4:
+            self.log.append("next")
+            self.done_sometime(STEPS[self.current])
             self.current += 1
-        elif kind == "back" and self.current in (1, 2, 3):
+
+    def back(self, chance):
+        # An approval that has not begun again would give back the heat that it replaced.
+        if self.current in (1, 2, 3) and "approve 215" not in self.log:
+            self.log.append("back")
             self.current -= 1
             self.tell("step_reopened", STEPS[self.current], data={"reason": "x"})
-        return False
+
+    def prepare(self, chance):
+        kind = chance.choice(("started", "done"))
+        self.log.append(kind)
+        self.oven(kind)
+        self.status, self.why = kind, None
+        if self.stands["oven"] == "off":
+            self.why = "switched_off"
+        elif kind == "started" and self.stands["oven"] not in (None, self.PLANNED):
+            self.why = "other_temperature"
 
     def check(self, seen):
-        hot = [h for h in self.heats if h[1] > self.RATING]
-        if hot:
-            self.assertIn("tray", self.excess(seen), (self.log, self.heats))
-        step, live = seen["current_step"], [
-            h["temperature_c"] for h in seen["heat_now"] if "temperature_c" in h]
-        if self.current < 3 or not live or step["settings"]["temperature_c"] >= max(live):
-            return
-        # Shown lower than something is set: the last word must have been about the step.
-        words = [entry[1] for entry in self.log if entry[1] in ("heat", "step", "approve")]
-        self.assertIn(words[-1], ("step", "approve"), self.log)
+        self.assertEqual(self.now_set(), {k: v for k, v in self.stands.items() if v is not None},
+                         self.log)
+        hot = [value for value in self.stands.values() if value not in (None, "off")]
+        if max(hot, default=0) > self.RATING:
+            self.assertIn("tray", self.excess(seen), self.log)
+        else:
+            self.assertEqual(self.excess(seen), {}, self.log)
+        if self.current >= 3:
+            step = STEPS[self.current]
+            self.assertEqual(seen["current_step"]["settings"]["temperature_c"],
+                             max(hot, default=self.agreed.get(step, self.PLANNED)), self.log)
+        unknown_now = [w["values"]["reason"] for w in seen["warnings"]
+                       if w["code"] == "readiness_unknown"]
+        self.assertEqual(unknown_now, [self.why] if self.why and self.current == 3 else [],
+                         self.log)
+        shown = [p.get("ready_reason_code") for p in seen["preparations_outstanding"]
+                 if p["id"] == "heat-oven" and p["status"] != "not_started"]
+        if self.current <= 3 and self.status != "open":
+            self.assertEqual(shown, [] if self.status == "done" and not self.why else [self.why],
+                             self.log)
 
 
 class ApprovedAfterHeatTest(HeatCase):
@@ -651,12 +793,6 @@ class HeatAndStepsTest(HeatCase):
         self.tell("step_reopened", "prepare", data={"reason": "it is not"})
         self.assertEqual((self.degrees()["bake"], self.excess()), (220, {}))
 
-    def test_it_takes_the_place_of_what_was_said_of_a_later_step(self):
-        self.begin()
-        self.assertEqual(self.excess(self.report(("bake", HOT, 240))), {"tray": 240})
-        self.heat(220)
-        self.assertEqual(self.excess(), {})
-
     def test_a_reconciled_past_the_hot_steps(self):
         self.changed(lambda w: w["steps"][4].update(equipment=[], settings={}), "0.3.0")
         self.begin()
@@ -664,44 +800,6 @@ class HeatAndStepsTest(HeatCase):
         self.tell("reconciled", "cool", data={"reason": "it is done"})
         self.assertEqual((self.excess(), self.degrees()["bake"]), ({}, 240))
         self.assertEqual(self.now_set(), {"oven": 240})  # nobody said that it was turned off
-
-    def test_a_report_about_one_step_names_the_others(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        told = self.report(("bake", HOT, 225))
-        said, = [w for w in told["warnings"] if w["code"] == "reported_for_one_step"]
-        self.assertEqual(said["values"], {
-            "step": "bake", "temperature": 225, "equipment": ["oven", "tray"],
-            "others": [{"id": "cool", "temperature": 220}, {"id": "heat-oven",
-                                                            "temperature": 220}]})
-        self.assertIn("heat", said["message"])
-        self.report(("cool", HOT, 225))
-        self.oven("done")
-        self.assertNotIn("reported_for_one_step",
-                         self.codes(self.report(("bake", HOT, 220))))
-
-    def test_nor_is_it_silent_for_a_step_that_heats_nothing(self):
-        self.begin()
-        said = [w for w in self.report(("prepare", HOT, 240))["warnings"]
-                if w["code"] == "reported_for_one_step"]
-        self.assertEqual([o["id"] for o in said[0]["values"]["others"]],
-                         ["boil", "bake", "cool", "heat-water", "heat-oven"])
-
-    def test_a_report_about_a_later_step_hides_no_heat(self):
-        self.begin()
-        self.heat(240)
-        self.report(("bake", HOT, 225), ("cool", HOT, 225))
-        self.assertEqual(self.excess(), {"tray": 240})
-
-    def test_both_in_one_report(self):
-        self.begin()
-        self.over(*STEPS[:3])
-        told = self.tell("deviation_reported", data={
-            "statement": "x", "changes": self.changes([("bake", HOT, 225), ("cool", HOT, 210)]),
-            "heat": {"equipment": "oven", "temperature_c": 240}})
-        self.assertNotIn("reported_for_one_step", self.codes(told))
-        self.assertEqual((self.degrees()["bake"], self.degrees()["cool"]), (225, 240))
-        self.assertEqual(self.excess(), {"tray": 240})
 
     def test_the_review_the_comparison_and_the_export(self):
         self.begin()

@@ -176,6 +176,8 @@ def _data(plan: dict, kind: str, data) -> dict:
             checks[name](value, name)
     if "changes" in data:
         plans.check_changes(plan, data["changes"])
+        if kind == "deviation_reported":
+            _refuse_heat(plan, data["changes"])
     if "heat" in data:
         _check_heat(plan, data["heat"])
     if "preparation_id" in data and data["preparation_id"] not in [
@@ -191,6 +193,21 @@ def _data(plan: dict, kind: str, data) -> dict:
             times[step_id] = stated_time(given)
         data = {**data, "times": times}
     return _observation(plan, data) if kind == "observation" else data
+
+
+def _refuse_heat(plan: dict, changes: list) -> None:
+    """A heat is reported of a thing, not of one step. A temperature of a step that has none can
+    only be that of a thing that other steps use.
+    """
+    heated = sorted(states.heat_users(plan))
+    for change in changes:
+        if change["field"] != states.TEMPERATURE or not heated:
+            continue
+        item = next(item for item in (*plan["steps"], *plan["preparations"])
+                    if item["id"] == change["step_id"])
+        if "temperature_c" not in item["settings"] or states.heated_by(item, plan):
+            raise invalid(f"a temperature of {item['id']!r} is not reported as a change: say what "
+                          f"is set now with heat, for {', '.join(heated)}")
 
 
 def _check_heat(plan: dict, heat) -> None:

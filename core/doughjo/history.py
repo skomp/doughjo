@@ -250,8 +250,8 @@ def _as_planned(plan: dict, reported: dict) -> bool:
     if "off" in reported["heat"]:
         return reported["as_usual"]
     users = states.heat_users(plan)[reported["heat"]["equipment"]]
-    return {item["settings"]["temperature_c"] for item in (*plan["steps"], *plan["preparations"])
-            if item["id"] in users} == {reported["heat"]["temperature_c"]}
+    return {item["settings"]["temperature_c"] for item in users} == {
+        reported["heat"]["temperature_c"]}
 
 
 def _equipment(plan: dict) -> dict:

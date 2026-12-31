@@ -32,6 +32,11 @@ class DeviationCase(RunCase):
         return self.tell("deviation_reported", data={
             "statement": "so I did", "changes": self.changes(changes)}, **more)
 
+    def heat(self, degrees, equipment="oven", clock=None, **more):
+        return self.tell("deviation_reported", clock=clock, data={
+            "statement": f"set to {degrees}",
+            "heat": {"equipment": equipment, "temperature_c": degrees}}, **more)
+
     def oven(self, kind, clock=None, **more):
         return self.tell(f"preparation_{kind}", clock=clock,
                          data={"preparation_id": "heat-oven"}, **more)
@@ -48,13 +53,13 @@ class DeviationCase(RunCase):
 class RatingTest(DeviationCase):
     def test_a_report_above_the_rating_does_not_make_a_lower_one_possible(self):
         self.begin()
-        self.report(("heat-oven", HOT, 300))
+        self.heat(300)
         self.refused(("heat-oven", HOT, 290), words=("250", "290"))
         self.agree(("heat-oven", HOT, 250))
         self.assertEqual(self.see()["warnings"], [])
         for step_id in STEPS[:3]:
             self.done(step_id)
-        self.report(("bake", HOT, 300))
+        self.heat(300)
         self.refused(("bake", HOT, 290), words=("250", "290"))
 
     def test_a_rating_lowered_during_the_run(self):
@@ -99,7 +104,7 @@ class EscapeTest(DeviationCase):
 
     def test_what_is_unavailable_keeps_its_rating(self):
         self.begin()
-        self.report(("heat-oven", HOT, 300))
+        self.heat(300)
         self.kitchen(oven={"available": True, "max_temperature_c": 300},
                      tray={"available": False, "max_temperature_c": 250})
         error = self.refused(("bake", HOT, 290), words=("250", "290"))
@@ -135,8 +140,9 @@ class EscapeTest(DeviationCase):
     def test_an_unknown_rating_is_said_though_something_was_hotter_already(self):
         self.begin()
         self.kitchen(oven={"available": True, "max_temperature_c": unknown("not_known")})
-        self.report(("heat-oven", HOT, 300))
-        self.assertEqual(self.found(self.agree(("bake", HOT, 240)), "rating_unknown"), ["oven"])
+        self.heat(300)
+        self.assertEqual(self.found(self.agree(("bake", HOT, 240)), "rating_unknown"),
+                         ["oven", "oven"])  # for the 240 and for the 300
 
     def test_missing_from_the_profile(self):
         def change(workflow):
@@ -176,8 +182,8 @@ class EscapeTest(DeviationCase):
                      stone={"available": True, "max_temperature_c": 250})
         self.begin()
         self.refused(("heat-oven", HOT, 290), words=("250", "290"))
-        self.report(("heat-oven", HOT, 290))
-        self.assertEqual(self.found(self.see(), "temperature_exceeds_rating"), ["stone"])
+        self.heat(290)
+        self.assertEqual(self.found(self.see(), "temperature_exceeds_rating"), ["tray", "stone"])
 
     def test_optional_things_count_unless_they_are_not_there(self):
         def change(workflow):
@@ -203,7 +209,7 @@ class HotEquipmentTest(DeviationCase):
         self.new_version(BOIL, "0.2.0")
         workspace.select_bundle(self.ws, BOIL, "0.2.0")
         self.begin()
-        self.report(("heat-oven", HOT, 300))
+        self.heat(300)
         self.oven("done")
         for step_id in STEPS[:3]:
             self.done(step_id)
@@ -221,18 +227,12 @@ class HotEquipmentTest(DeviationCase):
         self.assertEqual(self.temperatures(self.see()), {300})
 
     def test_a_later_report_about_the_oven_takes_its_place(self):
-        self.report(("heat-oven", HOT, 220))
+        self.heat(220)
         self.assertEqual(self.temperatures(self.see()), set())
-        self.report(("heat-oven", HOT, 300))
+        self.heat(300)
         self.assertEqual(self.temperatures(self.see()), {300})
-        self.report(("bake", HOT, 230))
+        self.heat(230)
         self.assertEqual(self.temperatures(self.see()), set())
-
-    def test_an_earlier_report_about_a_step_does_not(self):
-        self.tell("step_reopened", "boil", data={"reason": "x"})
-        self.report(("bake", HOT, 230))  # still to come
-        self.report(("heat-oven", HOT, 290))
-        self.assertEqual(self.temperatures(self.see()), {290})
 
     def test_an_approval_takes_its_place(self):
         self.agree(("bake", HOT, 240))
@@ -294,14 +294,17 @@ class PreheatTest(DeviationCase):
         self.oven("started", "10:41", **NOW)
         self.assertEqual(self.outstanding()["ready_in_minutes"], 30.0)
 
-    def test_a_report_does_the_same_and_a_new_duration_settles_it(self):
+    def test_a_new_duration_settles_what_was_agreed_but_not_what_was_reported(self):
         self.begin()
         self.oven("started", "10:00", **NOW)
         self.at("10:10")
-        self.report(("heat-oven", HOT, 240))
-        self.assertIsNone(self.outstanding()["ready_in_minutes"])
-        self.agree(("heat-oven", HOT, 250), ("heat-oven", "duration_minutes", 35))
+        longer = (("heat-oven", HOT, 250), ("heat-oven", "duration_minutes", 35))
+        self.agree(*longer)
         self.assertEqual(self.outstanding()["ready_in_minutes"], 25.0)
+        self.heat(240)
+        self.assertIsNone(self.outstanding()["ready_in_minutes"])
+        self.agree(*longer)
+        self.assertIsNone(self.outstanding()["ready_in_minutes"])
 
     def test_a_change_before_it_was_started_is_no_reason(self):
         self.begin()
@@ -309,14 +312,14 @@ class PreheatTest(DeviationCase):
         self.oven("started", "10:05", **NOW)
         self.assertEqual(self.outstanding("10:10")["ready_in_minutes"], 25.0)
 
-    def test_a_start_told_late_may_have_been_before_the_change(self):
+    def test_it_is_not_known_after_a_start_told_late(self):
         self.begin()
         self.agree(("heat-oven", HOT, 230), ("bake", HOT, 230))
         self.at("10:20")
         self.agree(("heat-oven", HOT, 250), ("bake", HOT, 250))
         self.oven("started", "10:30", minutes_ago=20, late=True)
         self.assertIsNone(self.outstanding()["ready_in_minutes"])
-        self.oven("started", "10:40", minutes_ago=15, late=True)
+        self.oven("started", "10:40", minutes_ago=15)
         self.assertEqual(self.outstanding()["ready_in_minutes"], 15.0)
 
     def outstanding(self, clock=None):

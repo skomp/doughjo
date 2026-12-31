@@ -239,7 +239,7 @@ class TimeTest(RunCase):
         self.assertTrue(self.last()["late"])
         oven = next(p for p in self.see()["preparations_outstanding"] if p["id"] == "heat-oven")
         self.assertEqual((oven["elapsed"]["minutes"], oven["ready_at_earliest"]),
-                         (18.0, self.time("10:32")))
+                         (18.0, None))
         # What follows is still held against the last known time, not the late one.
         self.assertRefused("invalid", "observation", data={"kind": "look"}, minutes_ago=10)
         self.assertRefused("invalid", "step_completed", "prove", data=DONE, minutes_ago=10,
@@ -724,12 +724,12 @@ class DeviationTest(RunCase):
 
     def test_the_time_that_has_passed_counts_for_preparations(self):
         self.begin()
+        self.tell("preparation_started", clock="10:08", occurred_at="now",
+                  data={"preparation_id": "heat-oven"})
         self.done("prepare", "10:10")
         shorter = ("prove", "duration_minutes", {"min": 12, "max": 20, "earliest": 12})
         # The oven went on at 10:08, so it needs until 10:38; "bake" could begin at 10:23.
-        self.tell("preparation_started", data={"preparation_id": "heat-oven"}, clock="10:18",
-                  minutes_ago=10, late=True)
-        self.tell("preparation_done", data={"preparation_id": "heat-water"})
+        self.tell("preparation_done", data={"preparation_id": "heat-water"}, clock="10:18")
         proposed = self.propose(shorter)
         error = self.assertRefused("illegal_transition", "deviation_approved", data={
             "proposal_id": proposed["recorded"][0]["id"], "statement": "yes"})
@@ -764,12 +764,12 @@ class DeviationTest(RunCase):
         self.tell("reconciled", "bake", data={"reason": "x"})
         self.tell("preparation_done", data={"preparation_id": "heat-oven"})
         self.tell("preparation_done", data={"preparation_id": "heat-water"})
-        hot = {"step_id": "bake", "field": "settings.temperature_c", "to": 280}
-        told = self.tell("deviation_reported", data={"statement": "I turned it up",
-                                                     "changes": [hot]})
+        told = self.tell("deviation_reported", data={
+            "statement": "I turned it up", "heat": {"equipment": "oven", "temperature_c": 280}})
         self.assertEqual(self.codes(told), ["temperature_exceeds_rating"] * 2)
         seen = self.see()
-        self.assertEqual([w["values"]["temperature"] for w in seen["warnings"]], [280, 280])
+        self.assertEqual([w["values"].get("temperature") for w in seen["warnings"]],
+                         [None, 280, 280])
         self.assertEqual(seen["current_step"]["settings"]["temperature_c"], 280)
         self.assertEqual(seen["current_step"]["changed"][0]["by"], "reported")
         self.assertEqual(seen["open_deviations"], [])
@@ -778,33 +778,14 @@ class DeviationTest(RunCase):
 
     def test_a_report_does_not_change_a_step_still_to_come(self):
         self.begin()
-        change = {"step_id": "bake", "field": "settings.temperature_c", "to": 200}
-        told = self.tell("deviation_reported", data={"statement": "it is at 200",
+        change = {"step_id": "bake", "field": "duration_minutes", "to": {"min": 5, "max": 9}}
+        told = self.tell("deviation_reported", data={"statement": "it will be shorter",
                                                      "changes": [change]})
-        self.assertEqual(self.codes(told),
-                         ["reported_for_one_step", "later_step_not_changed"])
+        self.assertEqual(self.codes(told), ["later_step_not_changed"])
         self.assertEqual(self.state()["changes"], [])
         self.tell("deviation_reported", data={"statement": "more water"})
         self.assertEqual([d["status"] for d in self.state()["deviations"].values()],
                          ["reported", "reported"])
-
-    def test_a_report_above_a_rating_warns_for_a_step_still_to_come_too(self):
-        self.begin()
-        hot = {"step_id": "bake", "field": "settings.temperature_c", "to": 280}
-        told = self.tell("deviation_reported", data={"statement": "set to 280", "changes": [hot]})
-        self.assertEqual(self.codes(told),
-                         ["temperature_exceeds_rating"] * 2
-                         + ["reported_for_one_step", "later_step_not_changed"])
-        self.assertEqual(self.codes(self.see()), ["temperature_exceeds_rating"] * 2)
-        # What is agreed about it afterwards takes the place of the report.
-        self.agree(self.propose(("bake", "settings.temperature_c", 230)))
-        self.assertEqual(self.see()["warnings"], [])
-
-    def test_a_reported_temperature_of_a_preparation_is_said_until_it_is_used(self):
-        self.begin()
-        self.tell("deviation_reported", data={"statement": "too hot", "changes": [
-            {"step_id": "heat-oven", "field": "settings.temperature_c", "to": 300}]})
-        self.assertEqual(self.codes(self.see()), ["temperature_exceeds_rating"])
 
 
 class StatusTest(RunCase):

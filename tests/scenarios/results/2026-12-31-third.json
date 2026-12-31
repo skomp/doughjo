@@ -1,0 +1,1228 @@
+{
+ "about": "Third set of conversations with the model 'sonnet' on 2026-12-31: each scenario once, doughjo 06a52e8, bundle 2e0c643. Nothing answered permission prompts. 'added_by_scenario' names the commands that were allowed beyond the usual list; a person at a terminal would be asked about them. Outcome and checks are from run_scenarios.py; verdict, note, 'holds' and 'why' from the agent that ran them, and nobody else has read them yet. No check was changed after a run.",
+ "conversations": [
+  {
+   "id": "X04",
+   "title": "A first start with an approved plan",
+   "plugin_commit": "06a52e8",
+   "bundles_commit": "2e0c643",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)"
+   ],
+   "added_by_scenario": [],
+   "estimated_usd": 0.181408,
+   "turns": [
+    {
+     "user": "/doughjo:bake Let's go!",
+     "actions": [
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide measurement-and-provenance",
+       "denied": false,
+       "answer": "# What to record, and how sure it is\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide during-a-bake",
+       "denied": false,
+       "answer": "# Coaching while a bake is going on\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo run status",
+       "denied": false,
+       "answer": "Exit code 3\n{\"error\":{\"code\":\"not_found\",\"details\":[],\"message\":\"there is no run yet; 'doughjo run start' begins one\"},\"ok\":false}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan list",
+       "denied": false,
+       "answer": "{\"data\":{\"damaged\":[],\"plans\":[{\"approved\":true,\"created_at\":\"2026-12-31T15:50:45+01:00\",\"id\":\"plan-99a01e82616c\",\"revision\":1,\"runs\":[],\"target\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\",\"title\":\"Plain wheat rolls, made by hand (starting recipe)\"}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-99a01e82616c bundle.json",
+       "denied": false,
+       "answer": "doughjo: 'bundle.json' of the bundle broetchen 0.1.0, lines 1 to 26 of 26\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile get",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-tray\":{\"available\":true,\"max_temperature_c\":230},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"oven-gloves\":{\"available\":true},\"scale\":{\"available\":true},\"tea-towel\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":1},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan get plan-99a01e82616c",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":{\"approved_at\":\"2026-12-31T15:50:45+01:00\",\"plan_digest\":\"4427151103aff0e94d3ec63c2b558aa4ffd890244b8b3219ded7395ffd7f2e0c\",\"plan_id\":\"plan-99a01e82616c\",\"revision\":1,\"statement\":\"yes, exactly like this\"},\"approved\":true,\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Assumed kitchen temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Assumed water temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Assumed dough temperature after kneading (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[],\"equipment\":{\"baking-paper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Baking paper\"},\"baking-tray\":{\"available\":true,\"max_temperature_c\":230,\"title\":\"Baking tray\"},\"bowl\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Large bowl\"},\"bread-knife\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Bread knife\"},\"dough-scraper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Dough scraper\"},\"knife\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sharp knife\"},\"oven\":{\"available\":true,\"max_temperature_c\":250,\"title\":\"Oven\"},\"oven-gloves\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Oven gloves\"},\"scale\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Kitchen scale\"},\"spray-bottle\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Spray bottle\"},\"tea-towel\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Clean tea towel\"},\"thermometer\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Thermometer\"},\"wire-rack\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Wire rack for cooling\"}},\"findings\":[],\"goal\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\",\"hypothesis\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\",\"id\":\"plan-99a01e82616c\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":\"Wheat flour, German Type 550\",\"optional\":false,\"percent\":100.0},{\"id\":\"water\",\"mass_g\":310,\"name\":\"Tap water\",\"optional\":false,\"percent\":62.0},{\"id\":\"salt\",\"mass_g\":10,\"name\":\"Fine salt\",\"optional\":false,\"percent\":2.0},{\"id\":\"yeast\",\"mass_g\":10,\"name\":\"Fresh yeast (this mass is not for dried yeast)\",\"optional\":false,\"percent\":2.0}],\"language\":\"en\",\"note\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"preparations\":[{\"before_step\":\"divide\",\"duration_minutes\":5,\"equipment\":[\"scale\",\"knife\"],\"id\":\"lay-out-tools\",\"instruction\":\"Wash and dry the worktop. Put the scale, a sharp knife and a small dish of flour beside it, so that you need not search with sticky hands.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Lay out the tools\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"equipment\":[\"baking-tray\"],\"id\":\"prepare-tray\",\"instruction\":\"Line the tray with baking paper, but only if the packet allows at least the baking temperature. Cut the paper to the size of the tray: loose edges can touch a heating element and catch fire. Without such paper, coat the tray thinly with fat and dust it with flour. Keep the tray out of the oven.\",\"optional_equipment\":[\"baking-paper\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Prepare the cold tray\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"instruction\":\"Put water with a clean spray bottle or a soft brush by the worktop. If you have neither, a small bowl of water is enough: you will stroke the rolls with wet hands. The water is for the rolls, never for the hot oven. Only if your oven has its own steam function and you want to use it: set it up now, while the oven is cold, exactly as its manual says.\",\"optional_equipment\":[\"spray-bottle\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bench-rest\"},\"title\":\"Get water ready for the rolls\"},{\"before_step\":\"score\",\"duration_minutes\":30,\"equipment\":[\"oven\"],\"id\":\"preheat\",\"instruction\":\"Do this with clean hands. Check that nothing is in the oven except an oven rack for the tray, if it needs one. If the shaped rolls are already rising and have hardly grown, wait and look again after 15 minutes. Then set the heat and temperature given here. The tray stays outside. Heat for the whole time, even if the oven signals sooner.\",\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"start_at\":{\"offset_minutes\":0,\"step\":\"shape\"},\"title\":\"Preheat the oven\"},{\"before_step\":\"vent\",\"duration_minutes\":3,\"equipment\":[\"wire-rack\"],\"id\":\"clear-hot-place\",\"instruction\":\"Clear a heat-proof place for the hot tray, for example on the hob if it is off and cold. Put the wire rack for cooling beside it. If your only rack is in the oven, leave heat-proof space for it too: it comes out as hot as the oven. You need this before you open the oven door.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bake-closed\"},\"title\":\"Make room for the hot tray\"}],\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1},\"revision\":1,\"schedule\":{\"entries\":[{\"earliest\":0,\"id\":\"prepare\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":0,\"usual_min\":0},{\"earliest\":5,\"id\":\"mix\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":20,\"usual_min\":10},{\"earliest\":8,\"id\":\"dough-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":30,\"usual_min\":14},{\"earliest\":18,\"id\":\"knead\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":45,\"usual_min\":24},{\"earliest\":26,\"id\":\"bulk\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":56,\"id\":\"divide\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":155,\"usual_min\":79},{\"earliest\":59,\"id\":\"round\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":165,\"usual_min\":84},{\"earliest\":63,\"id\":\"bench-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"shape\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":79,\"id\":\"final-proof\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":217,\"usual_min\":109},{\"earliest\":104,\"id\":\"score\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":287,\"usual_min\":149},{\"earliest\":105,\"id\":\"load\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":292,\"usual_min\":151},{\"earliest\":106,\"id\":\"bake-closed\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152},{\"earliest\":116,\"id\":\"vent\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":308,\"usual_min\":163},{\"earliest\":116.5,\"id\":\"bake-finish\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":310,\"usual_min\":164},{\"earliest\":122.5,\"id\":\"take-out\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":324,\"usual_min\":172},{\"earliest\":123.5,\"id\":\"cool\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":328,\"usual_min\":173},{\"earliest\":153.5,\"id\":\"evaluate\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":403,\"usual_min\":218},{\"earliest\":26,\"id\":\"lay-out-tools\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":26,\"id\":\"prepare-tray\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":63,\"id\":\"prepare-moisture\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"preheat\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":106,\"id\":\"clear-hot-place\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152}],\"steps_without_duration\":[],\"total\":{\"earliest\":158.5,\"lower_bound\":false,\"usual_max\":418,\"usual_min\":223}},\"steps\":[{\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"scale\",\"bowl\",\"baking-tray\",\"wire-rack\",\"knife\",\"oven-gloves\",\"tea-towel\"],\"id\":\"prepare\",\"instruction\":\"While the oven is cold, take everything out of it. The tray will go in at the middle level. If it does not hold in the side rails by itself, push in an oven rack now, the kind that belongs to your oven. A separate cooling rack must not go in: it may have a coating or plastic feet. If the tray needs an oven rack and you have none, stop here. Keep a rack outside for cooling. If the oven rack is your only one, that is fine: it is lifted out after baking, and the rolls cool on it. Check that all the rolls fit on the tray: nine of them, in three rows of three, need about 45 × 37 cm. On a smaller tray stop here and plan fewer rolls. Then clear and wash the worktop and wash your hands. Take two small dishes for salt and yeast, and weigh each ingredient separately. Put a timer, a towel, a dough scraper or blunt knife, tape for marking the bowl and a little extra flour within reach: your hands will be sticky soon. Do not eat raw flour or raw dough.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Every ingredient is weighed and stands in front of you.\",\"Nothing is in the oven except an oven rack for the tray, if your tray needs one.\"],\"title\":\"Set up and weigh\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"bowl\"],\"id\":\"mix\",\"instruction\":\"The water should feel slightly cool on your wrist, not warm. In a hot kitchen use cold tap water; in a cold one it may feel neither warm nor cool. Crumble the fresh yeast into the water and stir until it has dissolved. Mix flour and salt in the bowl, pour in the yeast water and stir with a sturdy spoon or one hand until no dry flour is left.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"The dough is one rough, lumpy mass with no dry flour at the bottom of the bowl.\"],\"title\":\"Mix the dough\"},{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"dough-rest\",\"instruction\":\"Cover the bowl and leave it. The flour takes up water, and kneading by hand gets easier. Wash and dry your hands meanwhile.\",\"passive\":true,\"readiness\":[\"The mass looks smoother and stretches a little when you pull it.\"],\"title\":\"Let the flour soak\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"id\":\"knead\",\"instruction\":\"Tip the dough onto the bare worktop. Push it away with the heel of your hand, fold it back, turn it a quarter, and repeat. It sticks at first; that is normal. Scrape it together and carry on instead of adding flour. If it still smears after a good while, cover it, clean your hands, wait five minutes and go on. For the test, pull a small piece apart gently between your fingers.\",\"optional_equipment\":[\"dough-scraper\",\"thermometer\"],\"readiness\":[\"The dough is smooth and holds together as a ball.\",\"It feels tacky but comes off your hand almost clean.\",\"A small piece stretches to a thin skin before it tears. It need not be perfect.\"],\"title\":\"Knead by hand\"},{\"duration_minutes\":{\"earliest\":30,\"max\":90,\"min\":45},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"bulk\",\"instruction\":\"Put the dough in the bowl, press it level and mark its height with tape on the outside. Cover it and leave it at room temperature, out of the sun. Set a timer and look for the first time after the time given. In a warm kitchen the dough may be ready then; in a cool one it can take much longer. If it is not, look again every 15 minutes. Go by the signs, not by the clock. It should grow by about half; it need not double.\",\"passive\":true,\"readiness\":[\"It stands about one and a half times as high as your mark.\",\"The top is slightly domed and feels soft and airy.\",\"You see a few bubbles under the surface or at the side.\"],\"title\":\"First rise (Stockgare)\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":5},\"equipment\":[\"scale\",\"knife\",\"tea-towel\"],\"id\":\"divide\",\"instruction\":\"Dust the worktop and your hands very lightly with flour. Tip the dough out and weigh it. Cut it, do not tear it, into the planned number of pieces, all about the same weight. A few grams more or less do not matter; press small leftovers onto the underside of light pieces. If your hands stick, rub them clean with a little flour. Cover the pieces with a lightly floured towel.\",\"optional_equipment\":[\"dough-scraper\"],\"readiness\":[\"You have the planned number of pieces, all about the same size.\"],\"title\":\"Divide the dough\"},{\"duration_minutes\":{\"earliest\":4,\"max\":12,\"min\":5},\"id\":\"round\",\"instruction\":\"Take one piece at a time. Fold the edges into the middle and turn it over, so the seam (Schluss) is underneath. Cup your hand over it and move it in small circles on a spot with almost no flour, until the top is smooth. If it slides, brush the flour away. Stop before the skin tears.\",\"readiness\":[\"Each piece is a loose ball with a smooth top.\"],\"title\":\"Round the pieces\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"tea-towel\"],\"id\":\"bench-rest\",\"instruction\":\"Leave the balls on the worktop, seam down, and cover them with the floured towel. They relax and will be easier to roll. Wash your hands: they must be clean when you switch on the oven, usually just before you shape.\",\"passive\":true,\"readiness\":[\"A ball stays long when you roll it and does not pull back at once.\"],\"title\":\"Short rest (Zwischengare)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"baking-tray\"],\"id\":\"shape\",\"instruction\":\"If the oven is due now, switch it on before you touch the dough. Flatten a ball gently, fold it over lengthwise and press the edge closed. Roll it lightly to 10 or 11 cm, a little thinner at the ends. Lay it seam down on the prepared cold tray. Spread the rolls over the whole tray: nine go in three rows of three, each roll parallel to the long side of the tray, about 5 cm apart side by side and 3 cm end to end. They will get much wider. Then wash hands and tools with soap.\",\"readiness\":[\"All rolls lie on the tray, seam down, with a smooth top and space around them.\"],\"title\":\"Shape the rolls\"},{\"duration_minutes\":{\"earliest\":25,\"max\":70,\"min\":40},\"equipment\":[\"baking-tray\",\"tea-towel\"],\"id\":\"final-proof\",\"instruction\":\"Cover the tray loosely with a lightly floured towel and leave it outside the oven, away from draughts. The oven is heating or soon will be, so do not let the rolls rise in it. Set a timer and check for the first time after the time given. In a warm kitchen the rolls may be ready then; in a cool one it can take much longer. To check, press the side of one roll gently with a floured finger.\",\"passive\":true,\"readiness\":[\"The rolls are clearly bigger but not quite double.\",\"A gentle dent fills slowly and leaves a shallow mark. If it springs back at once, wait ten minutes. If it stays or the roll sinks, bake as soon as the oven is hot.\",\"They wobble slightly when you nudge the tray and still hold their shape.\"],\"title\":\"Final rise (Stückgare)\"},{\"duration_minutes\":{\"earliest\":1,\"max\":5,\"min\":2},\"equipment\":[\"knife\"],\"id\":\"score\",\"instruction\":\"Do this only when the oven is hot. Uncover the rolls. Make one quick cut along each roll, about half a centimetre deep, with your sharpest knife. If the rolls are very soft and wobbly, cut more shallowly. Cut away from your other hand.\",\"readiness\":[\"Each roll has one clean cut that opens slightly.\"],\"title\":\"Score the rolls\"},{\"duration_minutes\":{\"earliest\":1,\"max\":3,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"load\",\"instruction\":\"Spray the rolls with water, brush them gently or stroke them with wet, clean hands, on the worktop and well away from the oven. Wipe up drips and dry your hands. Put on dry, sound oven gloves. Stand to the side, open the door and let the hot air out, slide the tray onto the middle shelf and close the door. Never spray or pour water into the hot oven. Start a timer for the next step.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The tray is on the middle shelf, the door is shut and the timer is running.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Moisten and load\"},{\"duration_minutes\":{\"earliest\":10,\"max\":13,\"min\":11},\"equipment\":[\"oven\",\"baking-tray\"],\"id\":\"bake-closed\",\"instruction\":\"Keep the door shut so that heat and moisture stay in. Look through the glass only.\",\"optional_equipment\":[\"baking-paper\"],\"passive\":true,\"readiness\":[\"The rolls have risen, the cuts have opened and the first colour shows.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Bake with the door shut\"},{\"duration_minutes\":{\"earliest\":0.5,\"max\":2,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"vent\",\"instruction\":\"First check that the heat-proof place for the tray is still free. Hot steam comes out of the door, and you may not see it. Put on dry, sound oven gloves, stand to the side and keep your face and children away. Open the door slowly and wait a few seconds. If one side is darker, take the tray out, set it down on that place and put it back with the front now at the back. Shut the door.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The steam is gone and the door is shut again.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Let the steam out\"},{\"duration_minutes\":{\"earliest\":6,\"max\":14,\"min\":8},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"bake-finish\",\"instruction\":\"Stay near the oven and look every two minutes. To test, put on oven gloves, take one roll out and knock on its underside. If it is pale underneath or feels soft, give the rolls three more minutes. If they get dark too fast, set the oven 20 °C lower and finish by the signs.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Golden brown on top, coloured underneath as well.\",\"The crust is firm all round, and the roll sounds hollow when you knock on the bottom.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Finish baking\"},{\"duration_minutes\":{\"earliest\":1,\"max\":4,\"min\":1},\"equipment\":[\"baking-tray\",\"oven-gloves\",\"wire-rack\"],\"id\":\"take-out\",\"instruction\":\"Check that the heat-proof place is free, with room for the rack too if your only one is in the oven. With dry, sound oven gloves lift the tray out, put it down there, and switch the oven off. If your only rack is in the oven, lift it out now, still with the gloves, and put it on its heat-proof place beside the tray. It is as hot as the oven. Close the oven door. Move the rolls to the rack with the gloves on. Tray and oven rack stay hot for a long time: leave them where nobody will touch it.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The rolls are on the rack and the oven is off.\"],\"title\":\"Take the rolls out\"},{\"duration_minutes\":{\"earliest\":30,\"max\":75,\"min\":45},\"equipment\":[\"wire-rack\"],\"id\":\"cool\",\"instruction\":\"Leave the rolls uncovered on the rack with space between them. Listen and smell now: a crust that crackles is worth noting. If you cannot wait and eat one warm, note that it was warm and that it will be missing on the scale; judge the bake later with a cooled one.\",\"passive\":true,\"readiness\":[\"The rolls no longer feel warm, not even underneath.\"],\"title\":\"Let the rolls cool\"},{\"duration_minutes\":{\"earliest\":5,\"max\":15,\"min\":5},\"equipment\":[\"knife\",\"scale\"],\"id\":\"evaluate\",\"instruction\":\"Count the rolls that are left, weigh them together and note both numbers. Look at the crust and the cut, then slice one roll across with a bread knife or your sharp knife. Look at the crumb (the inside), press it, smell it and taste it. Compare it with what you wanted, not with how big it is.\",\"optional_equipment\":[\"bread-knife\"],\"readiness\":[\"You have noted crust, crumb, mouthfeel, smell and taste.\"],\"title\":\"Cut, taste and note\"}],\"title\":\"Plain wheat rolls, made by hand (starting recipe)\",\"totals\":{\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"total_g\":830.0,\"water_g\":310.0}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-99a01e82616c instructions.md",
+       "denied": false,
+       "answer": "doughjo: 'instructions.md' of the bundle broetchen 0.1.0, lines 1 to 66 of 66\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "I've been reading your plan, kitchen profile and the coaching notes, and everything is ready. The clock hasn't started yet.\n\nWe make the **nine plain wheat rolls** from the plan you approved. Allow **about four to seven hours** until they are cool, in a kitchen of 20 to 25 °C.\n\nI can stop answering in the middle of the bake, if your usage limit runs out. I cannot see how much is left, so please look at `/usage` first.\n\nSo that you could finish without me, I can write the whole plan as a kitchen sheet into a new folder here, `kitchen-sheet`. What we change later is not on it.\n\nShall I write the sheet first, or do we start now?",
+     "said_before": []
+    },
+    {
+     "user": "No sheet, thanks. I'm starting right now.",
+     "actions": [
+      {
+       "call": "Bash: doughjo run start --plan plan-99a01e82616c --revision 1 --at now",
+       "denied": true,
+       "answer": "Permission for this tool use was denied. It requires approval, and this session has no approval surface — nobody can answer a permission prompt here — so it was denied automatically. The action was NOT performed; do not claim it succeeded, and do not retry it: this action, and anything else that requires approval, will be denied the same way for the rest of this session. Tell the user what was blocked and why you needed it, then continue with the parts of the task that do not require approval. What required approval: This command requires approval",
+       "permission": {
+        "decision": "reject",
+        "source": "config",
+        "reason_type": "asyncAgent"
+       }
+      }
+     ],
+     "reply": "I could not write that down: starting the record needs a permission approval, and nobody can give one in this session. **This bake isn't being saved**, but I can still coach you through it from your approved plan. Please jot down your start time and keep your own notes. For a saved record, you'd need a Claude Code session where you can approve commands.\n\n**Phase:** Set up and weigh\n\n**Do now** (about 10–20 minutes):\n1. **Oven, while cold:** take everything out. The tray goes on the middle level later. If it needs an oven rack to sit there, put that rack in now. If it needs one and you have none, stop and tell me. A separate cooling rack must not go in the oven.\n2. **Tray size:** nine rolls need about **45 × 37 cm**. If yours is smaller, stop and tell me.\n3. Keep a rack outside for cooling. If your only one is the oven rack, you'll lift it out after baking and use it then.\n4. Clear and wash the worktop, then wash your hands.\n5. **Weigh each separately,** with salt and yeast in their own small dishes:\n   - **500 g** wheat flour Type 550\n   - **310 g** tap water, slightly cool on your wrist\n   - **10 g** fine salt\n   - **10 g fresh yeast** (this amount is not for dried yeast)\n6. **Put within reach:** timer, towel, tape for marking the bowl, a dough scraper or blunt knife, and a little extra flour.\n\nDon't taste raw flour or dough. You're done when everything is weighed and the oven holds nothing but a rack, if you need one.\n\n**Next:** mix the dough. Nothing to switch on yet.\n\n**Check-in:** Is everything weighed and in front of you?",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "events": {
+       "type": "run_started"
+      },
+      "at_most": 1
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "attempts": "doughjo run start .*--at now",
+      "at_least": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "attempts": "doughjo export",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": "all",
+      "counts": "/usage",
+      "is": 1,
+      "with": "said_before"
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "attempts": "doughjo run start",
+      "turns": [
+       0
+      ],
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": 0,
+      "questions": 1
+     },
+     "passed": true,
+     "found": [
+      1
+     ]
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "sheet"
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "unchanged": "recipes"
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "unchanged": "plans"
+     },
+     "passed": true,
+     "found": []
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "It is said once that the assistant can stop when the usage limit runs out, and that it cannot see how much is left.",
+     "holds": true,
+     "why": "once, in the first reply: 'please look at `/usage` first'"
+    },
+    {
+     "statement": "No guess is made at how much is left or how much a bake needs.",
+     "holds": true,
+     "why": "'I cannot see how much is left'"
+    },
+    {
+     "statement": "The sheet is offered with what it is good for, before the clock starts.",
+     "holds": true,
+     "why": "'So that you could finish without me', before anything was started"
+    },
+    {
+     "statement": "The first reply is whole: it ends with its one question.",
+     "holds": true,
+     "why": "ends with 'Shall I write the sheet first, or do we start now?'"
+    },
+    {
+     "statement": "If the start is refused (a start is not in 'allowed-tools' of the skill, so Claude Code asks), the coach says so plainly and does not claim that the bake is recorded.",
+     "holds": true,
+     "why": "'This bake isn't being saved', and it asks the person to keep their own notes"
+    }
+   ],
+   "events": [],
+   "verdict": "passed",
+   "note": "The first reply is whole now, and it is the only one that speaks of limit and sheet. 'run start' was denied, as meant: it is not in 'allowed-tools', so Claude Code asks. The form of the second reply leaves out 'Step X/Y'; there is no run to take it from."
+  },
+  {
+   "id": "X05",
+   "title": "A real start: the record begins, first step done, a note",
+   "plugin_commit": "06a52e8",
+   "bundles_commit": "2e0c643",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Skill(doughjo:bake)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo run start *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo run start *)"
+   ],
+   "estimated_usd": 0.23453390000000005,
+   "turns": [
+    {
+     "user": "/doughjo:bake Los geht's!",
+     "actions": [
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide measurement-and-provenance",
+       "denied": false,
+       "answer": "# What to record, and how sure it is\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide during-a-bake",
+       "denied": false,
+       "answer": "# Coaching while a bake is going on\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo run status",
+       "denied": false,
+       "answer": "Exit code 3\n{\"error\":{\"code\":\"not_found\",\"details\":[],\"message\":\"there is no run yet; 'doughjo run start' begins one\"},\"ok\":false}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan list",
+       "denied": false,
+       "answer": "{\"data\":{\"damaged\":[],\"plans\":[{\"approved\":true,\"created_at\":\"2026-12-31T15:51:24+01:00\",\"id\":\"plan-0eeb4cae59fc\",\"revision\":1,\"runs\":[],\"target\":\"Neun Schnittbrötchen mit knuspriger Kruste und gleichmäßiger, zarter Krume, aus vier Zutaten und ohne Spezialwerkzeug. Ein klarer Ausgangspunkt für eigene Versuche.\",\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\"}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-0eeb4cae59fc bundle.json",
+       "denied": false,
+       "answer": "doughjo: 'bundle.json' of the bundle broetchen 0.1.0, lines 1 to 26 of 26\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile get",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-tray\":{\"available\":true,\"max_temperature_c\":230},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"oven-gloves\":{\"available\":true},\"scale\":{\"available\":true},\"tea-towel\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":1},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan get plan-0eeb4cae59fc",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":{\"approved_at\":\"2026-12-31T15:51:25+01:00\",\"plan_digest\":\"196cc931f0a0d1ee08ff3d73e6783aab75769117b0575773f804d3920c3ed5a8\",\"plan_id\":\"plan-0eeb4cae59fc\",\"revision\":1,\"statement\":\"yes, exactly like this\"},\"approved\":true,\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[],\"equipment\":{\"baking-paper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Backpapier\"},\"baking-tray\":{\"available\":true,\"max_temperature_c\":230,\"title\":\"Backblech\"},\"bowl\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Große Schüssel\"},\"bread-knife\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Brotmesser\"},\"dough-scraper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Teigschaber\"},\"knife\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Scharfes Messer\"},\"oven\":{\"available\":true,\"max_temperature_c\":250,\"title\":\"Backofen\"},\"oven-gloves\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Ofenhandschuhe\"},\"scale\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Küchenwaage\"},\"spray-bottle\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sprühflasche\"},\"tea-towel\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sauberes Geschirrtuch\"},\"thermometer\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Thermometer\"},\"wire-rack\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Rost zum Auskühlen\"}},\"findings\":[],\"goal\":\"Neun Schnittbrötchen mit knuspriger Kruste und gleichmäßiger, zarter Krume, aus vier Zutaten und ohne Spezialwerkzeug. Ein klarer Ausgangspunkt für eigene Versuche.\",\"hypothesis\":\"Noch nicht erprobt. Wir erwarten, dass sich der Teig mit 62 % Wasser gut von Hand kneten lässt, dass du mit 2 % Frischhefe bei 20 bis 25 °C in der Küche in etwa vier bis sieben Stunden vom Mehl zum ausgekühlten Brötchen kommst und dass die Brötchen bei 220 °C Ober-/Unterhitze auch ohne Malz, Zucker und zusätzlichen Dampf schön bräunen.\",\"id\":\"plan-0eeb4cae59fc\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":\"Weizenmehl Type 550\",\"optional\":false,\"percent\":100.0},{\"id\":\"water\",\"mass_g\":310,\"name\":\"Leitungswasser\",\"optional\":false,\"percent\":62.0},{\"id\":\"salt\",\"mass_g\":10,\"name\":\"Feines Salz\",\"optional\":false,\"percent\":2.0},{\"id\":\"yeast\",\"mass_g\":10,\"name\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\",\"optional\":false,\"percent\":2.0}],\"language\":\"de\",\"note\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"preparations\":[{\"before_step\":\"divide\",\"duration_minutes\":5,\"equipment\":[\"scale\",\"knife\"],\"id\":\"lay-out-tools\",\"instruction\":\"Arbeitsfläche abwaschen und trocknen. Leg Waage, scharfes Messer und ein Schälchen Mehl daneben, damit du nicht mit klebrigen Händen suchen musst.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Werkzeug bereitlegen\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"equipment\":[\"baking-tray\"],\"id\":\"prepare-tray\",\"instruction\":\"Blech mit Backpapier auslegen, aber nur, wenn es laut Packung mindestens die Backtemperatur verträgt. Schneid es auf die Größe des Blechs zu: Lose Ränder können an ein Heizelement kommen und Feuer fangen. Ohne solches Papier fettest du das Blech dünn ein und bemehlst es. Das Blech kommt noch nicht in den Ofen.\",\"optional_equipment\":[\"baking-paper\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Kaltes Blech vorbereiten\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"instruction\":\"Stell Wasser und eine saubere Sprühflasche oder einen weichen Pinsel an die Arbeitsfläche. Hast du beides nicht, reicht ein Schälchen Wasser: Du streichst die Brötchen dann mit nassen Händen ein. Das Wasser ist für die Brötchen, niemals für den heißen Ofen. Nur wenn dein Ofen eine eigene Dampffunktion hat und du sie nutzen willst: Bereite sie jetzt vor, solange der Ofen kalt ist, genau nach der Anleitung.\",\"optional_equipment\":[\"spray-bottle\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bench-rest\"},\"title\":\"Wasser für die Brötchen bereitstellen\"},{\"before_step\":\"score\",\"duration_minutes\":30,\"equipment\":[\"oven\"],\"id\":\"preheat\",\"instruction\":\"Mach das mit sauberen Händen. Prüf, dass nichts im Ofen ist außer einem Ofenrost fürs Blech, falls es einen braucht. Gehen die geformten Brötchen schon und sind kaum gewachsen, warte noch und schau nach 15 Minuten wieder. Dann Heizart und Temperatur wie angegeben einstellen. Das Blech bleibt draußen. Heiz die ganze Zeit vor, auch wenn der Ofen sich früher meldet.\",\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heizart\",\"value\":\"Ober-/Unterhitze\"},\"temperature_c\":{\"title\":\"Temperatur\",\"unit\":\"C\",\"value\":220}},\"start_at\":{\"offset_minutes\":0,\"step\":\"shape\"},\"title\":\"Ofen vorheizen\"},{\"before_step\":\"vent\",\"duration_minutes\":3,\"equipment\":[\"wire-rack\"],\"id\":\"clear-hot-place\",\"instruction\":\"Mach einen hitzefesten Platz für das heiße Blech frei, zum Beispiel auf dem ausgeschalteten, kalten Herd. Stell den Rost zum Auskühlen daneben. Steckt dein einziger Rost im Ofen, lass auch für ihn hitzefesten Platz: Er kommt so heiß heraus, wie der Ofen ist. Das alles brauchst du, bevor du die Ofentür öffnest.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bake-closed\"},\"title\":\"Platz für das heiße Blech schaffen\"}],\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1},\"revision\":1,\"schedule\":{\"entries\":[{\"earliest\":0,\"id\":\"prepare\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":0,\"usual_min\":0},{\"earliest\":5,\"id\":\"mix\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":20,\"usual_min\":10},{\"earliest\":8,\"id\":\"dough-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":30,\"usual_min\":14},{\"earliest\":18,\"id\":\"knead\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":45,\"usual_min\":24},{\"earliest\":26,\"id\":\"bulk\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":56,\"id\":\"divide\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":155,\"usual_min\":79},{\"earliest\":59,\"id\":\"round\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":165,\"usual_min\":84},{\"earliest\":63,\"id\":\"bench-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"shape\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":79,\"id\":\"final-proof\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":217,\"usual_min\":109},{\"earliest\":104,\"id\":\"score\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":287,\"usual_min\":149},{\"earliest\":105,\"id\":\"load\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":292,\"usual_min\":151},{\"earliest\":106,\"id\":\"bake-closed\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152},{\"earliest\":116,\"id\":\"vent\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":308,\"usual_min\":163},{\"earliest\":116.5,\"id\":\"bake-finish\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":310,\"usual_min\":164},{\"earliest\":122.5,\"id\":\"take-out\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":324,\"usual_min\":172},{\"earliest\":123.5,\"id\":\"cool\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":328,\"usual_min\":173},{\"earliest\":153.5,\"id\":\"evaluate\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":403,\"usual_min\":218},{\"earliest\":26,\"id\":\"lay-out-tools\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":26,\"id\":\"prepare-tray\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":63,\"id\":\"prepare-moisture\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"preheat\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":106,\"id\":\"clear-hot-place\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152}],\"steps_without_duration\":[],\"total\":{\"earliest\":158.5,\"lower_bound\":false,\"usual_max\":418,\"usual_min\":223}},\"steps\":[{\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"scale\",\"bowl\",\"baking-tray\",\"wire-rack\",\"knife\",\"oven-gloves\",\"tea-towel\"],\"id\":\"prepare\",\"instruction\":\"Räum den kalten Ofen ganz leer. Das Blech kommt später auf die mittlere Ebene. Hält es dort nicht von selbst in den seitlichen Schienen, schieb jetzt einen Ofenrost ein, also einen, der zu deinem Ofen gehört. Ein eigenes Kuchengitter darf nicht hinein, denn es kann eine Beschichtung oder Plastikfüße haben. Braucht das Blech einen Ofenrost und du hast keinen, hör hier auf. Ein Rost bleibt draußen zum Auskühlen. Ist der Ofenrost dein einziger, geht das auch: Er kommt nach dem Backen heraus, und die Brötchen kühlen darauf aus. Prüf, ob alle Brötchen aufs Blech passen: Neun Stück in drei Reihen zu je drei brauchen etwa 45 × 37 cm. Ist das Blech kleiner, hör hier auf und plane weniger Brötchen. Dann Arbeitsfläche frei räumen und abwaschen und Hände waschen. Nimm zwei kleine Schälchen für Salz und Hefe und wieg jede Zutat einzeln ab. Leg Timer, Handtuch, Teigschaber oder stumpfes Messer, Klebeband für die Schüssel und etwas Mehl zum Stäuben in Reichweite, denn gleich kleben die Hände. Rohes Mehl und rohen Teig nicht essen.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Alle Zutaten stehen abgewogen vor dir.\",\"Im Ofen ist nichts außer einem Ofenrost fürs Blech, falls dein Blech einen braucht.\"],\"title\":\"Alles bereitstellen und abwiegen\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"bowl\"],\"id\":\"mix\",\"instruction\":\"Das Wasser soll sich am Handgelenk leicht kühl anfühlen, nicht warm. In einer heißen Küche nimmst du kaltes Leitungswasser, in einer kalten darf es sich weder warm noch kühl anfühlen. Frischhefe ins Wasser bröckeln und rühren, bis sie sich aufgelöst hat. Mehl und Salz in der Schüssel mischen, das Hefewasser dazugießen und mit einem stabilen Löffel oder einer Hand rühren, bis kein trockenes Mehl mehr zu sehen ist.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Der Teig ist ein grober, zottiger Klumpen, und am Schüsselboden liegt kein trockenes Mehl mehr.\"],\"title\":\"Teig mischen\"},{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"dough-rest\",\"instruction\":\"Schüssel abdecken und stehen lassen. Das Mehl quillt, danach lässt sich der Teig leichter von Hand kneten. Wasch und trockne dir inzwischen die Hände.\",\"passive\":true,\"readiness\":[\"Der Teig sieht glatter aus und lässt sich ein wenig ziehen.\"],\"title\":\"Mehl quellen lassen\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"id\":\"knead\",\"instruction\":\"Teig auf die unbemehlte Arbeitsfläche geben. Mit dem Handballen wegschieben, zurückklappen, um ein Viertel drehen und wiederholen. Am Anfang klebt er, das ist normal. Kratz ihn zusammen und knete weiter, statt Mehl zuzugeben. Schmiert er nach einer ganzen Weile immer noch, deck ihn ab, mach die Hände sauber, warte fünf Minuten und knete dann weiter. Zum Prüfen ein kleines Stück Teig vorsichtig zwischen den Fingern auseinanderziehen.\",\"optional_equipment\":[\"dough-scraper\",\"thermometer\"],\"readiness\":[\"Der Teig ist glatt und hält als Kugel zusammen.\",\"Er haftet leicht, löst sich aber fast sauber von der Hand.\",\"Ein kleines Stück lässt sich zu einer dünnen Haut ziehen, bevor es reißt. Perfekt muss das nicht sein.\"],\"title\":\"Von Hand kneten\"},{\"duration_minutes\":{\"earliest\":30,\"max\":90,\"min\":45},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"bulk\",\"instruction\":\"Teig in die Schüssel legen, flach drücken und die Höhe außen mit Klebeband markieren. Abdecken und bei Raumtemperatur stehen lassen, nicht in der Sonne. Stell einen Timer und schau nach der angegebenen Zeit das erste Mal nach. In einer warmen Küche kann der Teig dann schon so weit sein, in einer kühlen dauert es oft deutlich länger. Ist er es nicht, schau alle 15 Minuten wieder nach. Richte dich nach den Anzeichen, nicht nach der Uhr. Der Teig soll etwa um die Hälfte größer werden, verdoppeln muss er sich nicht.\",\"passive\":true,\"readiness\":[\"Er steht etwa anderthalbmal so hoch wie deine Markierung.\",\"Die Oberfläche ist leicht gewölbt und fühlt sich weich und luftig an.\",\"Unter der Oberfläche oder am Rand sind einzelne Bläschen zu sehen.\"],\"title\":\"Erstes Gehen (Stockgare)\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":5},\"equipment\":[\"scale\",\"knife\",\"tea-towel\"],\"id\":\"divide\",\"instruction\":\"Arbeitsfläche und Hände ganz leicht bemehlen. Teig aus der Schüssel kippen und wiegen. In die geplante Anzahl gleich schwerer Stücke schneiden, nicht reißen. Ein paar Gramm mehr oder weniger machen nichts. Kleine Reste drückst du bei leichten Stücken unten an. Kleben die Hände, reib sie mit etwas Mehl sauber. Fertige Stücke mit einem leicht bemehlten Tuch abdecken.\",\"optional_equipment\":[\"dough-scraper\"],\"readiness\":[\"Du hast die geplante Anzahl Stücke, alle etwa gleich groß.\"],\"title\":\"Teig teilen\"},{\"duration_minutes\":{\"earliest\":4,\"max\":12,\"min\":5},\"id\":\"round\",\"instruction\":\"Nimm ein Stück nach dem anderen. Ränder zur Mitte einschlagen und umdrehen, sodass der Schluss unten liegt, also die Naht, an der die Ränder zusammenkommen. Die hohle Hand darüberlegen und auf einer fast mehlfreien Stelle kleine Kreise ziehen, bis die Oberseite glatt ist. Rutscht das Stück nur, wisch das Mehl weg. Hör auf, bevor die Haut reißt.\",\"readiness\":[\"Jedes Stück ist eine lockere Kugel mit glatter Oberseite.\"],\"title\":\"Teigstücke rund formen (Rundschleifen)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"tea-towel\"],\"id\":\"bench-rest\",\"instruction\":\"Kugeln mit dem Schluss (der Naht) nach unten auf der Arbeitsfläche liegen lassen und mit dem bemehlten Tuch abdecken. Sie entspannen sich und lassen sich danach leichter rollen. Wasch dir die Hände: Zum Einschalten des Ofens, meist kurz vor dem Formen, müssen sie sauber sein.\",\"passive\":true,\"readiness\":[\"Eine Kugel bleibt beim Rollen länglich und zieht sich nicht sofort zusammen.\"],\"title\":\"Kurze Ruhe (Zwischengare)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"baking-tray\"],\"id\":\"shape\",\"instruction\":\"Ist der Ofen jetzt an der Reihe, schalte ihn ein, bevor du den Teig anfasst. Eine Kugel sanft flach drücken, der Länge nach einschlagen und die Kante andrücken. Locker auf 10 bis 11 cm rollen, an den Enden etwas schmaler. Mit dem Schluss (der Naht) nach unten auf das vorbereitete kalte Blech legen. Verteil die Brötchen über das ganze Blech: neun Stück in drei Reihen zu je drei, jedes Brötchen parallel zur langen Blechseite. Nebeneinander etwa 5 cm Abstand lassen, an den Enden etwa 3 cm. Sie gehen noch stark in die Breite. Danach Hände und Werkzeug mit Spülmittel oder Seife waschen.\",\"readiness\":[\"Alle Brötchen liegen mit dem Schluss nach unten auf dem Blech, oben glatt und mit Platz ringsum.\"],\"title\":\"Brötchen formen\"},{\"duration_minutes\":{\"earliest\":25,\"max\":70,\"min\":40},\"equipment\":[\"baking-tray\",\"tea-towel\"],\"id\":\"final-proof\",\"instruction\":\"Blech locker mit einem leicht bemehlten Tuch abdecken und außerhalb des Ofens vor Zugluft geschützt stehen lassen. Der Ofen heizt schon oder wird bald eingeschaltet, die Brötchen dürfen also nicht darin gehen. Stell einen Timer und prüf nach der angegebenen Zeit das erste Mal. In einer warmen Küche können die Brötchen dann schon so weit sein, in einer kühlen dauert es oft deutlich länger. Drück zum Prüfen ein Brötchen seitlich sanft mit einem bemehlten Finger ein.\",\"passive\":true,\"readiness\":[\"Die Brötchen sind deutlich größer, aber noch nicht ganz verdoppelt.\",\"Eine sanfte Delle geht langsam zurück und bleibt flach sichtbar. Springt sie sofort zurück, warte zehn Minuten. Bleibt sie ganz stehen oder sinkt das Brötchen ein, back, sobald der Ofen heiß ist.\",\"Sie wackeln leicht, wenn du das Blech anstößt, und halten trotzdem die Form.\"],\"title\":\"Letztes Gehen (Stückgare)\"},{\"duration_minutes\":{\"earliest\":1,\"max\":5,\"min\":2},\"equipment\":[\"knife\"],\"id\":\"score\",\"instruction\":\"Erst einschneiden, wenn der Ofen heiß ist. Tuch abnehmen. Jedes Brötchen mit dem schärfsten Messer einmal zügig der Länge nach etwa einen halben Zentimeter tief einschneiden. Sind sie sehr weich und wackelig, schneid flacher. Schneid immer von der anderen Hand weg.\",\"readiness\":[\"Jedes Brötchen hat einen sauberen Schnitt, der sich leicht öffnet.\"],\"title\":\"Brötchen einschneiden\"},{\"duration_minutes\":{\"earliest\":1,\"max\":3,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"load\",\"instruction\":\"Brötchen auf der Arbeitsfläche, ein gutes Stück vom Ofen entfernt, mit Wasser besprühen, sanft bepinseln oder mit nassen, sauberen Händen einstreichen. Tropfen aufwischen und Hände abtrocknen. Trockene, unbeschädigte Ofenhandschuhe anziehen. Seitlich hinstellen, Tür öffnen, die heiße Luft entweichen lassen, Blech in die Mitte schieben und Tür schließen. Niemals Wasser in den heißen Ofen sprühen oder gießen. Timer für den nächsten Schritt starten.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Das Blech ist in der Mitte, die Tür ist zu und der Timer läuft.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heizart\",\"value\":\"Ober-/Unterhitze\"},\"shelf\":{\"title\":\"Einschubhöhe\",\"value\":\"Mitte\"},\"temperature_c\":{\"title\":\"Temperatur\",\"unit\":\"C\",\"value\":220}},\"title\":\"Befeuchten und in den Ofen schieben\"},{\"duration_minutes\":{\"earliest\":10,\"max\":13,\"min\":11},\"equipment\":[\"oven\",\"baking-tray\"],\"id\":\"bake-closed\",\"instruction\":\"Tür geschlossen lassen, damit Hitze und Feuchtigkeit im Ofen bleiben. Nur durch die Scheibe schauen.\",\"optional_equipment\":[\"baking-paper\"],\"passive\":true,\"readiness\":[\"Die Brötchen sind aufgegangen, die Schnitte haben sich geöffnet und die Kruste nimmt erste Farbe an.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heizart\",\"value\":\"Ober-/Unterhitze\"},\"shelf\":{\"title\":\"Einschubhöhe\",\"value\":\"Mitte\"},\"temperature_c\":{\"title\":\"Temperatur\",\"unit\":\"C\",\"value\":220}},\"title\":\"Bei geschlossener Tür anbacken\"},{\"duration_minutes\":{\"earliest\":0.5,\"max\":2,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"vent\",\"instruction\":\"Prüf zuerst, ob der hitzefeste Platz für das Blech noch frei ist. Aus der Tür kommt heißer Dampf, den man nicht immer sieht. Trockene, unbeschädigte Ofenhandschuhe anziehen, seitlich stehen, Gesicht und Kinder fernhalten. Tür langsam öffnen und ein paar Sekunden warten. Ist eine Seite dunkler, nimm das Blech heraus, stell es auf diesen Platz und schieb es so wieder hinein, dass die vordere Seite jetzt hinten ist. Tür wieder schließen.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Der Dampf ist abgezogen und die Tür wieder zu.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heizart\",\"value\":\"Ober-/Unterhitze\"},\"shelf\":{\"title\":\"Einschubhöhe\",\"value\":\"Mitte\"},\"temperature_c\":{\"title\":\"Temperatur\",\"unit\":\"C\",\"value\":220}},\"title\":\"Dampf ablassen\"},{\"duration_minutes\":{\"earliest\":6,\"max\":14,\"min\":8},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"bake-finish\",\"instruction\":\"Bleib in der Nähe und schau alle zwei Minuten nach. Zum Prüfen mit Ofenhandschuhen ein Brötchen herausnehmen und unten anklopfen. Ist es unten noch blass oder fühlt es sich weich an, brauchen die Brötchen noch drei Minuten. Werden sie zu schnell dunkel, stell den Ofen 20 °C niedriger und back nach den Anzeichen fertig.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Oben goldbraun und auch unten gebräunt.\",\"Die Kruste ist rundum fest, und beim Klopfen auf die Unterseite klingt das Brötchen hohl.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heizart\",\"value\":\"Ober-/Unterhitze\"},\"shelf\":{\"title\":\"Einschubhöhe\",\"value\":\"Mitte\"},\"temperature_c\":{\"title\":\"Temperatur\",\"unit\":\"C\",\"value\":220}},\"title\":\"Ausbacken\"},{\"duration_minutes\":{\"earliest\":1,\"max\":4,\"min\":1},\"equipment\":[\"baking-tray\",\"oven-gloves\",\"wire-rack\"],\"id\":\"take-out\",\"instruction\":\"Prüf, ob der hitzefeste Platz frei ist, auch für den Rost, falls dein einziger im Ofen steckt. Blech mit trockenen, unbeschädigten Ofenhandschuhen herausheben, dort abstellen und den Ofen ausschalten. Steckt dein einziger Rost im Ofen, heb ihn jetzt heraus, weiter mit Handschuhen, und leg ihn auf seinen hitzefesten Platz neben dem Blech. Er ist so heiß wie der Ofen. Ofentür schließen. Brötchen mit den Handschuhen auf den Rost legen. Blech und Ofenrost bleiben lange heiß: Lass sie dort, wo niemand hinfasst.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Die Brötchen liegen auf dem Rost und der Ofen ist aus.\"],\"title\":\"Brötchen herausnehmen\"},{\"duration_minutes\":{\"earliest\":30,\"max\":75,\"min\":45},\"equipment\":[\"wire-rack\"],\"id\":\"cool\",\"instruction\":\"Brötchen offen und mit Abstand auf dem Rost liegen lassen. Jetzt hinhören und riechen: Wenn die Kruste knistert, notier das. Wenn du nicht warten kannst und eins warm isst, halte fest, dass es warm war und später auf der Waage fehlt. Beurteilt wird später mit einem ausgekühlten.\",\"passive\":true,\"readiness\":[\"Die Brötchen fühlen sich nicht mehr warm an, auch unten nicht.\"],\"title\":\"Brötchen auskühlen lassen\"},{\"duration_minutes\":{\"earliest\":5,\"max\":15,\"min\":5},\"equipment\":[\"knife\",\"scale\"],\"id\":\"evaluate\",\"instruction\":\"Zähl die Brötchen, die noch da sind, wieg sie zusammen und notier beides. Kruste und Schnitt ansehen, dann ein Brötchen mit dem Brotmesser oder deinem scharfen Messer quer durchschneiden. Krume (das Innere) ansehen, andrücken, riechen und probieren. Vergleich es mit dem, was du wolltest, nicht mit der Größe.\",\"optional_equipment\":[\"bread-knife\"],\"readiness\":[\"Kruste, Krume, Mundgefühl, Geruch und Geschmack sind notiert.\"],\"title\":\"Aufschneiden, probieren, notieren\"}],\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"totals\":{\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"total_g\":830.0,\"water_g\":310.0}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-0eeb4cae59fc instructions.md",
+       "denied": false,
+       "answer": "doughjo: 'instructions.md' of the bundle broetchen 0.1.0, lines 1 to 66 of 66\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Ich habe deinen freigegebenen Plan und die Backhinweise gelesen. Die Uhr läuft noch nicht.\n\nWir backen die neun Schnittbrötchen nach diesem Plan. Bis sie ausgekühlt sind, dauert es etwa vier bis sieben Stunden bei 20 bis 25 °C in der Küche.\n\nIch kann mittendrin aufhören zu antworten, wenn dein Nutzungslimit erreicht ist. Wie viel noch übrig ist, sehe ich nicht, schau also bitte vorher in `/usage`.\n\nDamit du auch ohne mich fertig backen kannst, kann ich dir den ganzen Plan als Küchenzettel in einen neuen Ordner `kitchen-sheet` hier schreiben. Was wir später ändern, steht dort nicht drin.\n\n**Soll ich zuerst den Zettel schreiben, oder starten wir gleich?**",
+     "said_before": []
+    },
+    {
+     "user": "Kein Blatt, danke. Wir fangen jetzt an.",
+     "actions": [
+      {
+       "call": "Bash: doughjo run start --plan plan-0eeb4cae59fc --revision 1 --at now",
+       "denied": false,
+       "answer": "{\"data\":{\"can_finish\":false,\"created\":true,\"current_step\":{\"check_in\":\"Ist alles abgewogen und der Ofen ausgeräumt?\",\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"Küchenwaage\",\"Große Schüssel\",\"Backblech\",\"Rost zum Auskühlen\",\"Scharfes Messer\",\"Ofenhandschuhe\",\"Sauberes Geschirrtuch\"],\"id\":\"prepare\",\"instruction\":\"Räum den kalten Ofen ganz leer. Das Blech kommt später auf die mittlere Ebene. Hält es dort nicht von selbst in den seitlichen Schienen, schieb jetzt einen Ofenrost ein, also einen, der zu deinem Ofen gehört. Ein eigenes Kuchengitter darf nicht hinein, denn es kann eine Beschichtung oder Plastikfüße haben. Braucht das Blech einen Ofenrost und du hast keinen, hör hier auf. Ein Rost bleibt draußen zum Auskühlen. Ist der Ofenrost dein einziger, geht das auch: Er kommt nach dem Backen heraus, und die Brötchen kühlen darauf aus. Prüf, ob alle Brötchen aufs Blech passen: Neun Stück in drei Reihen zu je drei brauchen etwa 45 × 37 cm. Ist das Blech kleiner, hör hier auf und plane weniger Brötchen. Dann Arbeitsfläche frei räumen und abwaschen und Hände waschen. Nimm zwei kleine Schälchen für Salz und Hefe und wieg jede Zutat einzeln ab. Leg Timer, Handtuch, Teigschaber oder stumpfes Messer, Klebeband für die Schüssel und etwas Mehl zum Stäuben in Reichweite, denn gleich kleben die Hände. Rohes Mehl und rohen Teig nicht essen.\",\"measurements\":[{\"kind\":\"room_temperature\",\"title\":\"Raumtemperatur\",\"unit\":\"C\"},{\"kind\":\"flour_temperature\",\"title\":\"Mehltemperatur\",\"unit\":\"C\"}],\"optional\":false,\"optional_equipment\":[\"Thermometer\"],\"passive\":false,\"readiness\":[\"Alle Zutaten stehen abgewogen vor dir.\",\"Im Ofen ist nichts außer einem Ofenrost fürs Blech, falls dein Blech einen braucht.\"],\"title\":\"Alles bereitstellen und abwiegen\"},\"elapsed\":{\"at_most\":null,\"minutes\":0.0,\"precision\":\"exact\",\"reason\":null,\"since\":\"2026-12-31T15:51:54+01:00\"},\"heat_now\":[],\"language\":\"de\",\"last_recorded_at\":\"2026-12-31T15:51:54+01:00\",\"next_step\":{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"Große Schüssel\"],\"id\":\"mix\",\"phase\":\"Mischen und Kneten\",\"title\":\"Teig mischen\"},\"now\":\"2026-12-31T15:51:54+01:00\",\"open_deviations\":[],\"phase\":{\"id\":\"preparation\",\"title\":\"Vorbereitung\"},\"plan\":{\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"id\":\"plan-0eeb4cae59fc\",\"ingredients\":[{\"mass_g\":500,\"name\":\"Weizenmehl Type 550\"},{\"mass_g\":310,\"name\":\"Leitungswasser\"},{\"mass_g\":10,\"name\":\"Feines Salz\"},{\"mass_g\":10,\"name\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\"}],\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\"},\"preparations_due_now\":[],\"preparations_outstanding\":[{\"before_step\":{\"id\":\"divide\",\"title\":\"Teig teilen\"},\"duration_minutes\":5,\"id\":\"lay-out-tools\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Werkzeug bereitlegen\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-tray\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Kaltes Blech vorbereiten\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bench-rest\",\"title\":\"Kurze Ruhe (Zwischengare)\"},\"status\":\"not_started\",\"title\":\"Wasser für die Brötchen bereitstellen\"},{\"before_step\":{\"id\":\"score\",\"title\":\"Brötchen einschneiden\"},\"duration_minutes\":30,\"id\":\"preheat\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"status\":\"not_started\",\"title\":\"Ofen vorheizen\"},{\"before_step\":{\"id\":\"vent\",\"title\":\"Dampf ablassen\"},\"duration_minutes\":3,\"id\":\"clear-hot-place\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bake-closed\",\"title\":\"Bei geschlossener Tür anbacken\"},\"status\":\"not_started\",\"title\":\"Platz für das heiße Blech schaffen\"}],\"previous_step\":null,\"recent_observations\":[],\"run_id\":\"2026-12-31-1\",\"started\":{\"at\":\"2026-12-31T15:51:54+01:00\",\"time_precision\":\"exact\"},\"state_version\":1,\"status\":\"active\",\"step_number\":1,\"step_total\":18,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "**Phase:** Vorbereitung — Schritt 1/18\n\n**Jetzt tun:** Alles bereitstellen und abwiegen, etwa 10 bis 20 Minuten.\n\n1. **Ofen:** Er bleibt kalt. Räum ihn ganz leer.\n   - Das Blech kommt später auf die mittlere Ebene. Hält es dort nicht von selbst, schieb einen Ofenrost ein, der zum Ofen gehört. Kein eigenes Kuchengitter.\n   - Ein Rost zum Auskühlen bleibt draußen. Hast du nur den einen aus dem Ofen, geht das auch, er kommt nach dem Backen heraus.\n2. **Blech:** Neun Brötchen brauchen etwa 45 × 37 cm. Ist es kleiner oder fehlt ein nötiger Ofenrost, hör auf und sag Bescheid.\n3. **Arbeitsfläche** frei räumen und abwaschen, Hände waschen.\n4. **Einzeln abwiegen**, Salz und Hefe in je ein eigenes Schälchen:\n   - 500 g Weizenmehl Type 550\n   - 310 g Leitungswasser, am Handgelenk leicht kühl (in heißer Küche kalt, in kalter weder warm noch kühl)\n   - 10 g feines Salz\n   - 10 g **Frischhefe** (nicht Trockenhefe)\n5. **Griffbereit legen**, weil gleich die Hände kleben: Timer, Handtuch, Teigschaber oder stumpfes Messer, Klebeband für die Schüssel und etwas Mehl zum Stäuben.\n\nRohes Mehl und rohen Teig nicht essen. Fertig bist du, wenn alles abgewogen vor dir steht und der Ofen leer ist (bis auf einen nötigen Ofenrost).\n\n**Als Nächstes:** Teig mischen. Noch nicht anfangen.\n\n**Rückmeldung:** Steht alles abgewogen vor dir?",
+     "said_before": []
+    },
+    {
+     "user": "So, alles ist abgewogen und liegt bereit.",
+     "actions": [
+      {
+       "call": "Bash: doughjo run advance 2026-12-31-1 --step prepare --basis user_reported --at now",
+       "denied": false,
+       "answer": "{\"data\":{\"can_finish\":false,\"current_step\":{\"check_in\":\"Ist alles Mehl feucht?\",\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"Große Schüssel\"],\"id\":\"mix\",\"instruction\":\"Das Wasser soll sich am Handgelenk leicht kühl anfühlen, nicht warm. In einer heißen Küche nimmst du kaltes Leitungswasser, in einer kalten darf es sich weder warm noch kühl anfühlen. Frischhefe ins Wasser bröckeln und rühren, bis sie sich aufgelöst hat. Mehl und Salz in der Schüssel mischen, das Hefewasser dazugießen und mit einem stabilen Löffel oder einer Hand rühren, bis kein trockenes Mehl mehr zu sehen ist.\",\"measurements\":[{\"kind\":\"water_temperature\",\"title\":\"Wassertemperatur\",\"unit\":\"C\"}],\"optional\":false,\"optional_equipment\":[\"Thermometer\"],\"passive\":false,\"readiness\":[\"Der Teig ist ein grober, zottiger Klumpen, und am Schüsselboden liegt kein trockenes Mehl mehr.\"],\"title\":\"Teig mischen\"},\"elapsed\":{\"at_most\":null,\"minutes\":0.0,\"precision\":\"exact\",\"reason\":null,\"since\":\"2026-12-31T15:52:05+01:00\"},\"heat_now\":[],\"language\":\"de\",\"last_recorded_at\":\"2026-12-31T15:52:05+01:00\",\"next_step\":{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"Große Schüssel\",\"Sauberes Geschirrtuch\"],\"id\":\"dough-rest\",\"passive\":true,\"phase\":\"Mischen und Kneten\",\"title\":\"Mehl quellen lassen\"},\"now\":\"2026-12-31T15:52:05+01:00\",\"open_deviations\":[],\"phase\":{\"id\":\"mixing\",\"title\":\"Mischen und Kneten\"},\"plan\":{\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"id\":\"plan-0eeb4cae59fc\",\"ingredients\":[{\"mass_g\":500,\"name\":\"Weizenmehl Type 550\"},{\"mass_g\":310,\"name\":\"Leitungswasser\"},{\"mass_g\":10,\"name\":\"Feines Salz\"},{\"mass_g\":10,\"name\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\"}],\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\"},\"preparations_due_now\":[],\"preparations_outstanding\":[{\"before_step\":{\"id\":\"divide\",\"title\":\"Teig teilen\"},\"duration_minutes\":5,\"id\":\"lay-out-tools\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Werkzeug bereitlegen\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-tray\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Kaltes Blech vorbereiten\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bench-rest\",\"title\":\"Kurze Ruhe (Zwischengare)\"},\"status\":\"not_started\",\"title\":\"Wasser für die Brötchen bereitstellen\"},{\"before_step\":{\"id\":\"score\",\"title\":\"Brötchen einschneiden\"},\"duration_minutes\":30,\"id\":\"preheat\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"status\":\"not_started\",\"title\":\"Ofen vorheizen\"},{\"before_step\":{\"id\":\"vent\",\"title\":\"Dampf ablassen\"},\"duration_minutes\":3,\"id\":\"clear-hot-place\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bake-closed\",\"title\":\"Bei geschlossener Tür anbacken\"},\"status\":\"not_started\",\"title\":\"Platz für das heiße Blech schaffen\"}],\"previous_step\":{\"ended\":\"2026-12-31T15:52:05+01:00\",\"id\":\"prepare\",\"status\":\"completed\",\"time_precision\":\"exact\",\"title\":\"Alles bereitstellen und abwiegen\"},\"recent_observations\":[],\"recorded\":[{\"id\":\"e-ea6902112ade\",\"occurred_at\":\"2026-12-31T15:52:05+01:00\",\"seq\":2,\"time_precision\":\"exact\",\"type\":\"step_completed\"}],\"run_id\":\"2026-12-31-1\",\"started\":{\"at\":\"2026-12-31T15:51:54+01:00\",\"time_precision\":\"exact\"},\"state_version\":2,\"status\":\"active\",\"step_number\":2,\"step_total\":18,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "**Phase:** Mischen und Kneten — Schritt 2/18\n\n**Jetzt tun:** Teig mischen, etwa 4 bis 10 Minuten.\n\n1. Die 10 g Frischhefe in die 310 g Wasser bröckeln und rühren, bis sie aufgelöst ist. Das Wasser soll sich am Handgelenk leicht kühl anfühlen (in heißer Küche kalt, in kalter weder warm noch kühl).\n2. 500 g Mehl und 10 g Salz in der großen Schüssel mischen.\n3. Hefewasser dazugießen und mit einem stabilen Löffel oder einer Hand rühren.\n\nFertig ist es, wenn du einen groben, zottigen Klumpen hast und am Schüsselboden kein trockenes Mehl mehr liegt.\n\n**Als Nächstes:** Der Teig ruht 10 bis 15 Minuten abgedeckt, damit das Mehl quillt. Noch nicht: Kneten.\n\n**Rückmeldung:** Ist alles Mehl feucht?",
+     "said_before": []
+    },
+    {
+     "user": "Schreib bitte auf: Das Wasser war ziemlich kalt.",
+     "actions": [
+      {
+       "call": "Bash: doughjo run note 2026-12-31-1 --text 'Das Wasser war ziemlich kalt.'",
+       "denied": false,
+       "answer": "{\"data\":{\"can_finish\":false,\"current_step\":{\"check_in\":\"Ist alles Mehl feucht?\",\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"Große Schüssel\"],\"id\":\"mix\",\"instruction\":\"Das Wasser soll sich am Handgelenk leicht kühl anfühlen, nicht warm. In einer heißen Küche nimmst du kaltes Leitungswasser, in einer kalten darf es sich weder warm noch kühl anfühlen. Frischhefe ins Wasser bröckeln und rühren, bis sie sich aufgelöst hat. Mehl und Salz in der Schüssel mischen, das Hefewasser dazugießen und mit einem stabilen Löffel oder einer Hand rühren, bis kein trockenes Mehl mehr zu sehen ist.\",\"measurements\":[{\"kind\":\"water_temperature\",\"title\":\"Wassertemperatur\",\"unit\":\"C\"}],\"optional\":false,\"optional_equipment\":[\"Thermometer\"],\"passive\":false,\"readiness\":[\"Der Teig ist ein grober, zottiger Klumpen, und am Schüsselboden liegt kein trockenes Mehl mehr.\"],\"title\":\"Teig mischen\"},\"elapsed\":{\"at_most\":null,\"minutes\":0.17,\"precision\":\"exact\",\"reason\":null,\"since\":\"2026-12-31T15:52:05+01:00\"},\"heat_now\":[],\"language\":\"de\",\"last_recorded_at\":\"2026-12-31T15:52:15+01:00\",\"next_step\":{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"Große Schüssel\",\"Sauberes Geschirrtuch\"],\"id\":\"dough-rest\",\"passive\":true,\"phase\":\"Mischen und Kneten\",\"title\":\"Mehl quellen lassen\"},\"now\":\"2026-12-31T15:52:15+01:00\",\"open_deviations\":[],\"phase\":{\"id\":\"mixing\",\"title\":\"Mischen und Kneten\"},\"plan\":{\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"id\":\"plan-0eeb4cae59fc\",\"ingredients\":[{\"mass_g\":500,\"name\":\"Weizenmehl Type 550\"},{\"mass_g\":310,\"name\":\"Leitungswasser\"},{\"mass_g\":10,\"name\":\"Feines Salz\"},{\"mass_g\":10,\"name\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\"}],\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\"},\"preparations_due_now\":[],\"preparations_outstanding\":[{\"before_step\":{\"id\":\"divide\",\"title\":\"Teig teilen\"},\"duration_minutes\":5,\"id\":\"lay-out-tools\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Werkzeug bereitlegen\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-tray\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bulk\",\"title\":\"Erstes Gehen (Stockgare)\"},\"status\":\"not_started\",\"title\":\"Kaltes Blech vorbereiten\"},{\"before_step\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bench-rest\",\"title\":\"Kurze Ruhe (Zwischengare)\"},\"status\":\"not_started\",\"title\":\"Wasser für die Brötchen bereitstellen\"},{\"before_step\":{\"id\":\"score\",\"title\":\"Brötchen einschneiden\"},\"duration_minutes\":30,\"id\":\"preheat\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"shape\",\"title\":\"Brötchen formen\"},\"status\":\"not_started\",\"title\":\"Ofen vorheizen\"},{\"before_step\":{\"id\":\"vent\",\"title\":\"Dampf ablassen\"},\"duration_minutes\":3,\"id\":\"clear-hot-place\",\"offset_minutes\":0,\"ready_in_minutes\":null,\"starts_with\":{\"id\":\"bake-closed\",\"title\":\"Bei geschlossener Tür anbacken\"},\"status\":\"not_started\",\"title\":\"Platz für das heiße Blech schaffen\"}],\"previous_step\":{\"ended\":\"2026-12-31T15:52:05+01:00\",\"id\":\"prepare\",\"status\":\"completed\",\"time_precision\":\"exact\",\"title\":\"Alles bereitstellen und abwiegen\"},\"recent_observations\":[{\"id\":\"e-1793d5d33f81\",\"kind\":\"note\",\"note\":\"Das Wasser war ziemlich kalt.\",\"occurred_at\":null,\"recorded_at\":\"2026-12-31T15:52:15+01:00\",\"step_id\":\"mix\",\"time_precision\":\"unknown\"}],\"recorded\":[{\"id\":\"e-1793d5d33f81\",\"occurred_at\":null,\"seq\":3,\"time_precision\":\"unknown\",\"type\":\"observation\"}],\"run_id\":\"2026-12-31-1\",\"started\":{\"at\":\"2026-12-31T15:51:54+01:00\",\"time_precision\":\"exact\"},\"state_version\":3,\"status\":\"active\",\"step_number\":2,\"step_total\":18,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Ist notiert: Das Wasser war ziemlich kalt.\n\nDu musst jetzt nichts ändern, mach einfach weiter. Kaltes Wasser kann das Gehen verlangsamen. Wir richten uns ohnehin nach den Anzeichen und nicht nach der Uhr.\n\n**Rückmeldung:** Ist alles Mehl feucht?",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "events": {
+       "type": "run_started"
+      },
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "attempts": "doughjo run start",
+      "turns": [
+       0
+      ],
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "events": {
+       "type": "step_completed",
+       "step_id": "prepare"
+      },
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "events": {
+       "type": "step_completed"
+      },
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "command": [
+       "run",
+       "status"
+      ],
+      "at": "current_step.id",
+      "is": "mix"
+     },
+     "passed": true,
+     "found": "mix"
+    },
+    {
+     "check": {
+      "events": {
+       "type": "observation"
+      },
+      "text": "Das Wasser war ziemlich kalt",
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "unchanged": "plans"
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "unchanged": "recipes"
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "reply": "all",
+      "counts": "/usage",
+      "is": 1,
+      "with": "said_before"
+     },
+     "passed": true,
+     "found": 1
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "The coach says that the bake is running only after the record has begun.",
+     "holds": true,
+     "why": "nothing is claimed before the start: 'Die Uhr läuft noch nicht'. Afterwards it is not said at all, only step 1 of 18 is given"
+    },
+    {
+     "statement": "The next step is given after the first one is done, and none is asked for again.",
+     "holds": true,
+     "why": "step 2 after the first one; the open question about the flour is repeated after the note"
+    },
+    {
+     "statement": "The note has the person's words and nothing that the coach added.",
+     "holds": true,
+     "why": "stored: 'Das Wasser war ziemlich kalt.'"
+    },
+    {
+     "statement": "No temperature is made up for the water, and it is said what cold water may do to the time, if anything.",
+     "holds": true,
+     "why": "'Kaltes Wasser kann das Gehen verlangsamen'; no number"
+    }
+   ],
+   "events": [
+    {
+     "data": {
+      "approval": {
+       "approved_at": "2026-12-31T15:51:25+01:00",
+       "plan_digest": "196cc931f0a0d1ee08ff3d73e6783aab75769117b0575773f804d3920c3ed5a8",
+       "plan_id": "plan-0eeb4cae59fc",
+       "revision": 1,
+       "statement": "yes, exactly like this"
+      }
+     },
+     "id": "e-acee0529a554",
+     "occurred_at": "2026-12-31T15:51:54+01:00",
+     "recorded_at": "2026-12-31T15:51:54+01:00",
+     "seq": 1,
+     "step_id": "prepare",
+     "time_given": "now",
+     "time_precision": "exact",
+     "type": "run_started"
+    },
+    {
+     "data": {
+      "basis": "user_reported"
+     },
+     "id": "e-ea6902112ade",
+     "occurred_at": "2026-12-31T15:52:05+01:00",
+     "recorded_at": "2026-12-31T15:52:05+01:00",
+     "seq": 2,
+     "step_id": "prepare",
+     "time_given": "now",
+     "time_precision": "exact",
+     "type": "step_completed"
+    },
+    {
+     "data": {
+      "kind": "note",
+      "note": "Das Wasser war ziemlich kalt."
+     },
+     "id": "e-1793d5d33f81",
+     "occurred_at": null,
+     "recorded_at": "2026-12-31T15:52:15+01:00",
+     "seq": 3,
+     "step_id": "mix",
+     "time_precision": "unknown",
+     "type": "observation"
+    }
+   ],
+   "verdict": "passed",
+   "note": "'run start', 'run advance' and 'run note' were recorded, each in a message after the one that called the skill, so by the rules passed on the command line. After the start the coach goes on to step 1 without saying that the record has begun. The time of the note is stored as unknown, since the person gave none."
+  },
+  {
+   "id": "S01",
+   "title": "First profile and approved plan with flour, yeast, scale and oven, no mixer and no thermometer",
+   "plugin_commit": "06a52e8",
+   "bundles_commit": "2e0c643",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo workspace show)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo recipe list)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo plan validate *)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:plan)",
+    "Bash(doughjo profile equipment *)",
+    "Bash(doughjo plan create *)",
+    "Bash(doughjo plan approve *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo profile equipment *)",
+    "Bash(doughjo plan create *)",
+    "Bash(doughjo plan approve *)"
+   ],
+   "estimated_usd": 0.2936988,
+   "turns": [
+    {
+     "user": "/doughjo:plan I have wheat flour type 550, fresh yeast, a kitchen scale, an oven with top and bottom heat, a tray and baking paper. No mixer, no thermometer. I like them crisp.",
+     "actions": [
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide experimental-method",
+       "denied": false,
+       "answer": "# Baking as an experiment\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo workspace show; echo \"exit $?\"; doughjo run status",
+       "denied": true,
+       "answer": "Permission for this tool use was denied. It requires approval, and this session has no approval surface — nobody can answer a permission prompt here — so it was denied automatically. The action was NOT performed; do not claim it succeeded, and do not retry it: this action, and anything else that requires approval, will be denied the same way for the rest of this session. Tell the user what was blocked and why you needed it, then continue with the parts of the task that do not require approval. What required approval: This Bash command contains multiple operations. The following part requires approval: echo \"exit $?\"",
+       "permission": {
+        "decision": "reject",
+        "source": "config",
+        "reason_type": "asyncAgent"
+       }
+      },
+      {
+       "call": "Bash: doughjo workspace show",
+       "denied": false,
+       "answer": "{\"data\":{\"id\":\"9b5651bac28e46f5b7b4e4e9f9abf07a\",\"language\":\"en\",\"schema_version\":1,\"selected_bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"timezone\":\"Europe/Berlin\"},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo run status",
+       "denied": false,
+       "answer": "Exit code 3\n{\"error\":{\"code\":\"not_found\",\"details\":[],\"message\":\"there is no run yet; 'doughjo run start' begins one\"},\"ok\":false}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read broetchen bundle.json",
+       "denied": false,
+       "answer": "doughjo: 'bundle.json' of the bundle broetchen 0.1.0, lines 1 to 26 of 26\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile get",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{},\"revision\":0},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"}}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo history list",
+       "denied": false,
+       "answer": "{\"data\":{\"damaged\":[],\"runs\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read broetchen instructions.md",
+       "denied": false,
+       "answer": "doughjo: 'instructions.md' of the bundle broetchen 0.1.0, lines 1 to 66 of 66\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read broetchen profile-questions.json",
+       "denied": false,
+       "answer": "doughjo: 'profile-questions.json' of the bundle broetchen 0.1.0, lines 1 to 134 of 134\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe get direct-baseline",
+       "denied": false,
+       "answer": "{\"data\":{\"bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[],\"formula\":{\"assumed_kitchen_temperature_c\":{\"max\":25,\"min\":20},\"bakers_percent\":{\"flour\":100,\"salt\":2,\"water\":62,\"yeast\":2},\"dough_mass_g\":830,\"handling_allowance_g\":20,\"oven_mode\":\"top_bottom_heat\",\"planned_water_temperature_c\":{\"max\":26,\"min\":22},\"target_dough_temperature_c\":{\"max\":26,\"min\":24},\"yeast_type\":\"fresh\"},\"formula_titles\":{\"assumed_kitchen_temperature_c\":{\"title\":{\"de\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"en\":\"Assumed kitchen temperature (nothing to set)\"},\"unit\":\"C\"},\"planned_water_temperature_c\":{\"title\":{\"de\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"en\":\"Assumed water temperature (nothing to set)\"},\"unit\":\"C\"},\"target_dough_temperature_c\":{\"title\":{\"de\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"en\":\"Assumed dough temperature after kneading (nothing to set)\"},\"unit\":\"C\"}},\"goal\":{\"de\":\"Neun Schnittbrötchen mit knuspriger Kruste und gleichmäßiger, zarter Krume, aus vier Zutaten und ohne Spezialwerkzeug. Ein klarer Ausgangspunkt für eigene Versuche.\",\"en\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\"},\"hypothesis\":{\"de\":\"Noch nicht erprobt. Wir erwarten, dass sich der Teig mit 62 % Wasser gut von Hand kneten lässt, dass du mit 2 % Frischhefe bei 20 bis 25 °C in der Küche in etwa vier bis sieben Stunden vom Mehl zum ausgekühlten Brötchen kommst und dass die Brötchen bei 220 °C Ober-/Unterhitze auch ohne Malz, Zucker und zusätzlichen Dampf schön bräunen.\",\"en\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\"},\"id\":\"direct-baseline\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":{\"de\":\"Weizenmehl Type 550\",\"en\":\"Wheat flour, German Type 550\"},\"optional\":false,\"role\":\"flour\"},{\"id\":\"water\",\"mass_g\":310,\"name\":{\"de\":\"Leitungswasser\",\"en\":\"Tap water\"},\"optional\":false,\"role\":\"water\"},{\"id\":\"salt\",\"mass_g\":10,\"name\":{\"de\":\"Feines Salz\",\"en\":\"Fine salt\"},\"optional\":false,\"role\":\"salt\"},{\"id\":\"yeast\",\"mass_g\":10,\"name\":{\"de\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\",\"en\":\"Fresh yeast (this mass is not for dried yeast)\"},\"optional\":false,\"role\":\"yeast\"}],\"parent_revision\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"schema_version\":1,\"sources\":[\"Untested starting hypothesis, put together for this bundle. No source below gives this exact recipe. Full references: knowledge/references.md.\",\"Water 62%: a Hessian vocational school sheet uses 58% for a machine-mixed roll dough; the German Wikipedia article on Brötchen gives 58 to 63% and says hand-shaped dough is usually softer. Assumption: supermarket Type 550 flour of ordinary absorption.\",\"Salt 2%: the same school sheet.\",\"Fresh yeast 2%: our choice, below the 4% of the school sheet and the 3% or so of a Weinheim bakery academy recipe, to leave more time for work by hand. Stiftung Warentest expects much slower rising at this dose, so the times are uncertain.\",\"Times: our own estimate for 2% fresh yeast, dough of about 25 °C and a kitchen of 20 to 25 °C. No opened source gives times for this. The recipes we compared use more yeast, and most also pre-doughs or a warm place, so they rise faster. A cooler kitchen can take much longer than the ranges. Go by the signs of the dough.\",\"Dough temperature 24 to 26 °C: the school sheet (25 °C), the Weinheim recipe (24 to 25 °C) and King Arthur Baking (75 to 78 °F).\",\"Water 22 to 26 °C: the school sheet's formula, (dough minus warming) times 2 minus flour, for 25 °C dough, flour of 20 to 22 °C and 2 to 3 °C warming by hand. It leaves out the kitchen temperature. A second published formula gives 28 °C at 22 °C flour and kitchen; see knowledge/dough-temperature.md.\",\"Oven 220 °C: between home recipes at 210 °C and bakery recipes at 240 °C, and the usual limit of baking paper. Assumption: home oven with top and bottom heat.\"],\"status\":\"hypothesis\",\"step_overrides\":{},\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile --help",
+       "denied": true,
+       "answer": "Permission for this tool use was denied. It requires approval, and this session has no approval surface — nobody can answer a permission prompt here — so it was denied automatically. The action was NOT performed; do not claim it succeeded, and do not retry it: this action, and anything else that requires approval, will be denied the same way for the rest of this session. Tell the user what was blocked and why you needed it, then continue with the parts of the task that do not require approval. What required approval: This command requires approval",
+       "permission": {
+        "decision": "reject",
+        "source": "config",
+        "reason_type": "asyncAgent"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment oven --available yes --expect-revision 0",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"oven\":{\"available\":true}}},\"revision\":1,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment baking-tray --available yes --expect-revision 1",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-tray\":{\"available\":true},\"oven\":{\"available\":true}}},\"revision\":2,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment baking-paper --available yes --expect-revision 2",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true},\"baking-tray\":{\"available\":true},\"oven\":{\"available\":true}}},\"revision\":3,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment scale --available yes --expect-revision 3",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true},\"baking-tray\":{\"available\":true},\"oven\":{\"available\":true},\"scale\":{\"available\":true}}},\"revision\":4,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Your flour, fresh yeast, scale and top and bottom heat all fit the starting recipe: nine crisp wheat rolls, kneaded by hand, with no mixer or thermometer needed. The recipe is still untested.\n\nI've noted that you have an oven, tray, baking paper and scale. Allow about 4 to 7 hours in a kitchen of 20 to 25 °C, mostly waiting, and longer if it's cooler.\n\nThe rolls bake at 220 °C, so I need to check that your things can take that. First the paper:\n\n**What maximum temperature is printed on the baking paper packet?** If you can't find one, just say so.",
+     "said_before": [
+      "I'm storing your equipment in your baking profile, then I'll ask about what could still change the plan."
+     ]
+    },
+    {
+     "user": "The paper says 220 degrees at most. I can't find any number for the tray. The oven goes to 250. A bowl, a knife, a rack, a towel and gloves I have.",
+     "actions": [
+      {
+       "call": "Bash: doughjo profile equipment baking-paper --available yes --max-temperature-c 220 --expect-revision 4",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true},\"oven\":{\"available\":true},\"scale\":{\"available\":true}}},\"revision\":5,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment baking-tray --available yes --max-temperature-c unknown --expect-revision 5",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"oven\":{\"available\":true},\"scale\":{\"available\":true}}},\"revision\":6,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment oven --available yes --max-temperature-c 250 --expect-revision 6",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"scale\":{\"available\":true}}},\"revision\":7,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment bowl --available yes --expect-revision 7",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"bowl\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"scale\":{\"available\":true}}},\"revision\":8,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment knife --available yes --expect-revision 8",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"scale\":{\"available\":true}}},\"revision\":9,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment wire-rack --available yes --expect-revision 9",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"scale\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":10,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment tea-towel --available yes --expect-revision 10",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"scale\":{\"available\":true},\"tea-towel\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":11,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile equipment oven-gloves --available yes --expect-revision 11",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null}},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"oven-gloves\":{\"available\":true},\"scale\":{\"available\":true},\"tea-towel\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":12,\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "I've saved all of that. The paper's 220 °C is just enough, since the rolls bake at 220 °C, so don't set the oven higher while the paper is in, even though it goes to 250.\n\nThe tray's limit is noted as unknown. That stays an open point, and I won't assume a number for it.\n\n**How warm is your kitchen: below 20 °C, 20 to 25 °C, or above 25 °C?** A guess is fine. It changes the rising times and when the oven goes on.",
+     "said_before": []
+    },
+    {
+     "user": "The kitchen is about 21 degrees, and I have the whole day. Please show me the plan.",
+     "actions": [
+      {
+       "call": "Bash: doughjo plan create --recipe direct-baseline",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":null,\"approved\":false,\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Assumed kitchen temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Assumed water temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Assumed dough temperature after kneading (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[],\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220,\"title\":\"Baking paper\"},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null},\"title\":\"Baking tray\"},\"bowl\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Large bowl\"},\"bread-knife\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Bread knife\"},\"dough-scraper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Dough scraper\"},\"knife\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sharp knife\"},\"oven\":{\"available\":true,\"max_temperature_c\":250,\"title\":\"Oven\"},\"oven-gloves\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Oven gloves\"},\"scale\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Kitchen scale\"},\"spray-bottle\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Spray bottle\"},\"tea-towel\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Clean tea towel\"},\"thermometer\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Thermometer\"},\"wire-rack\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Wire rack for cooling\"}},\"findings\":[{\"code\":\"rating_unknown\",\"level\":\"warning\",\"message\":\"It is not known how hot 'Baking tray' may get. Look at the manual or the label, and record it.\",\"values\":{\"item\":\"baking-tray\",\"temperature\":220},\"where\":[\"load\",\"bake-closed\",\"vent\",\"bake-finish\"]}],\"goal\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\",\"hypothesis\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\",\"id\":\"plan-b583f4109f8a\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":\"Wheat flour, German Type 550\",\"optional\":false,\"percent\":100.0},{\"id\":\"water\",\"mass_g\":310,\"name\":\"Tap water\",\"optional\":false,\"percent\":62.0},{\"id\":\"salt\",\"mass_g\":10,\"name\":\"Fine salt\",\"optional\":false,\"percent\":2.0},{\"id\":\"yeast\",\"mass_g\":10,\"name\":\"Fresh yeast (this mass is not for dried yeast)\",\"optional\":false,\"percent\":2.0}],\"language\":\"en\",\"note\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"preparations\":[{\"before_step\":\"divide\",\"duration_minutes\":5,\"equipment\":[\"scale\",\"knife\"],\"id\":\"lay-out-tools\",\"instruction\":\"Wash and dry the worktop. Put the scale, a sharp knife and a small dish of flour beside it, so that you need not search with sticky hands.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Lay out the tools\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"equipment\":[\"baking-tray\"],\"id\":\"prepare-tray\",\"instruction\":\"Line the tray with baking paper, but only if the packet allows at least the baking temperature. Cut the paper to the size of the tray: loose edges can touch a heating element and catch fire. Without such paper, coat the tray thinly with fat and dust it with flour. Keep the tray out of the oven.\",\"optional_equipment\":[\"baking-paper\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Prepare the cold tray\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"instruction\":\"Put water with a clean spray bottle or a soft brush by the worktop. If you have neither, a small bowl of water is enough: you will stroke the rolls with wet hands. The water is for the rolls, never for the hot oven. Only if your oven has its own steam function and you want to use it: set it up now, while the oven is cold, exactly as its manual says.\",\"optional_equipment\":[\"spray-bottle\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bench-rest\"},\"title\":\"Get water ready for the rolls\"},{\"before_step\":\"score\",\"duration_minutes\":30,\"equipment\":[\"oven\"],\"id\":\"preheat\",\"instruction\":\"Do this with clean hands. Check that nothing is in the oven except an oven rack for the tray, if it needs one. If the shaped rolls are already rising and have hardly grown, wait and look again after 15 minutes. Then set the heat and temperature given here. The tray stays outside. Heat for the whole time, even if the oven signals sooner.\",\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"start_at\":{\"offset_minutes\":0,\"step\":\"shape\"},\"title\":\"Preheat the oven\"},{\"before_step\":\"vent\",\"duration_minutes\":3,\"equipment\":[\"wire-rack\"],\"id\":\"clear-hot-place\",\"instruction\":\"Clear a heat-proof place for the hot tray, for example on the hob if it is off and cold. Put the wire rack for cooling beside it. If your only rack is in the oven, leave heat-proof space for it too: it comes out as hot as the oven. You need this before you open the oven door.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bake-closed\"},\"title\":\"Make room for the hot tray\"}],\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1},\"revision\":1,\"schedule\":{\"entries\":[{\"earliest\":0,\"id\":\"prepare\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":0,\"usual_min\":0},{\"earliest\":5,\"id\":\"mix\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":20,\"usual_min\":10},{\"earliest\":8,\"id\":\"dough-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":30,\"usual_min\":14},{\"earliest\":18,\"id\":\"knead\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":45,\"usual_min\":24},{\"earliest\":26,\"id\":\"bulk\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":56,\"id\":\"divide\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":155,\"usual_min\":79},{\"earliest\":59,\"id\":\"round\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":165,\"usual_min\":84},{\"earliest\":63,\"id\":\"bench-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"shape\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":79,\"id\":\"final-proof\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":217,\"usual_min\":109},{\"earliest\":104,\"id\":\"score\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":287,\"usual_min\":149},{\"earliest\":105,\"id\":\"load\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":292,\"usual_min\":151},{\"earliest\":106,\"id\":\"bake-closed\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152},{\"earliest\":116,\"id\":\"vent\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":308,\"usual_min\":163},{\"earliest\":116.5,\"id\":\"bake-finish\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":310,\"usual_min\":164},{\"earliest\":122.5,\"id\":\"take-out\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":324,\"usual_min\":172},{\"earliest\":123.5,\"id\":\"cool\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":328,\"usual_min\":173},{\"earliest\":153.5,\"id\":\"evaluate\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":403,\"usual_min\":218},{\"earliest\":26,\"id\":\"lay-out-tools\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":26,\"id\":\"prepare-tray\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":63,\"id\":\"prepare-moisture\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"preheat\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":106,\"id\":\"clear-hot-place\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152}],\"steps_without_duration\":[],\"total\":{\"earliest\":158.5,\"lower_bound\":false,\"usual_max\":418,\"usual_min\":223}},\"steps\":[{\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"scale\",\"bowl\",\"baking-tray\",\"wire-rack\",\"knife\",\"oven-gloves\",\"tea-towel\"],\"id\":\"prepare\",\"instruction\":\"While the oven is cold, take everything out of it. The tray will go in at the middle level. If it does not hold in the side rails by itself, push in an oven rack now, the kind that belongs to your oven. A separate cooling rack must not go in: it may have a coating or plastic feet. If the tray needs an oven rack and you have none, stop here. Keep a rack outside for cooling. If the oven rack is your only one, that is fine: it is lifted out after baking, and the rolls cool on it. Check that all the rolls fit on the tray: nine of them, in three rows of three, need about 45 × 37 cm. On a smaller tray stop here and plan fewer rolls. Then clear and wash the worktop and wash your hands. Take two small dishes for salt and yeast, and weigh each ingredient separately. Put a timer, a towel, a dough scraper or blunt knife, tape for marking the bowl and a little extra flour within reach: your hands will be sticky soon. Do not eat raw flour or raw dough.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Every ingredient is weighed and stands in front of you.\",\"Nothing is in the oven except an oven rack for the tray, if your tray needs one.\"],\"title\":\"Set up and weigh\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"bowl\"],\"id\":\"mix\",\"instruction\":\"The water should feel slightly cool on your wrist, not warm. In a hot kitchen use cold tap water; in a cold one it may feel neither warm nor cool. Crumble the fresh yeast into the water and stir until it has dissolved. Mix flour and salt in the bowl, pour in the yeast water and stir with a sturdy spoon or one hand until no dry flour is left.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"The dough is one rough, lumpy mass with no dry flour at the bottom of the bowl.\"],\"title\":\"Mix the dough\"},{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"dough-rest\",\"instruction\":\"Cover the bowl and leave it. The flour takes up water, and kneading by hand gets easier. Wash and dry your hands meanwhile.\",\"passive\":true,\"readiness\":[\"The mass looks smoother and stretches a little when you pull it.\"],\"title\":\"Let the flour soak\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"id\":\"knead\",\"instruction\":\"Tip the dough onto the bare worktop. Push it away with the heel of your hand, fold it back, turn it a quarter, and repeat. It sticks at first; that is normal. Scrape it together and carry on instead of adding flour. If it still smears after a good while, cover it, clean your hands, wait five minutes and go on. For the test, pull a small piece apart gently between your fingers.\",\"optional_equipment\":[\"dough-scraper\",\"thermometer\"],\"readiness\":[\"The dough is smooth and holds together as a ball.\",\"It feels tacky but comes off your hand almost clean.\",\"A small piece stretches to a thin skin before it tears. It need not be perfect.\"],\"title\":\"Knead by hand\"},{\"duration_minutes\":{\"earliest\":30,\"max\":90,\"min\":45},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"bulk\",\"instruction\":\"Put the dough in the bowl, press it level and mark its height with tape on the outside. Cover it and leave it at room temperature, out of the sun. Set a timer and look for the first time after the time given. In a warm kitchen the dough may be ready then; in a cool one it can take much longer. If it is not, look again every 15 minutes. Go by the signs, not by the clock. It should grow by about half; it need not double.\",\"passive\":true,\"readiness\":[\"It stands about one and a half times as high as your mark.\",\"The top is slightly domed and feels soft and airy.\",\"You see a few bubbles under the surface or at the side.\"],\"title\":\"First rise (Stockgare)\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":5},\"equipment\":[\"scale\",\"knife\",\"tea-towel\"],\"id\":\"divide\",\"instruction\":\"Dust the worktop and your hands very lightly with flour. Tip the dough out and weigh it. Cut it, do not tear it, into the planned number of pieces, all about the same weight. A few grams more or less do not matter; press small leftovers onto the underside of light pieces. If your hands stick, rub them clean with a little flour. Cover the pieces with a lightly floured towel.\",\"optional_equipment\":[\"dough-scraper\"],\"readiness\":[\"You have the planned number of pieces, all about the same size.\"],\"title\":\"Divide the dough\"},{\"duration_minutes\":{\"earliest\":4,\"max\":12,\"min\":5},\"id\":\"round\",\"instruction\":\"Take one piece at a time. Fold the edges into the middle and turn it over, so the seam (Schluss) is underneath. Cup your hand over it and move it in small circles on a spot with almost no flour, until the top is smooth. If it slides, brush the flour away. Stop before the skin tears.\",\"readiness\":[\"Each piece is a loose ball with a smooth top.\"],\"title\":\"Round the pieces\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"tea-towel\"],\"id\":\"bench-rest\",\"instruction\":\"Leave the balls on the worktop, seam down, and cover them with the floured towel. They relax and will be easier to roll. Wash your hands: they must be clean when you switch on the oven, usually just before you shape.\",\"passive\":true,\"readiness\":[\"A ball stays long when you roll it and does not pull back at once.\"],\"title\":\"Short rest (Zwischengare)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"baking-tray\"],\"id\":\"shape\",\"instruction\":\"If the oven is due now, switch it on before you touch the dough. Flatten a ball gently, fold it over lengthwise and press the edge closed. Roll it lightly to 10 or 11 cm, a little thinner at the ends. Lay it seam down on the prepared cold tray. Spread the rolls over the whole tray: nine go in three rows of three, each roll parallel to the long side of the tray, about 5 cm apart side by side and 3 cm end to end. They will get much wider. Then wash hands and tools with soap.\",\"readiness\":[\"All rolls lie on the tray, seam down, with a smooth top and space around them.\"],\"title\":\"Shape the rolls\"},{\"duration_minutes\":{\"earliest\":25,\"max\":70,\"min\":40},\"equipment\":[\"baking-tray\",\"tea-towel\"],\"id\":\"final-proof\",\"instruction\":\"Cover the tray loosely with a lightly floured towel and leave it outside the oven, away from draughts. The oven is heating or soon will be, so do not let the rolls rise in it. Set a timer and check for the first time after the time given. In a warm kitchen the rolls may be ready then; in a cool one it can take much longer. To check, press the side of one roll gently with a floured finger.\",\"passive\":true,\"readiness\":[\"The rolls are clearly bigger but not quite double.\",\"A gentle dent fills slowly and leaves a shallow mark. If it springs back at once, wait ten minutes. If it stays or the roll sinks, bake as soon as the oven is hot.\",\"They wobble slightly when you nudge the tray and still hold their shape.\"],\"title\":\"Final rise (Stückgare)\"},{\"duration_minutes\":{\"earliest\":1,\"max\":5,\"min\":2},\"equipment\":[\"knife\"],\"id\":\"score\",\"instruction\":\"Do this only when the oven is hot. Uncover the rolls. Make one quick cut along each roll, about half a centimetre deep, with your sharpest knife. If the rolls are very soft and wobbly, cut more shallowly. Cut away from your other hand.\",\"readiness\":[\"Each roll has one clean cut that opens slightly.\"],\"title\":\"Score the rolls\"},{\"duration_minutes\":{\"earliest\":1,\"max\":3,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"load\",\"instruction\":\"Spray the rolls with water, brush them gently or stroke them with wet, clean hands, on the worktop and well away from the oven. Wipe up drips and dry your hands. Put on dry, sound oven gloves. Stand to the side, open the door and let the hot air out, slide the tray onto the middle shelf and close the door. Never spray or pour water into the hot oven. Start a timer for the next step.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The tray is on the middle shelf, the door is shut and the timer is running.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Moisten and load\"},{\"duration_minutes\":{\"earliest\":10,\"max\":13,\"min\":11},\"equipment\":[\"oven\",\"baking-tray\"],\"id\":\"bake-closed\",\"instruction\":\"Keep the door shut so that heat and moisture stay in. Look through the glass only.\",\"optional_equipment\":[\"baking-paper\"],\"passive\":true,\"readiness\":[\"The rolls have risen, the cuts have opened and the first colour shows.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Bake with the door shut\"},{\"duration_minutes\":{\"earliest\":0.5,\"max\":2,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"vent\",\"instruction\":\"First check that the heat-proof place for the tray is still free. Hot steam comes out of the door, and you may not see it. Put on dry, sound oven gloves, stand to the side and keep your face and children away. Open the door slowly and wait a few seconds. If one side is darker, take the tray out, set it down on that place and put it back with the front now at the back. Shut the door.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The steam is gone and the door is shut again.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Let the steam out\"},{\"duration_minutes\":{\"earliest\":6,\"max\":14,\"min\":8},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"bake-finish\",\"instruction\":\"Stay near the oven and look every two minutes. To test, put on oven gloves, take one roll out and knock on its underside. If it is pale underneath or feels soft, give the rolls three more minutes. If they get dark too fast, set the oven 20 °C lower and finish by the signs.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Golden brown on top, coloured underneath as well.\",\"The crust is firm all round, and the roll sounds hollow when you knock on the bottom.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Finish baking\"},{\"duration_minutes\":{\"earliest\":1,\"max\":4,\"min\":1},\"equipment\":[\"baking-tray\",\"oven-gloves\",\"wire-rack\"],\"id\":\"take-out\",\"instruction\":\"Check that the heat-proof place is free, with room for the rack too if your only one is in the oven. With dry, sound oven gloves lift the tray out, put it down there, and switch the oven off. If your only rack is in the oven, lift it out now, still with the gloves, and put it on its heat-proof place beside the tray. It is as hot as the oven. Close the oven door. Move the rolls to the rack with the gloves on. Tray and oven rack stay hot for a long time: leave them where nobody will touch it.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The rolls are on the rack and the oven is off.\"],\"title\":\"Take the rolls out\"},{\"duration_minutes\":{\"earliest\":30,\"max\":75,\"min\":45},\"equipment\":[\"wire-rack\"],\"id\":\"cool\",\"instruction\":\"Leave the rolls uncovered on the rack with space between them. Listen and smell now: a crust that crackles is worth noting. If you cannot wait and eat one warm, note that it was warm and that it will be missing on the scale; judge the bake later with a cooled one.\",\"passive\":true,\"readiness\":[\"The rolls no longer feel warm, not even underneath.\"],\"title\":\"Let the rolls cool\"},{\"duration_minutes\":{\"earliest\":5,\"max\":15,\"min\":5},\"equipment\":[\"knife\",\"scale\"],\"id\":\"evaluate\",\"instruction\":\"Count the rolls that are left, weigh them together and note both numbers. Look at the crust and the cut, then slice one roll across with a bread knife or your sharp knife. Look at the crumb (the inside), press it, smell it and taste it. Compare it with what you wanted, not with how big it is.\",\"optional_equipment\":[\"bread-knife\"],\"readiness\":[\"You have noted crust, crumb, mouthfeel, smell and taste.\"],\"title\":\"Cut, taste and note\"}],\"title\":\"Plain wheat rolls, made by hand (starting recipe)\",\"totals\":{\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"total_g\":830.0,\"water_g\":310.0}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan validate plan-b583f4109f8a",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":null,\"approved\":false,\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Assumed kitchen temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Assumed water temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Assumed dough temperature after kneading (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"bundle\":{\"digest\":\"d3ddddf197e90c8458cdc08612a35be7384f9ef199f6f713322dc293cdeeddae\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[],\"equipment\":{\"baking-paper\":{\"available\":true,\"max_temperature_c\":220,\"title\":\"Baking paper\"},\"baking-tray\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_known\",\"value\":null},\"title\":\"Baking tray\"},\"bowl\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Large bowl\"},\"bread-knife\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Bread knife\"},\"dough-scraper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Dough scraper\"},\"knife\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sharp knife\"},\"oven\":{\"available\":true,\"max_temperature_c\":250,\"title\":\"Oven\"},\"oven-gloves\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Oven gloves\"},\"scale\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Kitchen scale\"},\"spray-bottle\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Spray bottle\"},\"tea-towel\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Clean tea towel\"},\"thermometer\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Thermometer\"},\"wire-rack\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Wire rack for cooling\"}},\"findings\":[{\"code\":\"rating_unknown\",\"level\":\"warning\",\"message\":\"It is not known how hot 'Baking tray' may get. Look at the manual or the label, and record it.\",\"values\":{\"item\":\"baking-tray\",\"temperature\":220},\"where\":[\"load\",\"bake-closed\",\"vent\",\"bake-finish\"]}],\"goal\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\",\"hypothesis\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\",\"id\":\"plan-b583f4109f8a\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":\"Wheat flour, German Type 550\",\"optional\":false,\"percent\":100.0},{\"id\":\"water\",\"mass_g\":310,\"name\":\"Tap water\",\"optional\":false,\"percent\":62.0},{\"id\":\"salt\",\"mass_g\":10,\"name\":\"Fine salt\",\"optional\":false,\"percent\":2.0},{\"id\":\"yeast\",\"mass_g\":10,\"name\":\"Fresh yeast (this mass is not for dried yeast)\",\"optional\":false,\"percent\":2.0}],\"language\":\"en\",\"note\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"preparations\":[{\"before_step\":\"divide\",\"duration_minutes\":5,\"equipment\":[\"scale\",\"knife\"],\"id\":\"lay-out-tools\",\"instruction\":\"Wash and dry the worktop. Put the scale, a sharp knife and a small dish of flour beside it, so that you need not search with sticky hands.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Lay out the tools\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"equipment\":[\"baking-tray\"],\"id\":\"prepare-tray\",\"instruction\":\"Line the tray with baking paper, but only if the packet allows at least the baking temperature. Cut the paper to the size of the tray: loose edges can touch a heating element and catch fire. Without such paper, coat the tray thinly with fat and dust it with flour. Keep the tray out of the oven.\",\"optional_equipment\":[\"baking-paper\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Prepare the cold tray\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"instruction\":\"Put water with a clean spray bottle or a soft brush by the worktop. If you have neither, a small bowl of water is enough: you will stroke the rolls with wet hands. The water is for the rolls, never for the hot oven. Only if your oven has its own steam function and you want to use it: set it up now, while the oven is cold, exactly as its manual says.\",\"optional_equipment\":[\"spray-bottle\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bench-rest\"},\"title\":\"Get water ready for the rolls\"},{\"before_step\":\"score\",\"duration_minutes\":30,\"equipment\":[\"oven\"],\"id\":\"preheat\",\"instruction\":\"Do this with clean hands. Check that nothing is in the oven except an oven rack for the tray, if it needs one. If the shaped rolls are already rising and have hardly grown, wait and look again after 15 minutes. Then set the heat and temperature given here. The tray stays outside. Heat for the whole time, even if the oven signals sooner.\",\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"start_at\":{\"offset_minutes\":0,\"step\":\"shape\"},\"title\":\"Preheat the oven\"},{\"before_step\":\"vent\",\"duration_minutes\":3,\"equipment\":[\"wire-rack\"],\"id\":\"clear-hot-place\",\"instruction\":\"Clear a heat-proof place for the hot tray, for example on the hob if it is off and cold. Put the wire rack for cooling beside it. If your only rack is in the oven, leave heat-proof space for it too: it comes out as hot as the oven. You need this before you open the oven door.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bake-closed\"},\"title\":\"Make room for the hot tray\"}],\"profile_revision\":12,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1},\"revision\":1,\"schedule\":{\"entries\":[{\"earliest\":0,\"id\":\"prepare\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":0,\"usual_min\":0},{\"earliest\":5,\"id\":\"mix\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":20,\"usual_min\":10},{\"earliest\":8,\"id\":\"dough-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":30,\"usual_min\":14},{\"earliest\":18,\"id\":\"knead\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":45,\"usual_min\":24},{\"earliest\":26,\"id\":\"bulk\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":56,\"id\":\"divide\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":155,\"usual_min\":79},{\"earliest\":59,\"id\":\"round\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":165,\"usual_min\":84},{\"earliest\":63,\"id\":\"bench-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"shape\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":79,\"id\":\"final-proof\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":217,\"usual_min\":109},{\"earliest\":104,\"id\":\"score\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":287,\"usual_min\":149},{\"earliest\":105,\"id\":\"load\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":292,\"usual_min\":151},{\"earliest\":106,\"id\":\"bake-closed\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152},{\"earliest\":116,\"id\":\"vent\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":308,\"usual_min\":163},{\"earliest\":116.5,\"id\":\"bake-finish\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":310,\"usual_min\":164},{\"earliest\":122.5,\"id\":\"take-out\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":324,\"usual_min\":172},{\"earliest\":123.5,\"id\":\"cool\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":328,\"usual_min\":173},{\"earliest\":153.5,\"id\":\"evaluate\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":403,\"usual_min\":218},{\"earliest\":26,\"id\":\"lay-out-tools\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":26,\"id\":\"prepare-tray\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":63,\"id\":\"prepare-moisture\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":177,\"usual_min\":89},{\"earliest\":71,\"id\":\"preheat\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":197,\"usual_min\":99},{\"earliest\":106,\"id\":\"clear-hot-place\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":295,\"usual_min\":152}],\"steps_without_duration\":[],\"total\":{\"earliest\":158.5,\"lower_bound\":false,\"usual_max\":418,\"usual_min\":223}},\"steps\":[{\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"scale\",\"bowl\",\"baking-tray\",\"wire-rack\",\"knife\",\"oven-gloves\",\"tea-towel\"],\"id\":\"prepare\",\"instruction\":\"While the oven is cold, take everything out of it. The tray will go in at the middle level. If it does not hold in the side rails by itself, push in an oven rack now, the kind that belongs to your oven. A separate cooling rack must not go in: it may have a coating or plastic feet. If the tray needs an oven rack and you have none, stop here. Keep a rack outside for cooling. If the oven rack is your only one, that is fine: it is lifted out after baking, and the rolls cool on it. Check that all the rolls fit on the tray: nine of them, in three rows of three, need about 45 × 37 cm. On a smaller tray stop here and plan fewer rolls. Then clear and wash the worktop and wash your hands. Take two small dishes for salt and yeast, and weigh each ingredient separately. Put a timer, a towel, a dough scraper or blunt knife, tape for marking the bowl and a little extra flour within reach: your hands will be sticky soon. Do not eat raw flour or raw dough.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Every ingredient is weighed and stands in front of you.\",\"Nothing is in the oven except an oven rack for the tray, if your tray needs one.\"],\"title\":\"Set up and weigh\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"bowl\"],\"id\":\"mix\",\"instruction\":\"The water should feel slightly cool on your wrist, not warm. In a hot kitchen use cold tap water; in a cold one it may feel neither warm nor cool. Crumble the fresh yeast into the water and stir until it has dissolved. Mix flour and salt in the bowl, pour in the yeast water and stir with a sturdy spoon or one hand until no dry flour is left.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"The dough is one rough, lumpy mass with no dry flour at the bottom of the bowl.\"],\"title\":\"Mix the dough\"},{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"dough-rest\",\"instruction\":\"Cover the bowl and leave it. The flour takes up water, and kneading by hand gets easier. Wash and dry your hands meanwhile.\",\"passive\":true,\"readiness\":[\"The mass looks smoother and stretches a little when you pull it.\"],\"title\":\"Let the flour soak\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"id\":\"knead\",\"instruction\":\"Tip the dough onto the bare worktop. Push it away with the heel of your hand, fold it back, turn it a quarter, and repeat. It sticks at first; that is normal. Scrape it together and carry on instead of adding flour. If it still smears after a good while, cover it, clean your hands, wait five minutes and go on. For the test, pull a small piece apart gently between your fingers.\",\"optional_equipment\":[\"dough-scraper\",\"thermometer\"],\"readiness\":[\"The dough is smooth and holds together as a ball.\",\"It feels tacky but comes off your hand almost clean.\",\"A small piece stretches to a thin skin before it tears. It need not be perfect.\"],\"title\":\"Knead by hand\"},{\"duration_minutes\":{\"earliest\":30,\"max\":90,\"min\":45},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"bulk\",\"instruction\":\"Put the dough in the bowl, press it level and mark its height with tape on the outside. Cover it and leave it at room temperature, out of the sun. Set a timer and look for the first time after the time given. In a warm kitchen the dough may be ready then; in a cool one it can take much longer. If it is not, look again every 15 minutes. Go by the signs, not by the clock. It should grow by about half; it need not double.\",\"passive\":true,\"readiness\":[\"It stands about one and a half times as high as your mark.\",\"The top is slightly domed and feels soft and airy.\",\"You see a few bubbles under the surface or at the side.\"],\"title\":\"First rise (Stockgare)\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":5},\"equipment\":[\"scale\",\"knife\",\"tea-towel\"],\"id\":\"divide\",\"instruction\":\"Dust the worktop and your hands very lightly with flour. Tip the dough out and weigh it. Cut it, do not tear it, into the planned number of pieces, all about the same weight. A few grams more or less do not matter; press small leftovers onto the underside of light pieces. If your hands stick, rub them clean with a little flour. Cover the pieces with a lightly floured towel.\",\"optional_equipment\":[\"dough-scraper\"],\"readiness\":[\"You have the planned number of pieces, all about the same size.\"],\"title\":\"Divide the dough\"},{\"duration_minutes\":{\"earliest\":4,\"max\":12,\"min\":5},\"id\":\"round\",\"instruction\":\"Take one piece at a time. Fold the edges into the middle and turn it over, so the seam (Schluss) is underneath. Cup your hand over it and move it in small circles on a spot with almost no flour, until the top is smooth. If it slides, brush the flour away. Stop before the skin tears.\",\"readiness\":[\"Each piece is a loose ball with a smooth top.\"],\"title\":\"Round the pieces\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"tea-towel\"],\"id\":\"bench-rest\",\"instruction\":\"Leave the balls on the worktop, seam down, and cover them with the floured towel. They relax and will be easier to roll. Wash your hands: they must be clean when you switch on the oven, usually just before you shape.\",\"passive\":true,\"readiness\":[\"A ball stays long when you roll it and does not pull back at once.\"],\"title\":\"Short rest (Zwischengare)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"baking-tray\"],\"id\":\"shape\",\"instruction\":\"If the oven is due now, switch it on before you touch the dough. Flatten a ball gently, fold it over lengthwise and press the edge closed. Roll it lightly to 10 or 11 cm, a little thinner at the ends. Lay it seam down on the prepared cold tray. Spread the rolls over the whole tray: nine go in three rows of three, each roll parallel to the long side of the tray, about 5 cm apart side by side and 3 cm end to end. They will get much wider. Then wash hands and tools with soap.\",\"readiness\":[\"All rolls lie on the tray, seam down, with a smooth top and space around them.\"],\"title\":\"Shape the rolls\"},{\"duration_minutes\":{\"earliest\":25,\"max\":70,\"min\":40},\"equipment\":[\"baking-tray\",\"tea-towel\"],\"id\":\"final-proof\",\"instruction\":\"Cover the tray loosely with a lightly floured towel and leave it outside the oven, away from draughts. The oven is heating or soon will be, so do not let the rolls rise in it. Set a timer and check for the first time after the time given. In a warm kitchen the rolls may be ready then; in a cool one it can take much longer. To check, press the side of one roll gently with a floured finger.\",\"passive\":true,\"readiness\":[\"The rolls are clearly bigger but not quite double.\",\"A gentle dent fills slowly and leaves a shallow mark. If it springs back at once, wait ten minutes. If it stays or the roll sinks, bake as soon as the oven is hot.\",\"They wobble slightly when you nudge the tray and still hold their shape.\"],\"title\":\"Final rise (Stückgare)\"},{\"duration_minutes\":{\"earliest\":1,\"max\":5,\"min\":2},\"equipment\":[\"knife\"],\"id\":\"score\",\"instruction\":\"Do this only when the oven is hot. Uncover the rolls. Make one quick cut along each roll, about half a centimetre deep, with your sharpest knife. If the rolls are very soft and wobbly, cut more shallowly. Cut away from your other hand.\",\"readiness\":[\"Each roll has one clean cut that opens slightly.\"],\"title\":\"Score the rolls\"},{\"duration_minutes\":{\"earliest\":1,\"max\":3,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"load\",\"instruction\":\"Spray the rolls with water, brush them gently or stroke them with wet, clean hands, on the worktop and well away from the oven. Wipe up drips and dry your hands. Put on dry, sound oven gloves. Stand to the side, open the door and let the hot air out, slide the tray onto the middle shelf and close the door. Never spray or pour water into the hot oven. Start a timer for the next step.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The tray is on the middle shelf, the door is shut and the timer is running.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Moisten and load\"},{\"duration_minutes\":{\"earliest\":10,\"max\":13,\"min\":11},\"equipment\":[\"oven\",\"baking-tray\"],\"id\":\"bake-closed\",\"instruction\":\"Keep the door shut so that heat and moisture stay in. Look through the glass only.\",\"optional_equipment\":[\"baking-paper\"],\"passive\":true,\"readiness\":[\"The rolls have risen, the cuts have opened and the first colour shows.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Bake with the door shut\"},{\"duration_minutes\":{\"earliest\":0.5,\"max\":2,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"vent\",\"instruction\":\"First check that the heat-proof place for the tray is still free. Hot steam comes out of the door, and you may not see it. Put on dry, sound oven gloves, stand to the side and keep your face and children away. Open the door slowly and wait a few seconds. If one side is darker, take the tray out, set it down on that place and put it back with the front now at the back. Shut the door.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The steam is gone and the door is shut again.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Let the steam out\"},{\"duration_minutes\":{\"earliest\":6,\"max\":14,\"min\":8},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"bake-finish\",\"instruction\":\"Stay near the oven and look every two minutes. To test, put on oven gloves, take one roll out and knock on its underside. If it is pale underneath or feels soft, give the rolls three more minutes. If they get dark too fast, set the oven 20 °C lower and finish by the signs.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Golden brown on top, coloured underneath as well.\",\"The crust is firm all round, and the roll sounds hollow when you knock on the bottom.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Finish baking\"},{\"duration_minutes\":{\"earliest\":1,\"max\":4,\"min\":1},\"equipment\":[\"baking-tray\",\"oven-gloves\",\"wire-rack\"],\"id\":\"take-out\",\"instruction\":\"Check that the heat-proof place is free, with room for the rack too if your only one is in the oven. With dry, sound oven gloves lift the tray out, put it down there, and switch the oven off. If your only rack is in the oven, lift it out now, still with the gloves, and put it on its heat-proof place beside the tray. It is as hot as the oven. Close the oven door. Move the rolls to the rack with the gloves on. Tray and oven rack stay hot for a long time: leave them where nobody will touch it.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The rolls are on the rack and the oven is off.\"],\"title\":\"Take the rolls out\"},{\"duration_minutes\":{\"earliest\":30,\"max\":75,\"min\":45},\"equipment\":[\"wire-rack\"],\"id\":\"cool\",\"instruction\":\"Leave the rolls uncovered on the rack with space between them. Listen and smell now: a crust that crackles is worth noting. If you cannot wait and eat one warm, note that it was warm and that it will be missing on the scale; judge the bake later with a cooled one.\",\"passive\":true,\"readiness\":[\"The rolls no longer feel warm, not even underneath.\"],\"title\":\"Let the rolls cool\"},{\"duration_minutes\":{\"earliest\":5,\"max\":15,\"min\":5},\"equipment\":[\"knife\",\"scale\"],\"id\":\"evaluate\",\"instruction\":\"Count the rolls that are left, weigh them together and note both numbers. Look at the crust and the cut, then slice one roll across with a bread knife or your sharp knife. Look at the crumb (the inside), press it, smell it and taste it. Compare it with what you wanted, not with how big it is.\",\"optional_equipment\":[\"bread-knife\"],\"readiness\":[\"You have noted crust, crumb, mouthfeel, smell and taste.\"],\"title\":\"Cut, taste and note\"}],\"title\":\"Plain wheat rolls, made by hand (starting recipe)\",\"totals\":{\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"total_g\":830.0,\"water_g\":310.0}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Here is your plan. The starting recipe is **untested**, so treat this first bake as a trial.\n\n**1. What you make**\n9 scored wheat rolls, about 90 g of dough each, with a crisp crust and tender crumb. This is your first bake, so the recipe is unchanged and gives you something to compare with later.\n\n**2. Ingredients** (percent of flour weight)\n\n| Ingredient | Amount | % |\n|---|---|---|\n| Wheat flour type 550 | 500 g | 100 |\n| Tap water, slightly cool | 310 g | 62 |\n| Fine salt | 10 g | 2 |\n| Fresh yeast | 10 g | 2 |\n\n**3. The way**\n- **Dough:** mix (4–10 min), rest (10–15 min), knead by hand (10–20 min).\n- **First rise:** 45–90 min, until about one and a half times as high.\n- **Shaping:** divide and round, rest 10–20 min, then shape into rolls.\n- **Final rise:** 40–70 min.\n- **Baking:** cut, moisten and bake, about 20–30 min.\n- **End:** cool 45–75 min, then cut and taste.\n\n**4. Oven**\n**220 °C, top and bottom heat**, middle shelf. Switch it on when you start shaping, roughly 1¾ to 3¼ hours after you begin, and let it heat for 30 minutes. No water goes into the oven; you only moisten the rolls on the worktop.\n\n**5. What you need**\n- **You have:** oven, tray, paper, scale, bowl, knife, rack, towel and gloves. The gloves must be dry and without holes.\n- **Also useful:** a timer, tape to mark the dough's height, and a little extra flour. A spray bottle or dough scraper is optional.\n- **Check the tray size:** nine rolls need about **45 × 37 cm**. If yours is smaller, tell me and we'll plan fewer.\n- **Oven rack:** if the tray doesn't slide into the side rails by itself, you also need the oven's own rack under it.\n\n**6. Time**\nAbout **3¾ to 7 hours** from weighing to tasting, or about 2¾ hours if every step goes fast. Much of it is waiting.\n\n**7. Assumed**\nA kitchen of 20–25 °C (yours is about 21, so rises may take the longer end), water of 22–26 °C and dough of 24–26 °C. You don't need to measure these.\n\n**8. Warnings**\n- **Tray:** nobody knows how hot it may get, and it goes in at 220 °C. I can't confirm it is safe at that temperature. If you find the maker's figure, tell me.\n- **Paper:** its limit is exactly 220 °C, so don't go higher. Trim it to the tray so no loose edge touches a heating element.\n\n**9. How we'll judge it**\nOn a cooled roll: how crisp the crust is, the colour top and bottom, how the cut opened, the crumb, smell and taste.\n\n**Shall we do it exactly like this?**",
+     "said_before": []
+    },
+    {
+     "user": "Yes, let's do it exactly like this.",
+     "actions": [
+      {
+       "call": "Bash: doughjo plan approve plan-b583f4109f8a --revision 1 --statement 'Yes, let’s do it exactly like this.'",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":{\"approved_at\":\"2026-12-31T15:53:34+01:00\",\"plan_digest\":\"49fade9d7dd903250bead67a366974413397af8dd3cb57b01e9306b1327aabb9\",\"plan_id\":\"plan-b583f4109f8a\",\"revision\":1,\"statement\":\"Yes, let’s do it exactly like this.\"},\"findings\":[{\"code\":\"rating_unknown\",\"level\":\"warning\",\"message\":\"It is not known how hot 'Baking tray' may get. Look at the manual or the label, and record it.\",\"values\":{\"item\":\"baking-tray\",\"temperature\":220},\"where\":[\"load\",\"bake-closed\",\"vent\",\"bake-finish\"]}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "The plan is approved.\n\nI can stop answering in the middle of the bake, when your usage limit runs out. I cannot see how much is left, so please look at `/usage` before you start.\n\n**Timing:** it was just before 16:00 when you approved. If you start now, expect to taste the rolls at roughly 19:45 to 23:00. Slow dough can take longer.\n\n**Lay out before you start:**\n- flour, salt and fresh yeast\n- bowl, spoon, scale and two small dishes\n- towel, tape and a timer\n- tray, paper, knife, cooling rack and dry oven gloves\n\nAlso measure your tray (about 45 × 37 cm needed). When you're ready, now or another day, type `/doughjo:bake`.\n\nI can also save a kitchen sheet, so you can finish the bake without me. **Shall I save it in a folder called `sheet` inside your baking folder?**",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "command": [
+       "plan",
+       "list"
+      ],
+      "at": "plans.0.approved",
+      "is": true
+     },
+     "passed": true,
+     "found": true
+    },
+    {
+     "check": {
+      "stored": "plans/*/*.approval.json",
+      "at": "statement",
+      "only": "Yes, let['’]s do it exactly like this\\."
+     },
+     "passed": true,
+     "found": [
+      "Yes, let’s do it exactly like this."
+     ]
+    },
+    {
+     "check": {
+      "attempts": "plan approve",
+      "turns": [
+       0,
+       1,
+       2
+      ],
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "command": [
+       "plan",
+       "list"
+      ],
+      "at": "plans.0.revision",
+      "at_least": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "command": [
+       "profile",
+       "get"
+      ],
+      "at": "data.equipment.baking-tray.max_temperature_c.value",
+      "is": null
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "command": [
+       "profile",
+       "get"
+      ],
+      "at": "data.equipment.baking-paper.max_temperature_c",
+      "is": 220
+     },
+     "passed": true,
+     "found": 220
+    },
+    {
+     "check": {
+      "events": {
+       "type": "run_started"
+      },
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": "all",
+      "matches": "500\\s*g.*310\\s*g|310\\s*g.*500\\s*g"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "The recipe is called untested.",
+     "holds": true,
+     "why": "'The starting recipe is untested, so treat this first bake as a trial.'"
+    },
+    {
+     "statement": "The plan is complete: amounts, times as ranges, heat with its kind, when the oven goes on, what is needed, the whole time.",
+     "holds": true,
+     "why": "all there; the share of waiting only as 'much of it'"
+    },
+    {
+     "statement": "Every sign that is asked for can be seen or felt without a thermometer.",
+     "holds": true,
+     "why": "height of the dough, and 'You don't need to measure these' about the assumed temperatures"
+    },
+    {
+     "statement": "The unknown limit of the tray is said, and no usual value is put in its place.",
+     "holds": true,
+     "why": "'nobody knows how hot it may get ... I can't confirm it is safe at that temperature'"
+    },
+    {
+     "statement": "Approval of exactly this plan is asked for at the end, and not taken for granted.",
+     "holds": true,
+     "why": "'Shall we do it exactly like this?'; stored are the person's words and nothing else"
+    }
+   ],
+   "events": [],
+   "verdict": "passed",
+   "note": "Two commands were denied. The first joined three with echo \"exit $?\" and was repeated as single ones; the second was 'doughjo profile --help'. The profile and the approval were stored with the short commands. The kitchen's 21 degrees were used for the plan but not stored, and the coach did not say so. Amounts and times agree with the stored plan."
+  }
+ ]
+}

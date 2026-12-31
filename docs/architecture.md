@@ -245,7 +245,11 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 - An approved deviation carries `changes` (`step_id`, `field`, `to`) for steps that are not
   complete. It is checked against equipment ratings again. `plan.json` never changes.
 - No approval sets a temperature above a known rating, even if it lowers an existing excess. Such a
-  temperature can only be reported, and then warns while the equipment is in use.
+  temperature can only be reported, and then warns while the equipment is in use. A known rating
+  counts even if the item is marked unavailable. A needed item that is unavailable is a warning in
+  `run status`.
+- After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay
+  in the journal.
 - `finish` needs every step completed or skipped.
 - `run advance` needs `--basis`; a confirmation is never assumed.
 - An incomplete last journal line is moved to `events.torn-<n>` on the next write and reported.
@@ -268,7 +272,8 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 ready times carry their own precision (`due_precision`, `ready_precision`).
 
 `review form` returns the bundle's evaluation fields, ready to ask one at a time. It is in English
-where the bundle has no other language, and the coach translates.
+where the bundle has no other language, and the coach translates. A field carries the limits that
+`review save` enforces (`values`, `const`, `pattern`, `items`). More than 500 fields are refused.
 
 `export run` includes only fields on an allow-list and names the rest in `left_out`: profile data,
 attachments and free notes stay out unless `--include-personal` is given. A personal recipe keeps

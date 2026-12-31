@@ -1,0 +1,43 @@
+---
+description: Write Doughjo recipes, bakes, reviews or the profile to a new folder as Markdown and JSON.
+argument-hint: "[what to export]"
+disable-model-invocation: true
+allowed-tools: Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list)
+---
+
+# Export
+
+First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+
+1. Find out what they want and what for: to share it, or to keep it themselves.
+   `doughjo recipe list` and `doughjo history list` show what there is.
+2. **Before writing, say what will be in it, what will be left out and where it goes:**
+
+   | Kind | In it | Left out |
+   |---|---|---|
+   | recipe | the latest revision, in its own words | nothing |
+   | run | recipe, steps, settings, measurements, dates and times | profile, pictures and free notes |
+   | run with `--include-personal` | all of that, **with** the kitchen profile, pictures and every note | nothing |
+   | review | the whole review, with everything the person said | nothing |
+   | profile | everything about the person and the kitchen | nothing |
+
+   Suggest a new folder and name its full path. If it lies in a folder that is shared or synced, or
+   in a repository, say so. Wait for a yes.
+3. Then one of these:
+
+   ```sh
+   doughjo export recipe RECIPE --to DIR
+   doughjo export run RUN --to DIR
+   doughjo export review RUN --to DIR
+   doughjo export profile --to DIR
+   ```
+
+   Use `--include-personal` only if the person asked for their personal data to be in it, after
+   hearing what that is. Quote the path if it has spaces.
+4. Say where the files are and what was left out (`left_out`). The words of a personal recipe stay in
+   a run. If it is to be shared, suggest reading the Markdown file first.
+
+Exit 4: the folder exists already. Take a new name, never delete the old one. Exit 3: there is no
+such record. Exit 2: the folder cannot be written there.
+
+Never send the files anywhere. Exporting is a copy; the records stay as they are.

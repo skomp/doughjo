@@ -1,0 +1,62 @@
+---
+description: Set up Doughjo in this folder, or bring the kitchen profile up to date. Asks a few questions, one at a time.
+argument-hint: "[what has changed]"
+disable-model-invocation: true
+allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
+---
+
+# Set up
+
+First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+
+Use this for a first start, for a new product and when something in the kitchen has changed. In
+that last case, skip points 2 and 3.
+
+1. `doughjo run status`. If a run is `active` or `paused`, say so and suggest `/doughjo:resume`.
+   Go on here only if the person wants to change the profile.
+2. `doughjo workspace show`. Exit 3: there is none here. Tell the person which folder this is, that
+   their notes would be kept in it in `.doughjo`, and ask whether that is right. If it looks like a
+   software project, say so and advise a folder of its own. Find the time zone with
+   `readlink /etc/localtime` and name it in the same question, because it cannot be changed later.
+   After a yes, with their language:
+
+   ```sh
+   doughjo workspace init --language de --timezone Europe/Berlin
+   ```
+
+   Exit 4: there is one already. Use it.
+3. If `selected_bundle` is null, or they want another product, let the person choose what they want
+   to bake. Read `${CLAUDE_PLUGIN_ROOT}/skills/bundle/SKILL.md` and do what "Install" says there. Ask
+   even if only one is on offer. If nothing on offer fits the wish, say that it is not supported yet, and do not make up a
+   recipe.
+4. `doughjo profile get`. Then read the bundle's instructions and its questions (the contract says
+   where they are). Leave out what the profile answers already.
+5. Ask one question at a time, in the person's words and language. Choose by what the bundle's
+   instructions name as able to stop or change the first recipe, and by what a plan warns about.
+   **Stop after about four.** The rest can wait for the plan or the bake. Say why a question matters
+   only if that helps to answer it. Several facts in one answer are all kept.
+6. Store each answer at once. `N` is the `revision` of the profile; leave `--expect-revision` out
+   if it is 0.
+
+   ```sh
+   doughjo profile update --expect-revision N --input - <<'JSON'
+   {"BUNDLE": {"QUESTION": "what they said, or the id of the option"},
+    "equipment": {"EQUIPMENT": {"available": true,
+                                "max_temperature_c": {"value": null, "unknown_reason": "not_known"}}}}
+   JSON
+   ```
+
+   - `BUNDLE` is the id of the bundle and `QUESTION` the id of its question. Things in the kitchen go
+     under `equipment`, with the names the bundle's instructions use.
+   - The language to use from now on is `"language": "de"` at the top level.
+   - Only what is given changes. `{"$remove": true}` as a value removes an entry.
+   - Exit 4: the profile has changed. Read it again and repeat with the new revision.
+7. At the end say in two or three sentences what you know now, what is still unknown and whether
+   that matters. The next step is `/doughjo:plan`.
+
+Never:
+
+- fill in a usual value for something the person does not know. What it can stand, above all, is
+  read from the thing, its packet or the maker's page. Otherwise it stays unknown;
+- take "I have one" as an answer to how hot it may get;
+- ask for everything before the first bake, or for personal data that baking does not need.

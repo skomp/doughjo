@@ -1,0 +1,104 @@
+---
+description: Plan the next bake with Doughjo, check it against the kitchen and have it approved.
+argument-hint: "[what you want to bake or change]"
+disable-model-invocation: true
+allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
+---
+
+# Plan
+
+First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and
+`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them.
+
+## Prepare
+
+1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: `/doughjo:setup` comes first.
+   `doughjo run status`: if a run is `active` or `paused`, say so. A new plan can be written, but
+   not started before that run is over.
+2. Read the bundle's instructions, all that concerns the time before the plan.
+   `doughjo profile get` and `doughjo recipe list`.
+3. If there were bakes before: `doughjo history list`, and `doughjo review show RUN` for the last one.
+   Its `next_experiment` is the first candidate. Ask whether it still holds.
+4. **Compare the person's equipment with the recipe yourself**, as the bundle's instructions say:
+   kind of heat, sizes, ingredients they really have. Doughjo compares temperatures and presence
+   only. A plan without findings can still be wrong for this kitchen.
+5. Ask for what is missing and can stop or change this plan, one question at a time. That includes
+   how hot things may get that the plan heats. Store answers as `/doughjo:setup` does
+   (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md`, point 6). Unknown stays unknown.
+
+## Choose the way
+
+- **First bake:** the bundle's starting recipe unchanged, if it fits.
+- **Other times or settings for this bake only:** pass them when making the plan. Take the ids from
+  the recipe or an earlier plan, and what may be changed together from the bundle's instructions.
+- **Other ingredients or amounts, or a change to keep:** a recipe of their own. Start from
+  `doughjo recipe get RECIPE` and change only what is meant. Give it an `id` that starts with `my-`,
+  `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from` with the
+  `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a new id, else
+  the revision it follows. Amounts come from `doughjo calc scale --input -`, not from your head.
+  Send it to `doughjo recipe validate --input -`, then to `doughjo recipe create --input -`.
+
+One main change per bake.
+
+## Make the plan
+
+```sh
+doughjo plan create --recipe RECIPE
+```
+
+With changes for this bake, or a note such as the hypothesis:
+
+```sh
+doughjo plan create --recipe RECIPE --input - <<'JSON'
+{"step_overrides": {"STEP": {"duration_minutes": {"earliest": 10, "min": 12, "max": 20}}},
+ "note": "Longer than last time, to see whether it stays crisp"}
+JSON
+```
+
+To change a plan that exists, add `--plan PLAN`. That makes its next revision, from the recipe and
+what you give now. Earlier `step_overrides` and the note are not carried over, so give all of them
+again (`doughjo plan get PLAN --full` shows them as `overrides` and `note`).
+
+Read `findings`:
+
+- `error`: the plan cannot be approved. Say what clashes, with the numbers, and offer a way that
+  the bundle or the finding names. A limit is never raised to make a plan fit.
+- `warning`: say every one. If the person can clear it now, such as an unknown limit or a thing
+  they may have, ask, and store the answer.
+
+## Show it
+
+So that someone can judge it without knowing the recipe. Keep this order:
+
+1. What is made, how many and how heavy; what is different from last time and why. If the recipe
+   is untested (`status` `hypothesis`), say so.
+2. Ingredients in grams, with percentages if the plan has them. Mark optional ones.
+3. The way from start to end in a few lines, by phase, with times as ranges.
+4. Temperature **and** kind of heat, how long the heating takes and when it goes on.
+5. What they need. Name what is unknown or missing.
+6. The whole time as a range (`schedule.total`: `usual_min` to `usual_max`, and `earliest` if all goes
+   fast). If `lower_bound` is true, say "at least". Say how much of it is waiting.
+7. What is assumed, such as the warmth of the kitchen.
+8. All warnings.
+9. What you will look at afterwards to judge it.
+
+## Have it approved
+
+1. Just before asking: `doughjo plan validate PLAN`. It checks against the profile as it is now;
+   `doughjo plan get PLAN` may show older findings. If something is new, say it.
+2. Ask: "Shall we do it exactly like this?"
+3. A clear yes to this plan: pass on their words exactly, with typing errors and all.
+
+   ```sh
+   doughjo plan approve PLAN --revision N --input - <<'JSON'
+   {"statement": "yes, let's do it like this"}
+   JSON
+   ```
+
+   `N` is the revision you have shown. "Looks good, but …", a condition or a question is not an
+   approval: change the plan, show what changed, validate and ask again. If a warning came up that
+   they have not seen, ask again too.
+4. Exit 5: an error stands in the way. Say which. Exit 4: read the plan again.
+5. Then: `/doughjo:bake` starts it, now or another day. Say what to buy or lay out before.
+
+Never approve on the person's behalf, start a run here, or present a plan as proven.

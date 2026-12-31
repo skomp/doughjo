@@ -127,7 +127,7 @@ The checkout has to stay where it is.
    installs the bundle, it shows where it comes from and asks whether you trust that source.
 3. `/doughjo:plan` makes the plan. Read it, ask, change it, then say yes.
 4. Look at `/usage`, and note down the plan in case
-   [the assistant stops](README.md#your-assistant-can-stop-in-the-middle-of-a-bake).
+   [the assistant stops](#your-assistant-can-stop-in-the-middle-of-a-bake).
    Then `/doughjo:bake` starts. From then on, just say what you have done.
 5. When the last step is done, the coach ends the bake. Then comes `/doughjo:review`, with cooled rolls.
 

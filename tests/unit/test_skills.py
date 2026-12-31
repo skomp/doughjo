@@ -338,6 +338,12 @@ class SkillsTest(unittest.TestCase):
                     self.assertEqual(found - PRODUCT_EXCEPTIONS, set())
 
 
+def anchors(text):
+    """The names GitHub gives to the headings of a Markdown text."""
+    return {re.sub(r"[^\w\- ]", "", heading.lower()).strip().replace(" ", "-")
+            for heading in re.findall(r"^#+ (.+)$", text, re.M)}
+
+
 class ReferencesTest(unittest.TestCase):
     def test_plugin_paths_exist_inside_the_plugin(self):
         for path in (*SKILLS.values(), *KNOWLEDGE):
@@ -357,10 +363,10 @@ class ReferencesTest(unittest.TestCase):
                     continue
                 with self.subTest(path.relative_to(ROOT), link=link):
                     file, _, heading = link.partition("#")
-                    target = (path.parent / file).resolve()
+                    target = (path.parent / file).resolve() if file else path
                     self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
                     if heading:
-                        self.assertIn(f"# {heading}", target.read_text("utf-8").lower())
+                        self.assertIn(heading, anchors(target.read_text("utf-8")))
 
     def test_the_marketplace_file_names_this_plugin(self):
         market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))

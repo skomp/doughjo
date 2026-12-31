@@ -4,9 +4,8 @@ import copy
 import json
 import shutil
 
-from doughjo import bundle, export, plan, status, workspace
+from doughjo import bundle, export, jsonio, plan, run, status, workspace
 from doughjo.errors import DoughjoError
-from tests import ROOT
 from tests.unit.test_bundle import FIXTURES, Base
 from tests.unit.test_run import RunCase
 from tests.unit.test_workspace import BOIL
@@ -237,15 +236,18 @@ class ShownTest(RunCase):
         self.assertEqual(shown, {key: with_words[key] for key in shown})
 
     def test_a_stored_plan_from_before_is_still_what_was_approved(self):
-        """The demonstration was made with a bundle that has neither map."""
-        shutil.copytree(ROOT / "examples/synthetic-demo/workspace", self.tmp / "old/.doughjo")
-        old = workspace.open(self.tmp / "old")
-        run_id = next((self.tmp / "old/.doughjo/runs").iterdir()).name
-        shown = status.status(old, run_id, language="de")
+        """It has none of the three keys, not even empty ones."""
+        made = plan.create(self.ws, "baseline")
+        del made["settings"], made["emergency"], made["recipe"]["formula_titles"]
+        path = self.ws.root / "plans" / made["id"] / "1.json"
+        path.write_bytes(jsonio.dumps(made).encode())
+        plan.approve(self.ws, made["id"], 1, "yes")
+        self.assertIsNotNone(plan.load_approved(self.ws, made["id"], 1))
+        self.id = run.start(self.ws, made["id"], 1, occurred_at="now")["run_id"]
+        shown = self.see(language="de", full=True)
         self.assertNotIn("assumptions", shown["plan"])
-        ident, revision = shown["plan"]["id"], shown["plan"]["revision"]
-        self.assertIsNotNone(plan.load_approved(old, ident, revision))
-        export.export(old, "plan", [ident], self.tmp / "o", language="de")
+        self.assertEqual(shown["emergency"], [])
+        export.export(self.ws, "plan", [made["id"]], self.tmp / "o", language="de")
         page = next((self.tmp / "o").glob("*.md")).read_text("utf-8")
         self.assertIn("- Einstellungen: mode: top bottom", page)
         self.assertIn("**Temperatur: 220 °C**", page)

@@ -1,0 +1,66 @@
+# Contributing
+
+No licence has been chosen yet, so the terms for contributions are open too. Please ask before you
+put work into a change.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `.claude-plugin/` | manifest, and a marketplace file for installing from a checkout |
+| `skills/<name>/SKILL.md` | the commands: what the coach does, in which order |
+| `knowledge/shared/` | how the coach speaks and acts, and how to record and to experiment |
+| `bin/doughjo` | starts the command line program |
+| `core/doughjo/` | calculations, rules, records, catalogues |
+| `catalogs/builtin.json` | the built-in catalogue |
+| `tests/` | unit and integration tests, and two synthetic bundles |
+| `docs/` | documentation; [architecture.md](architecture.md) is binding |
+
+Bundles are not here. The Brötchen bundle is in
+[doughjo-bundles](https://github.com/skomp/doughjo-bundles).
+
+## Run it and test it
+
+You need Python 3.11 or newer, `git` and a POSIX system. There is nothing to install.
+
+```sh
+python3 -m unittest discover -s tests -t .
+claude plugin validate . --strict
+claude --plugin-dir .
+```
+
+Tests run offline. They use temporary folders and never your home directory. When you try things out
+by hand, set `HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to temporary folders too.
+
+## Write a bundle
+
+You do not need to change this repository. [bundle-format.md](bundle-format.md) describes the files and
+has a small example, [catalog-format.md](catalog-format.md) how to publish it. Check it with:
+
+```sh
+doughjo bundle validate PATH
+```
+
+## Rules for the core
+
+- Python standard library only. The core never runs code from a bundle.
+- No product in the core. An operation, a measurement or a piece of equipment is a name from a bundle.
+  If the core needs to know what a word means, the design is wrong.
+- The core decides what is allowed, calculates and stores. The skills talk.
+- Records are written once. A correction is a new record.
+- What is unknown is said to be unknown, with a reason. No default takes its place.
+- A failed command changes nothing. Errors use the codes in `errors.py`.
+- Every rule has a test that fails without it.
+
+## Rules for skills and shared knowledge
+
+- How the coach speaks and acts is in `knowledge/shared/coaching-contract.md` and only there. A skill
+  points to it.
+- No product knowledge. It belongs in a bundle.
+- Every command shown is parsed by the tests, and every input shown is run. In commands, words in
+  capitals such as `RUN` stand for values. A new one has to be added to `tests/unit/test_skills.py`.
+- `allowed-tools` holds reading commands only. Installing, approving, recording, giving up and
+  exporting keep their prompt.
+- A plugin is copied when it is installed: refer to its files by `${CLAUDE_PLUGIN_ROOT}`, and to
+  nothing outside it.
+- Documents use plain words and make no claim that has not been checked.

@@ -2,13 +2,13 @@
 description: Plan the next bake with Doughjo, check it against the kitchen and have it approved.
 argument-hint: "[what you want to bake or change]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
 
 # Plan
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and
-`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them.
+First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, each in a call of
+its own, and follow them.
 
 ## Prepare
 
@@ -23,8 +23,14 @@ First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and
    kind of heat, sizes, ingredients they really have. Doughjo compares temperatures and presence
    only. A plan without findings can still be wrong for this kitchen.
 5. Ask for what is missing and can stop or change this plan, one question at a time. That includes
-   how hot things may get that the plan heats. Store answers as `/doughjo:setup` does
-   (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md`, point 6). Unknown stays unknown.
+   how hot things may get that the plan heats. Unknown stays unknown. Store each
+   answer; `N` is the `revision` of the profile:
+
+   ```sh
+   doughjo profile update --expect-revision N --input - <<'JSON'
+   {"equipment": {"EQUIPMENT": {"available": true, "max_temperature_c": 230}}}
+   JSON
+   ```
 
 ## Choose the way
 
@@ -111,6 +117,16 @@ So that someone can judge it without knowing the recipe. Keep this order:
    approval: change the plan, show what changed, validate and ask again. If a warning came up that
    they have not seen, ask again too.
 4. Exit 5: an error stands in the way. Say which. Exit 4: read the plan again.
-5. Then: `/doughjo:bake` starts it, now or another day. Say what to buy or lay out before.
+5. After the approval, say in one or two sentences: "I can stop answering in the middle of the bake,
+   when your usage limit runs out. I cannot see how much is left, so please look at `/usage` before
+   you start." Offer the kitchen sheet, from which the bake can be finished without you. After a yes
+   to the folder:
+
+   ```sh
+   doughjo export plan PLAN --revision N --to 'DIR'
+   ```
+
+   Never guess how much is left. Changes agreed later are not on the sheet.
+6. Then: `/doughjo:bake` starts it, now or another day. Say what to buy or lay out before.
 
 Never approve on the person's behalf, start a run here, or present a plan as proven.

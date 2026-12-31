@@ -26,7 +26,7 @@ from tests.unit.test_cli import run_main
 NAMES = ("setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history", "learn",
          "status", "export")
 ONLY_BY_HAND = {"setup", "catalog", "bundle", "plan", "review", "export"}
-CONTRACT = "${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md"
+CONTRACT = "`doughjo guide coaching-contract`"
 KNOWN_KEYS = {"description", "argument-hint", "disable-model-invocation", "user-invocable",
               "allowed-tools"}
 # What may run without a prompt: it neither writes a record nor uses the network.
@@ -34,9 +34,14 @@ READING = {
     "workspace show", "profile get", "calc", "catalog list", "catalog status",
     "catalog discover --offline", "bundle list", "bundle inspect", "recipe list", "recipe get",
     "recipe validate", "plan list", "plan get", "plan validate", "run status", "review form",
-    "review show", "findings list", "history list", "history compare", "bundle show"}
-# These write to the local record. During a bake a prompt for each step is in the way.
-STEPPING = {"run advance", "run pause", "run resume"}
+    "review show", "findings list", "history list", "history compare", "bundle show",
+    "bundle read", "guide"}
+# These write down what the person reports, and nothing else. A prompt for each is in the way.
+STEPPING = {"run advance", "run at", "run heat", "run prepare", "run note", "run reopen",
+            "run pause", "run resume"}
+# What has a short command, by the type of the event.
+SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "preparation_started",
+               "preparation_done"}
 # These belong to a bundle. ``doughjo`` is one word and does not count.
 PRODUCT = re.compile(
     r"\b(dough\w*|proof\w*|proving|knead\w*|scor(e[sd]?|ing)|ovens?|yeasts?|flours?|br(ö|oe)tchen|"
@@ -45,6 +50,7 @@ PRODUCT_EXCEPTIONS = {"doughjo"}
 
 SKILLS = {name: ROOT / "skills" / name / "SKILL.md" for name in NAMES}
 RECORDING = ROOT / "knowledge/shared/measurement-and-provenance.md"
+DURING = ROOT / "knowledge/shared/during-a-bake.md"
 KNOWLEDGE = sorted((ROOT / "knowledge").rglob("*.md"))
 GUIDES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs" / "user-guide.md",
           ROOT / "docs" / "contributing.md"]
@@ -67,8 +73,6 @@ VALUES = {
 }
 _PROFILE = "doughjo profile update --expect-revision N --input -"
 _EVENT = "doughjo run event RUN --input -"
-_REPORT = ('{"type": "deviation_reported", "data": {"statement": "x", '
-           '"heat": {"equipment": "HEATED", %s}}}')
 # JSON in the running text, by its first key: the command it is for, and the input around it.
 FRAGMENTS = {
     "language": (_PROFILE, "{%s}"),
@@ -76,27 +80,19 @@ FRAGMENTS = {
     "type": ("doughjo catalog add --input -", '{"id": "CATALOG", "source": %s}'),
     "masses": ("doughjo review save RUN --input -",
                '{"target": "x", "cooling_minutes": 60, "evaluation": {"FIELD": 3}, %s}'),
-    "occurred_at": (_EVENT, '{"type": "observation", "data": {"kind": "note", "note": "x"}, %s}'),
-    "minutes_ago": (_EVENT, '{"type": "observation", "data": {"kind": "note", "note": "x"}, %s}'),
-    "late": (_EVENT, '{"type": "observation", "minutes_ago": 55, '
-                     '"data": {"kind": "note", "note": "x"}, %s}'),
-    "value": (_EVENT, '{"type": "observation", "data": {"kind": "MEASUREMENT", "value": %s}}'),
-    "times": (_EVENT, '{"type": "reconciled", "step_id": "LATER_STEP", '
-                      '"data": {"reason": "x", %s}}'),
-    "off": (_EVENT, _REPORT),
 }
 # In backticks, but not a name from an answer or an input.
-OTHER_NAMES = {"doughjo", "git", "http", "bundle.json"}
+OTHER_NAMES = {"doughjo", "git", "http", "bundle.json", "cat", "cd", "echo", "guide"}
 # Values that need a rare situation, and two optional fields that the test bundle does not use.
 # They are looked up in the program instead.
 RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
-    "derived_from", "equipment_unavailable", "invalid", "late_heat_not_applied",
-    "later_step_not_changed", "no_known_change", "not_asked", "out_of_range", "paused",
-    "preparation_timing_unknown", "preparation_too_late", "proposal_exceeds_rating",
-    "rating_unknown", "readiness_unknown", "record_cut_off", "run_damaged", "several_changes",
-    "single_change", "stale", "supported", "temperature_exceeds_rating", "unavailable",
-    "user_confirmed", "warning"}
+    "derived_from", "equipment_unavailable", "heat_reported_in_part", "invalid",
+    "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
+    "out_of_range", "paused", "preparation_timing_unknown", "preparation_too_late",
+    "proposal_exceeds_rating", "rating_unknown", "readiness_unknown", "record_cut_off",
+    "run_damaged", "several_changes", "single_change", "stale", "supported",
+    "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported", "warning"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
@@ -224,14 +220,39 @@ def unquoted_paths(text: str) -> list:
     return [c for c in commands(text) if re.search(r"(?<!')\b(FILE|DIR)\b(?!')", c)]
 
 
-def missing_paths(text: str, root: Path) -> list:
-    """The plugin paths named in ``text`` that are not files inside ``root``."""
-    missing = []
-    for path in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\s`\"')]+)", text):
-        target = (root / path).resolve()
-        if not (target.is_relative_to(root.resolve()) and target.is_file()):
-            missing.append(path)
-    return missing
+def _command(line: str) -> str:
+    return " ".join(line.split()[1:3])
+
+
+def missing_guides(text: str) -> list:
+    """The guides named in ``text`` that the program cannot print."""
+    return [name for name in re.findall(r"doughjo guide ([\w-]+)", text)
+            if not (ROOT / "knowledge/shared" / f"{name}.md").is_file()]
+
+
+def needless_json(text: str) -> list:
+    """The events shown as JSON although a short command records the same."""
+    events = [line for language, body in blocks(text) if language == "jsonl"
+              for line in body.splitlines()] + [body for _, body in heredocs(text)]
+    found = []
+    for event in (e for shown in events for e in _listed(json.loads(shown))):
+        data = event.get("data", {})
+        if event.get("type") in SHORT_FORMS or "heat" in data or (
+                event.get("type") == "observation" and data.get("kind") != "correction"):
+            found.append(event["type"])
+    return found
+
+
+def _listed(value) -> list:
+    return value if isinstance(value, list) else [value]
+
+
+def joined(text: str) -> list:
+    """The lines in shell blocks that do more than one ``doughjo`` command."""
+    lines = [line.strip() for language, block in blocks(text) if language == "sh"
+             for line in _HEREDOC.sub(r"\1", block).splitlines() if line.strip()]
+    return [line for line in lines if not line.startswith("doughjo ")
+            or re.search(r"&&|;|\|", re.sub(r"'[^']*'", "", line))]
 
 
 class CheckersTest(unittest.TestCase):
@@ -251,9 +272,15 @@ class CheckersTest(unittest.TestCase):
         self.assertEqual(heredocs(text), [("doughjo profile update --input -", '{"a": 1}')])
         self.assertEqual(commands(text), ["doughjo profile update --input -"])
 
-    def test_a_missing_file_and_a_way_out_are_found(self):
-        text = "`${CLAUDE_PLUGIN_ROOT}/knowledge/none.md` `${CLAUDE_PLUGIN_ROOT}/../x`"
-        self.assertEqual(missing_paths(text, ROOT), ["knowledge/none.md", "../x"])
+    def test_a_missing_guide_is_found(self):
+        self.assertEqual(missing_guides("`doughjo guide none` `doughjo guide coaching-contract`"),
+                         ["none"])
+
+    def test_needless_json_and_joined_commands_are_found(self):
+        text = ("```jsonl\n{\"type\": \"reconciled\"}\n{\"type\": \"step_skipped\"}\n```\n"
+                "```sh\ndoughjo run status; echo $?\ndoughjo run note RUN --text 'a; b'\n```\n")
+        self.assertEqual(needless_json(text), ["reconciled"])
+        self.assertEqual(joined(text), ["doughjo run status; echo $?"])
 
     def test_a_wrong_option_is_found(self):
         text = "`doughjo run start --plan PLAN --revision N`, or `--minutes-back 5`, `--at now`"
@@ -322,8 +349,8 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual({int(n) for n in re.findall(r"^\| (\d) \|", text, re.MULTILINE)},
                          {0, *EXIT_STATUS.values()})
 
-    def test_the_warnings_named_in_bake_exist(self):
-        table = SKILLS["bake"].read_text("utf-8").split("## Warnings")[1].split("\n## ")[0]
+    def test_the_warnings_named_for_a_bake_exist(self):
+        table = DURING.read_text("utf-8").split("## Warnings")[1].split("\n## ")[0]
         codes = [code for row in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
                  for code in re.findall(r"`([a-z_]+)`", row)][1:]
         core = "".join(p.read_text("utf-8") for p in (ROOT / "core/doughjo").glob("*.py"))
@@ -345,10 +372,13 @@ def anchors(text):
 
 
 class ReferencesTest(unittest.TestCase):
-    def test_plugin_paths_exist_inside_the_plugin(self):
+    def test_guides_named_exist_and_no_path_into_the_plugin_is_left(self):
         for path in (*SKILLS.values(), *KNOWLEDGE):
+            text = path.read_text("utf-8")
             with self.subTest(path.relative_to(ROOT)):
-                self.assertEqual(missing_paths(path.read_text("utf-8"), ROOT), [])
+                self.assertEqual(missing_guides(text), [])
+                self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
+                self.assertNotIn("bundle show", text)
 
     def test_every_command_of_the_plugin_that_is_named_exists(self):
         for path in EVERYTHING:
@@ -398,9 +428,19 @@ class CommandsTest(unittest.TestCase):
                 self.assertEqual(unquoted_paths(path.read_text("utf-8")), [])
 
     def test_every_skill_that_writes_shows_how(self):
-        for name in ("setup", "catalog", "plan", "bake", "review"):
+        for name in ("setup", "catalog", "plan", "review"):
             with self.subTest(name):
                 self.assertTrue(heredocs(SKILLS[name].read_text("utf-8")))
+
+    def test_no_json_where_there_is_a_short_command(self):
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(needless_json(path.read_text("utf-8")), [])
+
+    def test_every_call_is_one_command(self):
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(joined(path.read_text("utf-8")), [])
 
     def test_json_is_valid(self):
         for path in (*SKILLS.values(), *KNOWLEDGE, *GUIDES):
@@ -420,10 +460,15 @@ class CommandsTest(unittest.TestCase):
         rules = [rule for entry in settings for rule in entry["permissions"]["allow"]]
         self.assertTrue(rules)
         for rule in rules:
-            group, command = re.fullmatch(r"Bash\(doughjo (\w+) (\w+) \*\)", rule).groups()
             with self.subTest(rule):
-                self.assertIn(f"{group} {command}", READING | STEPPING)
-        self.assertNotIn("run event *", " ".join(rules))
+                skill = re.fullmatch(r"Skill\(doughjo:(\w+)\)", rule)
+                if skill:
+                    self.assertIn(skill[1], ("bake", "resume"))
+                    continue
+                command = re.fullmatch(r"Bash\(doughjo ([^*()]+?)( \*)?\)", rule)[1]
+                self.assertIn(command, READING | STEPPING)
+        lifted = {f"Bash(doughjo {command} *)" for command in STEPPING}
+        self.assertLessEqual(lifted, set(rules))
 
 
 class InputsTest(unittest.TestCase):
@@ -451,6 +496,8 @@ class InputsTest(unittest.TestCase):
         stdin = b"" if data is None else (
             data if isinstance(data, str) else json.dumps(data)).encode("utf-8")
         status, out = run_main(list(words), stdin)
+        if not status and words[0] == "guide" or "read" in words[1:2] and not out.startswith("{"):
+            return out  # a text, not JSON
         answer = json.loads(out)
         if status:
             raise AssertionError(f"{words}: exit {status}, {answer['error']}")
@@ -549,11 +596,41 @@ class InputsTest(unittest.TestCase):
         return [line for language, body in blocks(RECORDING.read_text("utf-8"))
                 if language == "jsonl" for line in body.splitlines()]
 
-    def recording(self, word):
-        """The here-document in the file on recording that has ``word`` in it."""
-        found = [data for _, data in heredocs(RECORDING.read_text("utf-8")) if word in data]
-        self.assertEqual(len(found), 1, word)
+    def shown(self, *words):
+        """The first command in the blocks of the file on recording that has all ``words`` in it."""
+        found = [line for language, body in blocks(RECORDING.read_text("utf-8"))
+                 if language == "sh" for line in body.splitlines()
+                 if all(word in line for word in words)]
+        self.assertTrue(found, words)
         return found[0]
+
+    def test_every_short_command_does_what_it_is_shown_for(self):
+        """The commands of one block follow each other in one workspace."""
+        ran = set()
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            for language, body in blocks(path.read_text("utf-8")):
+                lines = [line for line in body.splitlines()
+                         if language == "sh" and _command(line) in STEPPING]
+                with self.subTest(path.relative_to(ROOT), lines=lines), self.fresh():
+                    for line in lines:
+                        self.type(line)
+                        ran.add(_command(line))
+        self.assertEqual(ran, STEPPING - {"run pause", "run resume"})
+
+    def test_every_way_to_say_a_time_is_accepted(self):
+        table = RECORDING.read_text("utf-8").split("| The person says")[1].split("\n\n")[0]
+        times = [span for span in spans(table) if span.startswith("--")]
+        self.assertEqual(len(times), 3)
+        for time in times:
+            with self.subTest(time), self.fresh():
+                self.type(f"doughjo run note RUN --text 'x' {time}")
+
+    def test_the_kitchen_sheet_is_made_as_shown(self):
+        for name in ("plan", "bake"):
+            command = next(c for c in commands(SKILLS[name].read_text("utf-8")) if " export " in c)
+            with self.subTest(name), self.fresh() as folder:
+                answer = self.in_a_shell(self.filled(command.replace("DIR", "Mein Zettel")), folder)
+                self.assertTrue([f for f in answer["files"] if f.endswith(".md")])
 
     def test_every_here_document_is_accepted(self):
         for path in EVERYTHING:
@@ -563,7 +640,7 @@ class InputsTest(unittest.TestCase):
 
     def test_every_event_in_the_list_is_accepted(self):
         lines = self.event_lines()
-        self.assertGreater(len(lines), 10)
+        self.assertGreater(len(lines), 3)
         for line in lines:
             with self.subTest(line):
                 self.give("doughjo run event RUN --input -", line)
@@ -571,9 +648,9 @@ class InputsTest(unittest.TestCase):
     def test_the_example_of_the_contract_survives_a_real_shell(self):
         text = (ROOT / "knowledge/shared/coaching-contract.md").read_text("utf-8")
         script = next(body for language, body in blocks(text)
-                      if language == "sh" and "<<'JSON'" in body)
-        note = json.loads(heredocs(text)[0][1])["data"]["note"]
-        for character in ('"', "$", "'", "\n"):
+                      if language == "sh" and "--text" in body)
+        note = re.search(r"--text '(.*)'", script)[1]
+        for character in ('"', "$", "’"):
             self.assertIn(character, note)
         with self.fresh() as folder:
             answer = self.in_a_shell(self.filled(script), folder)
@@ -588,37 +665,40 @@ class InputsTest(unittest.TestCase):
                 total += 1
                 with self.subTest(path.relative_to(ROOT), fragment=fragment):
                     self.give(*around(fragment))
-        self.assertGreater(total, 8)
+        self.assertGreater(total, 3)
 
     def test_the_heat_of_a_thing_from_too_hot_to_off_and_on_again(self):
         """With the lines of the text only, while the step at hand uses no heat."""
-        hot = self.event_like('"heat"', '"temperature_c": 240')
+        hot = self.shown("run heat", "--temperature 240")
+        off = self.shown("run heat", "--off")
         with self.fresh():
             self.call("profile", "update", "--expect-revision", "1", "--input", "-",
                       data={"equipment": {"tray": {"max_temperature_c": 230}}})
-            answer = self.type(_EVENT, hot)
+            answer = self.type(hot)
             self.assertNotEqual(answer["current_step"]["id"], "bake")
             warning = self.warning(answer, "temperature_exceeds_rating")
             self.assertEqual((warning["item"], warning["temperature"]), ("tray", 240))
             self.assertEqual(self.heat(answer), {"oven": 240})
-            answer = self.type(_EVENT, hot.replace("240", "220"))
+            answer = self.type(hot.replace("240", "220"))
             self.assertIsNone(self.warning(answer, "temperature_exceeds_rating"))
-            answer = self.type(_EVENT, self.event_like('"off": true'))
+            answer = self.type(off)
             self.assertIn("bake", self.warning(answer, "heat_is_off")["needed_by"])
             self.assertEqual(self.heat(answer), {"oven": "off"})
-            answer = self.type(_EVENT, self.recording("On again"))
+            again = next(body for _, body in blocks(RECORDING.read_text("utf-8"))
+                         if "On again" in body).splitlines()
+            for line in again:
+                answer = self.type(line)
             self.assertIsNone(self.warning(answer, "heat_is_off"))
             self.assertEqual(self.heat(answer), {"oven": 220})
             ready = {p["id"]: p["ready_in_minutes"] for p in answer["preparations_outstanding"]}
             self.assertIsNotNone(ready["heat-oven"])
-            answer = self.type(_EVENT, self.event_like('"reconciled"').replace("STEP", "bake")
-                               .replace("LATER_bake", "bake"))
+            answer = self.type(self.shown("run at", "LATER_STEP"))
             self.assertEqual(answer["current_step"]["settings"]["temperature_c"], 220)
-            answer = self.type(_EVENT, self.event_like('"off": true'))
+            self.assertIsNotNone(self.warning(answer, "preparation_not_ready"))
+            self.type(off)
+            answer = self.type(hot.replace("240", "220"))
             self.assertIsNotNone(self.warning(answer, "readiness_unknown"))
-            answer = self.type(_EVENT, hot.replace("240", "220"))
-            self.assertIsNotNone(self.warning(answer, "readiness_unknown"))
-            answer = self.type(_EVENT, self.event_like("preparation_done"))
+            answer = self.type(self.shown("run prepare", "--done"))
             self.assertIsNone(self.warning(answer, "readiness_unknown"))
 
     @staticmethod
@@ -632,25 +712,25 @@ class InputsTest(unittest.TestCase):
 
     def test_heat_told_afterwards_counts_without_a_time(self):
         """Something was recorded after it, so its time is refused; the text says what to do."""
-        told = self.recording("since ten minutes ago")
-        events = json.loads(told)
-        self.assertFalse([e for e in events if set(e) & {"late", "occurred_at", "minutes_ago"}])
+        def without_now(command):
+            return command.replace(" --at now", "")
+        done, off = self.shown("run prepare", "--done"), self.shown("run heat", "--off")
+        on = self.shown("run heat", "--temperature 220")
         with self.fresh():
-            self.type(_EVENT, self.event_like("preparation_done"))
-            self.type(_EVENT, self.event_like('"off": true'))
-            with self.assertRaisesRegex(AssertionError, "before the last known time"):
-                self.type(_EVENT, json.dumps([{**e, "minutes_ago": 10} for e in events]))
-            answer = self.type(_EVENT, told)
+            self.type(done)
+            self.type(off)
+            with self.assertRaisesRegex(AssertionError, "leave the time out"):
+                self.type(f"{without_now(on)} --minutes-ago 10")
+            answer = self.type(without_now(on))
             self.assertEqual(self.heat(answer), {"oven": 220})
             for code in ("heat_is_off", "late_heat_not_applied"):
                 self.assertIsNone(self.warning(answer, code))
+            answer = self.type(without_now(done))  # the text: without "now" it is not ready
             oven = next(p for p in answer["preparations_outstanding"] if p["id"] == "heat-oven")
-            self.assertEqual(oven["status"], "started")
-            self.assertIsNone(oven.get("ready_in_minutes"))
-            self.type(_EVENT, self.event_like("preparation_done"))
-            off = json.loads(self.event_like('"off": true'))
-            del off["occurred_at"]
-            self.assertEqual(self.heat(self.type(_EVENT, json.dumps(off))), {"oven": "off"})
+            self.assertIsNone(oven["ready_in_minutes"])
+            answer = self.type(done)
+            self.assertNotIn("heat-oven", [p["id"] for p in answer["preparations_outstanding"]])
+            self.assertEqual(self.heat(self.type(without_now(off))), {"oven": "off"})
 
     def test_after_the_end_the_review_does_not_go_back_to_the_bake(self):
         """A finished run has ``can_finish`` false too, so the status has to be asked first."""
@@ -678,21 +758,23 @@ class InputsTest(unittest.TestCase):
             self.assertEqual(answer["open_deviations"], [])
 
     def test_a_wrong_beginning_is_corrected_although_something_was_recorded_after_it(self):
-        correct = self.recording("step_reopened")
-        self.assertIn("2026-01-31T09:30:00+01:00", correct)
-        earlier = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat(timespec="seconds")
+        reopen, at = next(body for _, body in blocks(RECORDING.read_text("utf-8"))
+                          if "run reopen" in body and "run at" in body).splitlines()
         with self.fresh():
-            self.type(_EVENT, self.event_like("preparation_done"))
-            answer = self.type(_EVENT, correct.replace("2026-01-31T09:30:00+01:00", earlier))
+            self.type(self.shown("run prepare", "--done"))
+            self.type(reopen)
+            answer = self.type(at)
             self.assertEqual(answer["current_step"]["id"], self.values["STEP"])
-            self.assertAlmostEqual(answer["elapsed"]["minutes"], 30, delta=1)
-            without = json.loads(correct)
-            del without[1]["occurred_at"], without[1]["time_precision"]
-            answer = self.type(_EVENT, json.dumps(without))
+            self.assertAlmostEqual(answer["elapsed"]["minutes"], 5, delta=1)
+            self.type(reopen)
+            impossible = at.replace("--minutes-ago 5", "--minutes-ago 500")
+            self.assertRaises(AssertionError, self.type, impossible)
+            answer = self.type(at.replace(" --minutes-ago 5", ""))
+            self.assertEqual(answer["current_step"]["id"], self.values["STEP"])
             self.assertIsNone(answer["elapsed"]["minutes"])
 
     def test_a_path_with_a_space_survives_a_real_shell(self):
-        attach = next(c for c in commands(SKILLS["bake"].read_text("utf-8")) if " attach " in c)
+        attach = next(c for c in commands(DURING.read_text("utf-8")) if " attach " in c)
         export = next(c for c in commands(SKILLS["export"].read_text("utf-8")) if " recipe " in c
                       and " export " in c)
         with self.fresh() as folder:
@@ -720,12 +802,19 @@ class InputsTest(unittest.TestCase):
         for path in (*SKILLS.values(), *KNOWLEDGE):
             for fragment in set(fragments(path.read_text("utf-8"))) - {'"ok": true'}:
                 known |= words_of(json.loads(filled(around(fragment)[1])))
-        late = json.loads(self.event_like('"heat"', '"temperature_c": 240').replace("240", "200"))
-        late.update(late=True, minutes_ago=5)
-        del late["occurred_at"]
-        answer = self.give(_EVENT, json.dumps(late))
-        self.assertIsNotNone(self.warning(answer, "late_heat_not_applied"))
-        known |= words_of(answer)
+        for language, body in blocks(RECORDING.read_text("utf-8")):
+            with self.fresh():
+                for line in body.splitlines():
+                    if language == "sh" and _command(line) in STEPPING:
+                        known |= words_of(self.type(line))
+        with self.fresh():
+            started = self.shown("--started", "--at now")
+            for command in (started, self.shown("run at", "LATER_STEP")):
+                known |= words_of(self.type(command))
+            late = self.shown("run heat", "--temperature 240").replace("240", "200")
+            answer = self.type(late.replace("--at now", "--late --minutes-ago 5"))
+            self.assertIsNotNone(self.warning(answer, "late_heat_not_applied"))
+            known |= words_of(answer)
         with self.fresh("over"):
             for command in ("review form RUN", "findings list", "history compare RUN_A RUN_B",
                             "export recipe RECIPE --to 'DIR'"):

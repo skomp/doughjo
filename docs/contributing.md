@@ -62,8 +62,10 @@ doughjo bundle validate PATH
   (a few rare values, listed in the test, with the program).
   Words in capitals such as `RUN` stand for values. A new one, or a new kind of JSON fragment, has to
   be added to `tests/unit/test_skills.py`.
-- `allowed-tools` holds reading commands, and in `bake` and `resume` also `run advance`, `run pause` and
-  `run resume`. Everything else keeps its prompt, `run event` included.
-- A plugin is copied when it is installed: refer to its files by `${CLAUDE_PLUGIN_ROOT}`, and to
-  nothing outside it.
+- `allowed-tools` holds reading commands, and in `bake` and `resume` also the short commands that write
+  down what the person reports. Everything else keeps its prompt, `run event` included.
+- Where there is a short command, no JSON is shown. Claude Code cannot check JSON in a here-document
+  and asks each time.
+- A skill names a shared file by `doughjo guide NAME` and a text of a bundle by `doughjo bundle read`,
+  never by a path: files outside the baking folder need permission.
 - Documents use plain words and make no claim that has not been checked.

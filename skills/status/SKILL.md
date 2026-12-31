@@ -1,11 +1,11 @@
 ---
 description: Show where a Doughjo bake stands, without changing anything. Use when the person asks how far their bake is or what is due.
-allowed-tools: Bash(doughjo run status *), Bash(doughjo workspace show)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo run status *), Bash(doughjo workspace show)
 ---
 
 # Status
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+First read `doughjo guide coaching-contract` and follow it.
 
 This only reads. Record nothing here, not even a resume.
 
@@ -22,7 +22,7 @@ This only reads. Record nothing here, not even a resume.
 A warning about heat above a limit comes first, with the way back. Leave out what is empty.
 
 If the person reports something new in the same message, say where it stands and go on with
-`${CLAUDE_PLUGIN_ROOT}/skills/bake/SKILL.md`.
+`/doughjo:bake`.
 
 Exit 3 or a run that is over: say that nothing is going on, and what the last one was. Exit 7: a
 record is damaged. Say which file; `/doughjo:resume` has the choices.

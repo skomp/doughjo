@@ -1,20 +1,20 @@
 ---
 description: Explain why something in baking works as it does, from the knowledge of the installed Doughjo bundle. Use for a "why" or "how do I tell" question about the person's bake with Doughjo.
 argument-hint: "[your question]"
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo bundle show *), Bash(doughjo calc *)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo calc *)
 ---
 
 # Learn
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it, and
-"Knowledge and its sources" in `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/measurement-and-provenance.md`.
+First read `doughjo guide coaching-contract` and follow it, and
+"Knowledge and its sources" in `doughjo guide measurement-and-provenance`.
 
 This changes nothing: no record, no profile, no plan.
 
-1. `doughjo run status`. If a bake is going on, its bundle counts: `doughjo bundle show --run RUN`.
-   Else take the selected one: `doughjo workspace show`, then `doughjo bundle show BUNDLE`. From
-   `bundle.json` in that folder choose the one or two `knowledge` files that fit the question, by
-   name. Read those only. No bundle: say that you have
+1. `doughjo run status`. If a bake is going on, its bundle counts:
+   `doughjo bundle read --run RUN bundle.json`. Else take the selected one: `doughjo workspace show`,
+   then `doughjo bundle read BUNDLE bundle.json`. Choose the one or two `knowledge` files that fit the
+   question, by name, and read those only, in the same way. No bundle: say that you have
    no checked knowledge here, and point to `/doughjo:setup`.
 2. Answer in a few sentences: the answer first, then why, then what the person can see or try
    themselves. Use their own bake as the example if there is one.

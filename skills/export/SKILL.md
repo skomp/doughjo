@@ -1,21 +1,22 @@
 ---
-description: Write Doughjo recipes, bakes, reviews or the profile to a new folder as Markdown and JSON.
+description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON.
 argument-hint: "[what to export]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list), Bash(doughjo plan list)
 ---
 
 # Export
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+First read `doughjo guide coaching-contract` and follow it.
 
 1. Find out what they want and what for: to share it, or to keep it themselves.
-   `doughjo recipe list` and `doughjo history list` show what there is.
+   `doughjo recipe list`, `doughjo plan list` and `doughjo history list` show what there is.
 2. **Before writing, say what will be in it, what will be left out and where it goes:**
 
    | Kind | In it | Left out |
    |---|---|---|
    | recipe | the latest revision, in its own words | nothing |
+   | plan | the kitchen sheet: amounts, steps, temperatures, signs | profile and notes; also what was agreed during a bake |
    | run | recipe, steps, settings, measurements, dates and times | profile, pictures and free notes |
    | run with `--include-personal` | all of that, **with** the kitchen profile, pictures and every note | nothing |
    | review | the whole review, with everything the person said | nothing |
@@ -27,6 +28,7 @@ First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and fol
 
    ```sh
    doughjo export recipe RECIPE --to 'DIR'
+   doughjo export plan PLAN --to 'DIR'
    doughjo export run RUN --to 'DIR'
    doughjo export review RUN --to 'DIR'
    doughjo export profile --to 'DIR'

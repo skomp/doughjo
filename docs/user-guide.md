@@ -21,7 +21,7 @@ a mistake.
 | `/doughjo:review` | judges a finished bake and picks one change for next time | `/doughjo:review` |
 | `/doughjo:history` | lists or compares your bakes | `/doughjo:history compare the last two` |
 | `/doughjo:learn` | explains something; changes nothing | `/doughjo:learn why does dough need rest?` |
-| `/doughjo:export` | writes records to a new folder | `/doughjo:export the last bake` |
+| `/doughjo:export` | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export the last bake` |
 
 `setup`, `catalog`, `bundle`, `plan`, `review` and `export` run only when you type them. The others
 may also start when you talk about your bake.
@@ -29,8 +29,9 @@ may also start when you talk about your bake.
 ## Good to know during a bake
 
 - **The coach can fall silent.** When your usage limit, your credit or your network runs out, it stops,
-  also while the oven is hot. Look at `/usage` before you start, and keep the plan where you can read
-  it without the computer. See [the README](../README.md#your-assistant-can-stop-in-the-middle-of-a-bake).
+  also while the oven is hot. Look at `/usage` before you start, and ask for the kitchen sheet: the
+  whole plan in a file to print or to open elsewhere. Changes you agree on during the bake are not on
+  it. See [the README](../README.md#your-assistant-can-stop-in-the-middle-of-a-bake).
 - **Set a timer yourself.** The coach cannot get in touch with you.
 - **Time runs on.** Dough rises during a pause too. Say when something happened, as well as you know:
   "about ten minutes ago" is fine, and so is "no idea".
@@ -41,34 +42,46 @@ may also start when you talk about your bake.
 
 ### Fewer questions from Claude Code
 
-Claude Code asks before it runs a command that writes. The skills lift that for reading, and `bake` and
-`resume` also for "step done", "pause" and "go on". According to the documentation of Claude Code this
-lasts only until your next message. To allow it for a whole bake, put this into
-`.claude/settings.json` in your baking folder before you begin:
+Claude Code asks before it runs a command that writes. While `bake` and `resume` are at work, they lift
+that for reading and for writing down what you report: a step that is done, a note, a measurement,
+heat, a preparation, a correction, a pause. According to the documentation of Claude Code this lasts
+only until your next message. To allow it for a whole bake, put this into `.claude/settings.json` in
+your baking folder before you begin:
 
 ```json
 {
   "permissions": {
     "allow": [
+      "Bash(doughjo guide *)",
+      "Bash(doughjo bundle read *)",
       "Bash(doughjo run status *)",
       "Bash(doughjo plan get *)",
-      "Bash(doughjo bundle show *)",
+      "Bash(doughjo profile get)",
       "Bash(doughjo run advance *)",
+      "Bash(doughjo run at *)",
+      "Bash(doughjo run heat *)",
+      "Bash(doughjo run prepare *)",
+      "Bash(doughjo run note *)",
+      "Bash(doughjo run reopen *)",
       "Bash(doughjo run pause *)",
-      "Bash(doughjo run resume *)"
+      "Bash(doughjo run resume *)",
+      "Skill(doughjo:bake)",
+      "Skill(doughjo:resume)"
     ]
   }
 }
 ```
 
-If you add `"Bash(doughjo run event *)"`, the coach can also write notes, measurements and
-corrections without asking. Know what else that covers: **changes to the plan of the bake that is
-going on, and the record that you agreed to them.** It cannot end a bake or give it up, and it cannot
-approve a new plan. The coach passes such notes as text over several lines. The documentation does not
-say whether a rule covers that, so Claude Code may still ask.
+None of these can change the plan, record that you agreed to something, or end a bake.
 
-Better leave the prompt in place for installing, for approving a plan, for giving up a bake and for
-exporting.
+- **Tried so far:** in test conversations, the rules for `run status`, `run advance` and the two skills
+  worked. The commands `run at`, `run heat`, `run prepare`, `run note`, `run reopen`, `guide` and
+  `bundle read` are newer and have not been tried with a live coach yet.
+- **Claude Code still asks** when you agree to a change of the plan or have used another ingredient.
+  Such a record goes in as JSON. In the test conversations, the rule `Bash(doughjo run event *)` did
+  not help with that.
+- It also asks when a bake starts or ends, when you agree to a plan or a source, and for an export.
+  Leave those questions in place.
 
 ## Your own recipes
 

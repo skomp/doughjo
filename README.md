@@ -38,8 +38,10 @@ how much you have left, and it cannot prevent this.
 - Before you start, look at `/usage` in Claude Code. If a limit is close, bake after it resets, or
   arrange for more usage first.
 - Do not run other large tasks with Claude during the bake.
-- Before you start, note down the plan: amounts, temperatures, times and what to look for. Keep it
-  where you can read it without the computer.
+- Before you start, take the kitchen sheet: the coach offers it after you have approved the plan and
+  before the bake starts. It has the amounts, temperatures, times and what to look for. Print it, or
+  keep it where you can read it without the computer. Changes you agree on later are not on it, so
+  note those down yourself.
 - Set your own timers. If the coach falls silent, go on from your notes. If you cannot, switch the
   oven off.
 
@@ -126,7 +128,7 @@ The checkout has to stay where it is.
 2. `/doughjo:setup` sets up the folder, lets you choose a bundle and asks a few questions. Before it
    installs the bundle, it shows where it comes from and asks whether you trust that source.
 3. `/doughjo:plan` makes the plan. Read it, ask, change it, then say yes.
-4. Look at `/usage`, and note down the plan in case
+4. Look at `/usage`, and take the kitchen sheet in case
    [the assistant stops](#your-assistant-can-stop-in-the-middle-of-a-bake).
    Then `/doughjo:bake` starts. From then on, just say what you have done.
 5. When the last step is done, the coach ends the bake. Then comes `/doughjo:review`, with cooled rolls.

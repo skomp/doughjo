@@ -2,15 +2,14 @@
 description: Judge a finished Doughjo bake against what you wanted, and choose one change for next time.
 argument-hint: "[first impression]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo findings list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
 
 # Review
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md`,
-`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/measurement-and-provenance.md` and
-`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them. The form with
-phase and step is not used here.
+First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
+`doughjo guide experimental-method`, each in a call of its own, and follow them. The form with phase
+and step is not used here.
 
 1. `doughjo run status`.
    - **`active` or `paused`:** with `can_finish` true only the end is missing: ask whether it is over,
@@ -58,9 +57,13 @@ phase and step is not used here.
    - `evaluation` follows `path` of each field: a path of two names is an object within an object.
    - Facts go into `observations`, guesses only into `hypotheses`. Leave `next_experiment` out if none
      was chosen.
-   - If everything was weighed before and after: `"masses": {"input_g": 810, "cooled_g": 690,
+   - Everything was weighed before **and** after: `"masses": {"input_g": 810, "cooled_g": 690,
      "input_cohort": "all nine", "cooled_cohort": "all nine"}`. The loss is worked out only if both name
      the same pieces. Give no percentage of your own.
+   - **Not weighed before: there is no loss,** neither in per cent nor in grams, not even roughly, and
+     also if the person asks for it. Planned weights do not replace weighed ones: do not set them
+     against each other. Say so, keep the weight they have as a fact, and suggest weighing before and
+     after next time.
    - Exit 2: the message names the field. Correct it, or ask.
 9. If two bakes agree on something, offer to keep it as a finding (`doughjo findings list` shows those
    there are):
@@ -74,7 +77,7 @@ phase and step is not used here.
 
 10. The next plan is `/doughjo:plan`. The recipe itself is not changed by a review.
 
-Later impressions and pictures can be added at any time, as an `observation` or with
+Later impressions and pictures can be added at any time, with `run note` or
 `doughjo run attach RUN 'FILE'`.
 
 Never call a result a failure, praise it against the person's own words, or read crispness, smell or

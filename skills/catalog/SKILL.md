@@ -2,12 +2,12 @@
 description: List what Doughjo can coach, refresh the catalogues, or add and remove a catalogue.
 argument-hint: "[add <address> | remove <name> | refresh]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo catalog list), Bash(doughjo catalog status), Bash(doughjo catalog discover --offline)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo catalog list), Bash(doughjo catalog status), Bash(doughjo catalog discover --offline)
 ---
 
 # Catalogues
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+First read `doughjo guide coaching-contract` and follow it.
 
 A catalogue is a list of bundles and where they are. Being listed is no recommendation, and
 listing installs nothing.

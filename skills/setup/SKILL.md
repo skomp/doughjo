@@ -2,12 +2,12 @@
 description: Set up Doughjo in this folder, or bring the kitchen profile up to date. Asks a few questions, one at a time.
 argument-hint: "[what has changed]"
 disable-model-invocation: true
-allowed-tools: Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo bundle show *), Bash(doughjo recipe list), Bash(doughjo catalog list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
 ---
 
 # Set up
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and follow it.
+First read `doughjo guide coaching-contract` and follow it.
 
 Use this for a first start, for a new product and when something in the kitchen has changed. In
 that last case, skip points 2 and 3.
@@ -27,7 +27,7 @@ that last case, skip points 2 and 3.
 
    Exit 4: there is one already. Use it.
 3. If `selected_bundle` is null, or they want another product, let the person choose what they want
-   to bake. Read `${CLAUDE_PLUGIN_ROOT}/skills/bundle/SKILL.md` and do what "Install" says there.
+   to bake. Do what `doughjo guide installing-a-bundle` says.
    Ask even if only one is on offer. If nothing on offer fits the wish, say that it is not supported
    yet, and do not make up a recipe.
 4. `doughjo profile get`. Then read the bundle's instructions and its questions (the contract says

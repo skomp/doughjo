@@ -1,13 +1,13 @@
 ---
 description: List or compare past Doughjo bakes. Use when the person asks what was different between their bakes or what they have learned so far.
 argument-hint: "[which bakes]"
-allowed-tools: Bash(doughjo history list), Bash(doughjo history compare *), Bash(doughjo review show *), Bash(doughjo findings list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo history list), Bash(doughjo history compare *), Bash(doughjo review show *), Bash(doughjo findings list)
 ---
 
 # History
 
-First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md` and
-`${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them. This only reads.
+First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, each in a call of
+its own, and follow them. This only reads.
 
 **What have I baked?** `doughjo history list`: date, what it was, finished or given up, reviewed or not.
 Name a bake by its date, not by its id. A run under `damaged` cannot be read: say so.

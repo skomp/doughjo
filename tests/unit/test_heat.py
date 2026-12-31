@@ -1146,6 +1146,100 @@ class AnyOrderTest(HeatCase):
                              self.log)
 
 
+class HeatLeftOnTest(HeatCase):
+    """A run that ends while something was last reported as on."""
+
+    def left_on(self, answer=None):
+        return {w["values"]["equipment"]: w["values"]["temperature_c"]
+                for w in (answer or self.see())["warnings"] if w["code"] == "heat_left_on"}
+
+    def end(self, kind):
+        if kind == "finished":
+            self.over(*STEPS)
+            return self.data("run", "finish", self.id)
+        return self.data("run", "abandon", self.id)
+
+    def test_both_ends_say_so_until_it_is_off(self):
+        for kind in ("finished", "abandoned"):
+            with self.subTest(kind):
+                self.begin()
+                self.heat(220, clock="10:05", **NOW)
+                self.heat(200, "tray")
+                self.assertEqual(self.left_on(), {})
+                answer = self.end(kind)
+                self.assertEqual(answer["status"], kind)
+                self.assertEqual(self.left_on(answer), {"oven": 220, "tray": 200})
+                said = answer["warnings"][0]
+                self.assertEqual(said["values"], {
+                    "equipment": "oven", "temperature_c": 220, "since": self.time("10:05")})
+                self.assertIn(f"doughjo run heat {self.id} --equipment oven --off",
+                              said["message"])
+                self.assertEqual(self.now_set(), {"oven": 220, "tray": 200})
+                for name, left in (("oven", {"tray": 200}), ("tray", {})):
+                    answer = self.data("run", "heat", self.id, "--equipment", name, "--off",
+                                       "--at", "now")
+                    self.assertEqual(self.left_on(answer), left)
+                    self.assertNotIn("heat_is_off", self.codes(answer))
+                self.assertEqual(self.now_set(), {"oven": "off", "tray": "off"})
+                self.assertTrue(run.load(self.ws, self.id).records[-1]["after_run"])
+                self.assertEqual(self.see()["status"], kind)
+
+    def test_nothing_is_said_if_it_is_off_or_nobody_said_a_heat(self):
+        self.begin()
+        self.assertEqual(self.left_on(self.end("abandoned")), {})
+        self.begin()
+        self.heat(240)
+        self.heat({"off": True})
+        self.assertEqual(self.left_on(self.end("finished")), {})
+
+    def test_a_temperature_agreed_to_since_does_not_hide_it(self):
+        self.begin()
+        self.over(*STEPS[:3])
+        self.heat(240)
+        self.agree(("bake", HOT, 225))
+        self.assertEqual(self.left_on(self.end("abandoned")), {"oven": 240})
+
+    def test_what_may_be_told_after_the_end(self):
+        self.begin()
+        self.heat(220, clock="10:05", **NOW)
+        self.tell("abandoned", clock="10:30", **NOW)
+        before = self.state()
+        self.heat({"off": True}, late=True, clock="10:40", minutes_ago=15)
+        self.assertEqual(self.left_on(), {"oven": 220})  # told late, it does not count
+        self.heat({"off": True}, minutes_ago=15)  # before the end, as if it was said then
+        self.assertEqual(self.left_on(), {})
+        self.heat(180)
+        self.assertEqual(self.left_on(), {"oven": 180})
+        after = self.state()
+        for key in ("status", "ended", "current", "steps", "changes", "times", "not_applied"):
+            self.assertEqual(after[key], before[key], key)
+        self.assertRefused("illegal_transition", "deviation_reported", data={
+            "statement": "x", "heat": {"equipment": "oven", "off": True}, "changes": [
+                {"step_id": "bake", "field": "duration_minutes", "to": {"min": 1, "max": 2}}]})
+
+    def test_a_comparison_does_not_count_it(self):
+        self.begin()
+        self.tell("abandoned")
+        first = self.id
+        self.begin()
+        self.tell("abandoned")
+        before = history.compare(self.ws, first, self.id)
+        self.heat({"off": True})
+        self.assertEqual(history.compare(self.ws, first, self.id), before)
+
+    def test_heat_comes_first(self):
+        self.begin()
+        self.over("prepare", "prove", "boil")
+        self.heat(240)
+        self.at("09:00")  # the clock was set back
+        found = self.codes(self.see())
+        self.assertEqual(found[0], "temperature_exceeds_rating")
+        self.assertIn("clock_behind", found[1:])
+        self.assertIn("preparation_not_recorded", found[1:])
+        answer = self.data("run", "note", self.id, "--text", "x", "--at", "now")
+        self.assertEqual(self.codes(answer)[0], "temperature_exceeds_rating")
+
+
 class ApprovedAfterHeatTest(HeatCase):
     def test_of_the_current_step_replaces_it(self):
         self.begin()
@@ -1229,7 +1323,7 @@ class HeatAndStepsTest(HeatCase):
         self.over(*STEPS)
         self.assertEqual(self.now_set(), {"oven": 220})
         self.tell("finished")
-        self.assertEqual(self.now_set(), {})  # nobody says anything of it any more
+        self.assertEqual(self.now_set(), {"oven": 220})  # nobody said that it is off
         self.assertEqual(history.compare(self.ws, first, self.id)["variables"], [])
         self.begin("13:00")
         self.over(*STEPS[:3])

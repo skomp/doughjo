@@ -5,7 +5,7 @@
 ``abandoned.json`` is there only for a run whose journal was damaged when it was given up.
 
 A record is ``id``, ``seq``, ``type``, ``recorded_at``, ``occurred_at``, ``time_precision``,
-``step_id`` and ``data``, and where it applies ``late``, ``after_run`` (an observation added
+``step_id`` and ``data``, and where it applies ``late``, ``after_run`` (something added
 when the run was over), ``time_given`` (what a time was worked out from: ``"now"`` or
 ``{"minutes_ago": 10}``) and ``batch`` (see ``journal``).
 ``events`` says what an event may hold, ``state`` what a record does, ``deviation`` what the
@@ -221,7 +221,7 @@ def _record(request: dict, state: dict, clock: Clock) -> dict:
     if "times" in data:
         data = {**data, "times": {step_id: resolved(stated, clock, state)
                                   for step_id, stated in data["times"].items()}}
-    after_run = state["status"] in states.OVER and request["type"] == "observation"
+    after_run = state["status"] in states.OVER and states.allowed_after(request["type"], data)
     # What was at an earlier time, or after the run, need not be of the step that is current.
     step_id = request["step_id"] or (
         None if request["late"] or after_run else state["current"])

@@ -795,7 +795,7 @@ class DeviationTest(RunCase):
         self.assertEqual(self.codes(told), ["temperature_exceeds_rating"] * 2)
         seen = self.see()
         self.assertEqual([w["values"].get("temperature") for w in seen["warnings"]],
-                         [None, 280, 280])
+                         [280, 280, None])
         self.assertEqual(seen["current_step"]["settings"]["temperature_c"], 280)
         self.assertEqual(seen["current_step"]["changed"][0]["by"], "reported")
         self.assertEqual(seen["open_deviations"], [])

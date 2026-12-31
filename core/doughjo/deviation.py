@@ -214,6 +214,31 @@ def equipment_warnings(run_plan: dict, state: dict, equipment: dict, language: s
             run_plan, state, live, left)])
 
 
+def left_on(run_id: str, run_plan: dict, state: dict, language: str, clock_of) -> list:
+    """What was last reported as on in a run that is over. A temperature agreed to since does not
+    hide it: nobody said that the thing is off.
+    """
+    return [warning(
+        "heat_left_on", f"the run is over, and {_title(run_plan, name, language)!r} was last "
+        f"reported as set to {plans._number(entry['temperature_c'])} °C; nobody said that it is "
+        "off. Ask now. Once it is off, record that with "
+        f"'doughjo run heat {run_id} --equipment {name} --off --at now'", equipment=name,
+        temperature_c=entry["temperature_c"], since=clock_of(entry["said"]))
+        for name in states.heat_users(run_plan)
+        for entry in [state["heat"].get(name, {"off": True})] if "off" not in entry]
+
+
+# The most dangerous first. A list that is long is not always read to its end.
+_FIRST = ("temperature_exceeds_rating", "heat_left_on", "rating_unknown", "heat_is_off",
+          "heat_reported_in_part")
+
+
+def heat_first(warnings: list) -> list:
+    """``warnings`` with those about heat before all others, which stay in their order."""
+    return sorted(warnings, key=lambda said: (
+        _FIRST.index(said["code"]) if said["code"] in _FIRST else len(_FIRST)))
+
+
 def _title(run_plan: dict, name: str, language: str) -> str:
     return plans._text(run_plan["equipment"].get(name, {}).get("title", name), language)
 
@@ -330,6 +355,8 @@ def said_about(ws: Workspace, run_plan: dict, record: dict, before: dict, after:
         equipment = workspaces.profile_get(ws)["data"].get("equipment", {})
         found = _check_changes(run_plan, before, changes, clock, equipment, approving)
         return equipment_warnings(run_plan, after, equipment, "en") + found
+    if record.get("after_run") and "heat" in data:
+        return _not_applied(run_plan, before, data["heat"]) if record.get("late") else []
     if record["type"] == "deviation_reported":
         later = states.later_changes(before, data.get("changes", []))
         said = equipment_warnings(run_plan, after, *equipment_now(ws, run_plan)[:1], "en")

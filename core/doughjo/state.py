@@ -81,15 +81,24 @@ def replay(plan: dict, records: list) -> dict:
     return state
 
 
+def allowed_after(kind: str, data: dict) -> bool:
+    """Whether this can be recorded once the run is over: what is seen, and what a thing is set
+    to now or that it is off.
+    """
+    return kind == "observation" or (
+        kind == "deviation_reported" and "heat" in data and "changes" not in data)
+
+
 def advance(state: dict, plan: dict, record: dict) -> dict:
     """The state after one more record; ``illegal_transition`` or ``invalid`` if it cannot
     follow. ``state`` itself is left as it is.
     """
     after_run = record.get("after_run", False)
-    if after_run and record["type"] != "observation":
+    if after_run and not allowed_after(record["type"], record["data"]):
         raise DoughjoError("invalid", f"{record['type']} cannot be recorded after the run")
     if state["status"] in OVER and not after_run:
-        raise _illegal(f"the run is {state['status']}; only observations can be added to it")
+        raise _illegal(f"the run is {state['status']}; only observations can be added to it, and "
+                       "what something is set to now or that it is off")
     state = copy.deepcopy(state)
     set_back = _read_clock(state, record)
     if not after_run:
@@ -100,6 +109,8 @@ def advance(state: dict, plan: dict, record: dict) -> dict:
         _follow_heat(state, plan)
         if not record.get("late") and record["type"] != "beginning_corrected":
             _know(state, record)
+    elif record["type"] == "deviation_reported":
+        _reported(state, plan, record)
     state["state_version"] = record["seq"]
     return state
 
@@ -460,7 +471,7 @@ def _reported(state, plan, record):
     if heat:
         entry["heat"] = heat
         # To switch off what nothing needs any more is what everyone does in the end.
-        entry["as_usual"] = "off" in heat and all(
+        entry["as_usual"] = record.get("after_run", False) or "off" in heat and all(
             is_settled(state, plan, item["id"]) for item in heat_users(plan)[heat["equipment"]])
         _heat(state, plan, record)
     later = later_changes(state, changes)
@@ -667,7 +678,6 @@ _EFFECTS = {
     "deviation_rejected": _rejected, "deviation_reported": _reported, "paused": _paused,
     "resumed": _resumed, "finished": _finished, "abandoned": _abandoned,
 }
-TYPES = tuple(_EFFECTS)
 
 
 # --- elapsed time ----------------------------------------------------------------------

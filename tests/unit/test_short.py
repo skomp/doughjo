@@ -514,6 +514,44 @@ class EquipmentTest(RunCase):
             "equipment": "kiln", "known": ["bowl", "oven", "pot", "tray"]}))
         self.assertIn("bowl, oven, pot, tray", said["message"])
 
+    def test_a_limit_that_stays_is_named(self):
+        self.tell_of("tray", "--available", "yes", "--max-temperature-c", "250")
+        for argv in (("--available", "yes"), ("--available", "no"), ("--available", "yes")):
+            answer, kept = self.tell_of("tray", *argv)
+            self.assertEqual(kept["max_temperature_c"], 250)
+            said = [(w["code"], w["values"]) for w in answer["warnings"]]
+            self.assertEqual(said, [("rating_kept", {
+                "equipment": "tray", "max_temperature_c": 250})] if argv[1] == "yes" else [])
+        self.assertIn("250 °C", answer["warnings"][0]["message"])
+        for argv in (("--available", "yes", "--max-temperature-c", "240"),
+                     ("--max-temperature-c", "unknown"), ("--available", "yes")):
+            answer, _ = self.tell_of("tray", *argv)
+            self.assertEqual(answer["warnings"], [])
+
+    def test_a_limit_that_may_be_in_fahrenheit(self):
+        for limit, said in (("300", []), ("450", [("rating_implausible", {
+                "equipment": "oven", "max_temperature_c": 450, "if_fahrenheit_c": 232})])):
+            answer, kept = self.tell_of("oven", "--max-temperature-c", limit)
+            self.assertEqual(kept["max_temperature_c"], int(limit))
+            self.assertEqual([(w["code"], w["values"]) for w in answer["warnings"]], said)
+        self.assertIn("450 °F is 232 °C", answer["warnings"][0]["message"])
+        answer, _ = self.tell_of("oven", "--available", "no")  # said once
+        self.assertEqual(answer["warnings"], [])
+
+    def test_the_json_form_says_both_too(self):
+        def update(patch):
+            answer = self.data("profile", "update", "--input", "-", "--expect-revision",
+                               str(workspace.profile_get(self.ws)["revision"]), stdin=patch)
+            return [(w["code"], w["values"]["equipment"]) for w in answer["warnings"]]
+        self.assertEqual(update({"equipment": {
+            "tray": {"available": True, "max_temperature_c": 250},
+            "oven": {"max_temperature_c": 500}}}), [("rating_implausible", "oven")])
+        self.assertEqual(update({"equipment": {"tray": {"available": True}}}),
+                         [("rating_kept", "tray")])
+        self.assertEqual(update({"language": "de", "equipment": {"tray": {"$remove": True}}}), [])
+        self.assertEqual(update({"equipment": {"tray": {"available": True}}}), [])
+        self.assertEqual(update({"equipment": {"$remove": True}}), [])
+
     def test_without_a_bundle_or_a_profile(self):
         target = self.tmp / "fresh"
         target.mkdir()

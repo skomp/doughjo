@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import (bundle, calc, catalog, export, history, install, jsonio, plan, reading, review,
                run, status, workspace)
+from .deviation import heat_first
 from .errors import EXIT_STATUS, DoughjoError
 from .events import warning
 
@@ -391,11 +392,47 @@ def _register_workspace(subparsers):
     command("show", lambda args: _open(args).info, "the workspace")
 
 
+# Few things in a kitchen are made for more than 300 °C, and those that are, such as stone or
+# steel, are only asked about once. A limit in °F is usually between 350 and 550, so a higher
+# threshold would let most of those pass.
+_PLAUSIBLE_LIMIT_C = 300
+
+
+def _limit_warnings(patch: dict, after: dict) -> list:
+    """What to look at again in the temperature limits that ``patch`` set or left as they were."""
+    said, equipment = [], patch.get("equipment", {})
+    for name, facts in equipment.items():
+        if not isinstance(facts, dict) or name not in after.get("equipment", {}):
+            continue
+        limit = after["equipment"][name].get("max_temperature_c")
+        if limit is None or workspace.is_unknown(limit):
+            continue
+        if "max_temperature_c" not in facts:
+            if facts.get("available") is True:
+                said.append(warning(
+                    "rating_kept", f"{name!r} still counts as standing up to {limit:g} °C, which "
+                    "was recorded before. If it is another one now, record its own limit with "
+                    f"'doughjo profile equipment {name} --max-temperature-c', or 'unknown'",
+                    equipment=name, max_temperature_c=limit))
+        elif limit > _PLAUSIBLE_LIMIT_C:
+            celsius = math.floor((limit - 32) * 5 / 9)
+            said.append(warning(
+                "rating_implausible", f"{limit:g} °C is recorded for {name!r}, which is more than "
+                f"most things can stand. Is it °F on the label? {limit:g} °F is {celsius} °C: "
+                "record that then", equipment=name, max_temperature_c=limit,
+                if_fahrenheit_c=celsius))
+    return said
+
+
 def _register_profile(subparsers):
     command = _group(subparsers, "profile", "what is known about you and your kitchen")
     command("get", lambda args: workspace.profile_get(_open(args)), "the current profile")
-    command("update", lambda args: workspace.profile_update(
-        _open(args), _input_object(args), args.expect_revision),
+
+    def update(args):
+        patch = _input_object(args)
+        record = workspace.profile_update(_open(args), patch, args.expect_revision)
+        return {**record, "warnings": _limit_warnings(patch, record["data"])}
+    command("update", update,
         "apply a JSON merge patch", example={"equipment": {
             "tray": {"available": True, "max_temperature_c": 230}}}).add_argument(
         "--expect-revision", type=int, metavar="N", help="the revision the patch changes")
@@ -411,12 +448,13 @@ def _register_profile(subparsers):
                                "or both")
         opened = _open(args)
         known = plan.equipment_of_bundle(opened)
-        record = workspace.profile_update(opened, {"equipment": {args.id: facts}},
-                                          args.expect_revision)
-        return {**record, "warnings": [] if known is None or args.id in known else [warning(
+        patch = {"equipment": {args.id: facts}}
+        record = workspace.profile_update(opened, patch, args.expect_revision)
+        said = _limit_warnings(patch, record["data"])
+        return {**record, "warnings": said if known is None or args.id in known else [warning(
             "equipment_not_in_bundle", f"it is kept, but the selected bundle uses no {args.id!r}, "
             f"so its plans do not look at it. It uses: {', '.join(known) or 'nothing'}",
-            equipment=args.id, known=known)]}
+            equipment=args.id, known=known), *said]}
 
     one = command("equipment", equipment, "what is known of one thing in your kitchen; the rest "
                   "of the profile stays")
@@ -544,8 +582,8 @@ def _register_run(subparsers):
         said = result.pop("warnings", [])
         # What the status says too is said once, in the language of the answer.
         again = [(entry["code"], entry["values"]) for entry in answer["warnings"]]
-        answer["warnings"] = [entry for entry in said if (
-            entry["code"], entry["values"]) not in again] + answer["warnings"]
+        answer["warnings"] = heat_first([entry for entry in said if (
+            entry["code"], entry["values"]) not in again] + answer["warnings"])
         return {**answer, **result}
 
     def opened_for(args):

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import plan as plans, run as runs, state as states, timeutil
-from .deviation import equipment_now, equipment_warnings
+from .deviation import equipment_now, equipment_warnings, heat_first, left_on
 from .errors import DoughjoError
 from .events import out_of_range, warning
 from .workspace import Workspace, is_unknown
@@ -307,7 +307,7 @@ class _View:
 
     def heat_now(self) -> list:
         """What was reported to be set, in the plan's order; nothing else is known to be."""
-        live = states.heat_now(self.state, self.plan) if self.active else {}
+        live = states.heat_now(self.state, self.plan)
         return [{"equipment": name, "title": self.equipment([name])[0],
                  **{key: live[name][key] for key in ("temperature_c", "off") if key in live[name]},
                  "since": self.clock_of(live[name]["said"]),
@@ -332,6 +332,8 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
                 "clock_behind", f"this computer's clock says {now.isoformat()}, which is before "
                 f"a record made at {state['highest_recorded_at']}: ask what time it is",
                 now=now.isoformat(), highest_recorded_at=state["highest_recorded_at"]))
+    else:
+        warnings += left_on(run.id, run.plan, state, language, shown.clock_of)
     assumed = plans.assumptions(run.plan["recipe"], language)
     number = len(ids) if state["current"] is None else ids.index(state["current"]) + 1
     return {
@@ -377,7 +379,7 @@ def status(ws: Workspace, run_id: str | None = None, now: str | None = None,
     shown = view(run, moment, language, zone, equipment)
     warnings = unreadable + [warning(
         "run_damaged", entry["problem"], run_id=entry["run_id"]) for entry in damaged]
-    shown["warnings"] += warnings
+    shown["warnings"] = heat_first(shown["warnings"] + warnings)
     if full:
         shown["emergency"] = [plans._text(text, language)
                               for text in run.plan.get("emergency", [])]

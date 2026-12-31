@@ -12,7 +12,8 @@ conversation and still have their text. Follow them.
 
 No catalogue, no update and no network is needed for this. The run has its own copy of the plan.
 
-With every message, first send again what could not be recorded before. Then `doughjo run status`:
+Danger first, before any command. Then send again what could not be recorded, then
+`doughjo run status`:
 
 - **`active` or `paused`:** do what "Coming back" in the last guide says, then go on with "For each
   message".

@@ -139,7 +139,8 @@ files under `.doughjo` and do not calculate amounts in your head.
 - **One `doughjo` command per call, and nothing beside it:** no `cd`, `echo`, `cat`, `&&`, `;`, pipe
   or Python. Claude Code refuses what it cannot check. The exit code is shown anyway.
 - **If something is not recorded:**
-  - Exit 2: correct the command once, at once, without a word about it.
+  - Exit 2: correct the command once, at once, without a word about it. Never change a time to make it
+    fit; for a refused time see the guide on recording.
   - Exit 4 or 5 while recording: the record is somewhere else. Read `doughjo run status`, and ask
     where they are if that does not settle it.
   - Permission refused, or it still fails: say in one plain sentence "I could not write that down",

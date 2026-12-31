@@ -10,11 +10,16 @@ If you have not seen this run in this conversation:
 1. If the person has already said what happened, use that. Else say in two or three sentences which
    step the record is at, since when and how sure that is ("at most 50 minutes"), and what was under
    way: heat that was on (`heat_now`), a preparation that was due, a change not yet agreed.
-2. **Heat first.** If `heat_now` names something that is on, or the current step has a temperature in
-   `settings`, or something was heating up, ask only: "Is it still on, and is somebody with it?" An
-   empty `heat_now` does not mean that everything is off. If the bake is hours past its end, something
-   hot and alone matters more than the result: say so. Otherwise ask **one** question about what has
-   happened since, such as what they are doing right now.
+2. **Heat first.** Ask only: "Is it still on, and is somebody with it?" if
+   - `heat_now` names something that is on, or something was heating up;
+   - the current step has a temperature in `settings`;
+   - or the plan has already heated something: `doughjo plan get PLAN` shows a step or preparation with
+     a temperature that comes before the current step. A preparation that is done has left the lists
+     of the status, but what it heated may still be on.
+
+   An empty `heat_now` does not mean that everything is off. If in doubt, ask about heat. If the bake
+   is hours past its end, something hot and alone matters more than the result: say so. Otherwise ask
+   **one** question about what has happened since, such as what they are doing right now.
 3. Record the answer. If `paused`, also `doughjo run resume RUN`.
 4. Read the bundle's instructions for the time of the bake, with `doughjo bundle read --run RUN` as the
    contract says, and `doughjo profile get` for what each thing can stand.

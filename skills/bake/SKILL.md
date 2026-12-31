@@ -10,7 +10,8 @@ First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-pro
 `doughjo guide during-a-bake`, each in a call of its own, unless you have read them in this
 conversation and still have their text. Follow them.
 
-With every message, first send again what could not be recorded before. Then `doughjo run status`:
+Danger first, before any command. Then send again what could not be recorded, then
+`doughjo run status`:
 
 - **`active`:** go on from there. Never start again, whatever the person calls it. If you have not
   seen this run in this conversation, begin with "Coming back" in the last guide.

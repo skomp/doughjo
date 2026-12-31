@@ -816,6 +816,29 @@ class InputsTest(unittest.TestCase):
         named = names_in(section(DURING, "Coming back"))
         self.assertLessEqual({"heat_now", "settings"}, named)
 
+    def test_coming_back_after_something_was_heated(self):
+        """Between two hot steps the status shows no heat at all; only the plan does."""
+        with self.fresh():
+            answer = self.type(self.shown("run prepare", "--done"))
+            plan = self.type("doughjo plan get PLAN")
+        self.assertEqual(answer["heat_now"], [])
+        self.assertNotIn("temperature_c", answer["current_step"].get("settings") or {})
+        self.assertNotIn("heat-oven", [p["id"] for p in answer["preparations_outstanding"]])
+        self.assertIn("temperature_c", words_of(
+            next(p for p in plan["preparations"] if p["id"] == "heat-oven")))
+        self.assertIn("doughjo plan get PLAN", commands(section(DURING, "Coming back")))
+
+    def test_danger_then_what_is_missing_then_the_status(self):
+        """The skills and the guide must not give the same three things different orders."""
+        for path in (SKILLS["bake"], SKILLS["resume"], DURING):
+            text = " ".join(path.read_text("utf-8").split("\n## For each message")[-1].split())
+            text = text.split("Follow them.")[-1]
+            order = [re.search(word, text)
+                     for word in (r"\bDanger", r"[Ss]end (it )?again", "run status")]
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertNotIn(None, order)
+                self.assertEqual(order, sorted(order, key=lambda found: found.start()))
+
     def test_the_bundle_that_counts_is_read(self):
         """Another version may be selected than the one the plan or the run was made with."""
         start = commands(section(SKILLS["bake"], "Start"))

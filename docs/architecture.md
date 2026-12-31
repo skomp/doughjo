@@ -236,7 +236,7 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
 | `deviation_reported` | the user already did it; recorded without claiming prior approval |
 | `paused`, `resumed` | the conversation; physical time keeps running |
-| `finished`, `abandoned` | terminal |
+| `finished`, `abandoned` | terminal; only through `run finish` and `run abandon`, not `run event` |
 
 - `run start` checks the plan against the current profile again; a new error stops it.
 - One unfinished run per workspace. Repeating `run start` for it returns the existing state.
@@ -248,6 +248,16 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   temperature can only be reported, and then warns while the equipment is in use. A known rating
   counts even if the item is marked unavailable. A needed item that is unavailable is a warning in
   `run status`.
+- `deviation_reported` may carry `heat` (`equipment`, `temperature_c`): what the thing is set to
+  now. It counts for every step and preparation that is not over and uses the thing at a
+  temperature, and its rating warnings appear at once. It ends with another report about the thing,
+  an approved temperature of the current step or of a preparation not done, or the end of the run.
+  An approved temperature of a later step takes over when that step begins or is passed over.
+  `step_reopened` leaves the heat as it is. Status lists it in `heat_now`.
+- A temperature reported in `changes` counts for its step only, and warns (`reported_for_one_step`)
+  if other steps with the same equipment keep another one.
+- `proposal_exceeds_rating` is about a proposal: nothing is set yet, and it cannot be approved.
+  `temperature_exceeds_rating` in a run is about a report or the plan now above a rating.
 - After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay
   in the journal.
 - `finish` needs every step completed or skipped.
@@ -273,7 +283,11 @@ ready times carry their own precision (`due_precision`, `ready_precision`).
 
 `review form` returns the bundle's evaluation fields, ready to ask one at a time. It is in English
 where the bundle has no other language, and the coach translates. A field carries the limits that
-`review save` enforces (`values`, `const`, `pattern`, `items`). More than 500 fields are refused.
+`review save` enforces (`values`, `const`, `pattern`, `items`). `other_names` lists where the bundle
+allows further names. More than 500 fields are refused, nested ones included.
+
+`plan list` gives every plan revision, newest first. `bundle show ID`, `--plan` or `--run` gives the
+folder of the installed revision after checking its digest.
 
 `export run` includes only fields on an allow-list and names the rest in `left_out`: profile data,
 attachments and free notes stay out unless `--include-personal` is given. A personal recipe keeps

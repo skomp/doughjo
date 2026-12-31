@@ -19,7 +19,8 @@ not when you were told.
   once; else use the signs.
 - "Done" in a message that arrives long after the step could have ended is not "now". Ask, or leave
   the time out.
-- An `observation` or a preparation from before the last recorded time needs `"late": true` as well.
+- An `observation`, or a preparation that heats nothing, from before the last recorded time needs
+  `"late": true` as well. For heat see below.
 - If a time is refused because it does not fit the record, say what the record has and ask. If the
   person does not know, record without a time.
 - Warning `clock_contradicts` or `clock_behind`: the computer's clock does not fit the record. Ask
@@ -132,12 +133,26 @@ doughjo run event RUN --input - <<'JSON'
 JSON
 ```
 
+- **Told afterwards, and it still holds,** but the time is before the last record: leave out both the
+  time and `late`, whatever the error message advises. The time goes into `statement` and `note`.
+  Never use "now" instead. The same goes for "off".
+
+```sh
+doughjo run event RUN --input - <<'JSON'
+[{"type": "deviation_reported",
+  "data": {"statement": "On at 220 since ten minutes ago", "heat": {"equipment": "HEATED", "temperature_c": 220}}},
+ {"type": "preparation_started", "data": {"preparation_id": "PREPARATION", "note": "Ten minutes ago"}}]
+JSON
+```
+
+  The record then has no time for when it is ready, and there may be no warning. Promise none. Tell
+  the person to wait for the sign that it is hot, or to count the full heating time from now.
 - `heat_now` lists what was reported, with the thing, its temperature or `off`, and since when. An
   empty list means that nobody said anything, not that everything is off.
-- After "off", another temperature or a preparation told `late`, `ready_in_minutes` is null: nobody
-  knows whether it is hot enough. Do not name a time. Before a step that needs it, ask whether it is
-  on, at what temperature and since when. If the person does not know, the step waits for the sign
-  that it is hot, such as its own signal.
+- After "off", another temperature or a preparation told `late` or without a time,
+  `ready_in_minutes` is null or missing: nobody knows whether it is hot enough. Do not name a time.
+  Before a step that needs it, ask whether it is on, at what temperature and since when. If the
+  person does not know, the step waits for the sign that it is hot, such as its own signal.
 - That it is set right does not say that it is hot. Report the heat first if it had changed, then
   `preparation_started`, or `preparation_done` once the person has seen the sign. Without `late`.
 

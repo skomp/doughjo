@@ -77,8 +77,8 @@ step needs something not ready yet, use `ready_in_minutes` and the bundle's advi
 | `proposal_exceeds_rating` | nothing is that hot. See "A change" |
 | `rating_unknown` | say that nobody knows whether the thing can stand this heat. Go back to the plan's temperature, or find the limit on it |
 | `heat_is_off` | say what still needs it, and ask whether it should go on again |
-| `readiness_unknown` | this step needs something hot, and nobody knows whether it is. Ask whether it is on, at what temperature and since when. If that is not known, the step waits. See "Heat" in the file on recording |
-| `late_heat_not_applied` | it was noted, but `counts` still holds. Ask what the thing is set to now |
+| `readiness_unknown` | this step needs something hot, and nobody knows whether it is. Ask, and let the step wait until it is known. See "Heat" in the file on recording |
+| `late_heat_not_applied` | it was noted, but `counts` still holds. Ask what the thing is set to now, and report that without `late` |
 | `equipment_unavailable` | say what is missing before the step that needs it. Look for a safe substitute in the bundle |
 | `preparation_not_recorded` | if the current step depends on it, or needs its heat, ask whether it is done and hot. Else let it go |
 | `preparation_too_late`, `preparation_timing_unknown` | say that it may not be ready in time, and what to do until then |

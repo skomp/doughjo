@@ -624,6 +624,40 @@ class InputsTest(unittest.TestCase):
         return {h["equipment"]: "off" if h.get("off") else h["temperature_c"]
                 for h in answer["heat_now"]}
 
+    def test_heat_told_afterwards_counts_without_a_time(self):
+        """Something was recorded after it, so its time is refused; the text says what to do."""
+        told = self.recording("since ten minutes ago")
+        events = json.loads(told)
+        self.assertFalse([e for e in events if set(e) & {"late", "occurred_at", "minutes_ago"}])
+        with self.fresh():
+            self.type(_EVENT, self.event_like("preparation_done"))
+            self.type(_EVENT, self.event_like('"off": true'))
+            with self.assertRaisesRegex(AssertionError, "before the last known time"):
+                self.type(_EVENT, json.dumps([{**e, "minutes_ago": 10} for e in events]))
+            answer = self.type(_EVENT, told)
+            self.assertEqual(self.heat(answer), {"oven": 220})
+            for code in ("heat_is_off", "late_heat_not_applied"):
+                self.assertIsNone(self.warning(answer, code))
+            oven = next(p for p in answer["preparations_outstanding"] if p["id"] == "heat-oven")
+            self.assertEqual(oven["status"], "started")
+            self.assertIsNone(oven.get("ready_in_minutes"))
+            self.type(_EVENT, self.event_like("preparation_done"))
+            off = json.loads(self.event_like('"off": true'))
+            del off["occurred_at"]
+            self.assertEqual(self.heat(self.type(_EVENT, json.dumps(off))), {"oven": "off"})
+
+    def test_after_the_end_the_review_does_not_go_back_to_the_bake(self):
+        """A finished run has ``can_finish`` false too, so the status has to be asked first."""
+        with self.fresh("over"):
+            answer = self.type("doughjo run status")
+        self.assertEqual((answer["status"], answer["can_finish"]), ("finished", False))
+        first = SKILLS["review"].read_text("utf-8").split("\n1. ")[1].split("\n2. ")[0]
+        unfinished, other = first.split("**Anything else:**")
+        self.assertIn("**`active` or `paused`:**", unfinished)
+        self.assertIn("/doughjo:bake", unfinished)
+        self.assertNotIn("/doughjo:bake", other)
+        self.assertNotIn("`can_finish`", other)
+
     def test_a_proposal_over_a_limit_is_put_away_without_words_of_the_person(self):
         propose = self.event_like("deviation_proposed").replace("200", "400")
         reject = self.event_like("deviation_rejected")

@@ -1,7 +1,7 @@
 ---
 description: Pick up an unfinished Doughjo bake in a new conversation or after a break. Use when the person comes back to a bake that has begun. Not for other work.
 argument-hint: "[what has happened since]"
-allowed-tools: Bash(doughjo run status *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo workspace show)
+allowed-tools: Bash(doughjo run status *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan get *), Bash(doughjo bundle show *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
 
 # Resume
@@ -26,7 +26,8 @@ No catalogue, no update and no network is needed for this. The run has its own c
    right now, or what the thing on the table looks like.
 4. Record the answer. If `paused`, also `doughjo run resume RUN`. If they are further on, `reconciled`
    without a time unless they gave one.
-5. Read the bundle's instructions for the time of the bake, then go on as
+5. Read the bundle's instructions for the time of the bake, and `doughjo profile get` for what each
+   thing can stand. Then go on as
    `${CLAUDE_PLUGIN_ROOT}/skills/bake/SKILL.md` says, from "For each message".
 
 Never:

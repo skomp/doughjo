@@ -12,12 +12,13 @@ First read `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/coaching-contract.md`,
 `${CLAUDE_PLUGIN_ROOT}/knowledge/shared/experimental-method.md`, and follow them. The form with
 phase and step is not used here.
 
-1. `doughjo run status`. If a run is `active` or `paused` and `can_finish` is true, only the end is
-   missing: ask whether it is over, then `doughjo run finish RUN`. If `can_finish` is false, steps
-   are still open: go back to `/doughjo:bake`. Else `doughjo history list`: take the newest run that
-   is over; ask if another could be meant. If it has `reviews` already, `doughjo review show RUN`:
-   ask whether they want to add to it or change it. A changed review is kept beside the earlier one.
-   It is not a new bake.
+1. `doughjo run status`.
+   - **`active` or `paused`:** with `can_finish` true only the end is missing: ask whether it is over,
+     then `doughjo run finish RUN`, and go on with point 2. With `can_finish` false steps are still
+     open: go back to `/doughjo:bake`.
+   - **Anything else:** `doughjo history list`. Take the newest run that is over; ask if another could
+     be meant. If it has `reviews` already, `doughjo review show RUN`: ask whether they want to add to
+     it or change it. A changed review is kept beside the earlier one. It is not a new bake.
 2. `doughjo review form RUN`. Exit 5: the run is not over, see point 1.
 3. Read what the bundle's instructions say about judging. If it wants something cooled first, ask
    how long ago it was finished. Too early: say from when on it counts, note warm impressions as

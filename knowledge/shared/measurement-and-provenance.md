@@ -134,10 +134,12 @@ JSON
 
 - `heat_now` lists what was reported, with the thing, its temperature or `off`, and since when. An
   empty list means that nobody said anything, not that everything is off.
-- After "off" or another temperature, `ready_in_minutes` can be null: nobody knows whether it is hot
-  enough. Do not name a time. Before a step that needs it, ask whether it is on, at what temperature
-  and since when. If the person does not know, the step waits for the sign that it is hot, such as
-  its own signal.
+- After "off", another temperature or a preparation told `late`, `ready_in_minutes` is null: nobody
+  knows whether it is hot enough. Do not name a time. Before a step that needs it, ask whether it is
+  on, at what temperature and since when. If the person does not know, the step waits for the sign
+  that it is hot, such as its own signal.
+- That it is set right does not say that it is hot. Report the heat first if it had changed, then
+  `preparation_started`, or `preparation_done` once the person has seen the sign. Without `late`.
 
 ## Three kinds of statement
 

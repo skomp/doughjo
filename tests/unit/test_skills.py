@@ -91,9 +91,10 @@ OTHER_NAMES = {"doughjo", "git", "http", "bundle.json"}
 # They are looked up in the program instead.
 RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
-    "derived_from", "equipment_unavailable", "invalid", "later_step_not_changed", "no_known_change",
-    "not_asked", "out_of_range", "paused", "preparation_timing_unknown", "preparation_too_late",
-    "proposal_exceeds_rating", "rating_unknown", "record_cut_off", "run_damaged", "several_changes",
+    "derived_from", "equipment_unavailable", "invalid", "late_heat_not_applied",
+    "later_step_not_changed", "no_known_change", "not_asked", "out_of_range", "paused",
+    "preparation_timing_unknown", "preparation_too_late", "proposal_exceeds_rating",
+    "rating_unknown", "readiness_unknown", "record_cut_off", "run_damaged", "several_changes",
     "single_change", "stale", "supported", "temperature_exceeds_rating", "unavailable",
     "user_confirmed", "warning"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
@@ -607,6 +608,12 @@ class InputsTest(unittest.TestCase):
             answer = self.type(_EVENT, self.event_like('"reconciled"').replace("STEP", "bake")
                                .replace("LATER_bake", "bake"))
             self.assertEqual(answer["current_step"]["settings"]["temperature_c"], 220)
+            answer = self.type(_EVENT, self.event_like('"off": true'))
+            self.assertIsNotNone(self.warning(answer, "readiness_unknown"))
+            answer = self.type(_EVENT, hot.replace("240", "220"))
+            self.assertIsNotNone(self.warning(answer, "readiness_unknown"))
+            answer = self.type(_EVENT, self.event_like("preparation_done"))
+            self.assertIsNone(self.warning(answer, "readiness_unknown"))
 
     @staticmethod
     def warning(answer, code):
@@ -670,6 +677,15 @@ class InputsTest(unittest.TestCase):
             known |= words_of(json.loads(data)) | words_of(self.give(command, data))
         for line in self.event_lines():
             known |= words_of(json.loads(line)) | words_of(self.give(_EVENT, line))
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            for fragment in set(fragments(path.read_text("utf-8"))) - {'"ok": true'}:
+                known |= words_of(json.loads(filled(around(fragment)[1])))
+        late = json.loads(self.event_like('"heat"', '"temperature_c": 240').replace("240", "200"))
+        late.update(late=True, minutes_ago=5)
+        del late["occurred_at"]
+        answer = self.give(_EVENT, json.dumps(late))
+        self.assertIsNotNone(self.warning(answer, "late_heat_not_applied"))
+        known |= words_of(answer)
         with self.fresh("over"):
             for command in ("review form RUN", "findings list", "history compare RUN_A RUN_B",
                             "export recipe RECIPE --to 'DIR'"):

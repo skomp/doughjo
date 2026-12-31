@@ -297,13 +297,21 @@ where the bundle has no other language, and the coach translates. A field carrie
 `review save` enforces (`values`, `const`, `pattern`, `items`). `other_names` lists where the bundle
 allows further names. More than 500 fields are refused, nested ones included.
 
-`run at`, `run heat`, `run prepare`, `run note` and `run reopen` are short forms of `run event` without
+`run at`, `run heat`, `run prepare`, `run note`, `run reopen`, `run changed` and `run skip` are short forms of `run event` without
 JSON. They only record: none can propose or approve a change, or end a run. A permission rule for
 note-taking can name them. The `statement` of a reported heat and the `reason` of `reconciled` may be
 an explicit unknown.
 
 `guide NAME` prints a file of `knowledge/shared/`, and `bundle read` a file of an installed bundle after
 checking its digest, marked as data. Both print text, not JSON.
+
+`run at --correct` changes when the current step began: it reopens the step and enters it again, both
+or neither.
+
+A workflow may name its settings and their values (`settings`) and what to do when something goes
+wrong (`emergency`), a recipe what its formula assumes (`formula_titles`). File names in a bundle are
+limited to ASCII letters, digits, `.`, `_`, `-` and `/`, so that a name cannot pose as a sentence of
+Doughjo.
 
 `export plan` writes a sheet from which a bake can be finished without the assistant. It shows the
 approved plan, not changes agreed to during a run.

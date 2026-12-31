@@ -239,6 +239,15 @@ class _View:
             shown.append(entry)
         return shown
 
+    def heat_now(self) -> list:
+        """What was reported to be set, in the plan's order; nothing else is known to be."""
+        live = states.heat_now(self.state, self.plan) if self.active else {}
+        return [{"equipment": name, "title": self.equipment([name])[0],
+                 "temperature_c": live[name]["temperature_c"],
+                 "since": self.clock_of(live[name]["said"]),
+                 "precision": live[name]["said"]["time_precision"]}
+                for name in states.heat_users(self.plan) if name in live]
+
     def open_deviations(self) -> list:
         return [{"id": ident, "reason": _short(entry["reason"]),
                  "changes": self.changes(entry["changes"])}
@@ -274,7 +283,7 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
         "previous_step": shown.previous_step(), "current_step": shown.current_step(),
         "elapsed": {**shown.elapsed, "since": shown.clock(
             timeutil.parse(shown.elapsed["since"]) if shown.elapsed["since"] else None)},
-        "next_step": shown.next_step(),
+        "next_step": shown.next_step(), "heat_now": shown.heat_now(),
         "can_finish": run.unfinished and state["current"] is None,
         "preparations_due_now": due, "preparations_outstanding": outstanding,
         "open_deviations": shown.open_deviations() if run.unfinished else [],

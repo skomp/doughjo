@@ -13,7 +13,7 @@ person stated stays. A clock that jumps forward leaves no such trace.
 import copy
 from datetime import datetime, timedelta
 
-from . import timeutil
+from . import plan as plans, timeutil
 from .errors import DoughjoError
 
 ACTIVE, PAUSED, FINISHED, ABANDONED = "active", "paused", "finished", "abandoned"
@@ -63,6 +63,7 @@ def begin(plan: dict, record: dict) -> dict:
                          for item in plan["preparations"]},
         "deviations": {}, "changes": [],
         "not_applied": [],  # reported of steps still to come
+        "heat": {},  # equipment: what it was last reported to be set to
     }
     _know(state, record)
     return state
@@ -86,13 +87,14 @@ def advance(state: dict, plan: dict, record: dict) -> dict:
         raise DoughjoError("invalid", f"{record['type']} cannot be recorded after the run")
     if state["status"] in OVER and not after_run:
         raise _illegal(f"the run is {state['status']}; only observations can be added to it")
-    state = copy.deepcopy(state)
+    before, state = state, copy.deepcopy(state)
     set_back = _read_clock(state, record)
     if not after_run:
         if set_back:
             _doubt_the_clock(state)
         _check_order(state, record)
         _EFFECTS[record["type"]](state, plan, record)
+        _follow_heat(before, state, plan, record)
         if not record.get("late"):
             _know(state, record)
     state["state_version"] = record["seq"]
@@ -123,6 +125,8 @@ def _doubt_the_clock(state: dict) -> None:
         for key in ("ended", "started", "done"):
             if key in entry:
                 entry[key] = doubted(entry[key])
+    for entry in state["heat"].values():
+        entry["said"] = doubted(entry["said"])
     state["times"] = [known for known in state["times"] if not known.get("by_clock")]
 
 
@@ -280,7 +284,7 @@ def _take_back_reports(state: dict) -> None:
     """
     last = {(change["step_id"], change["field"]): change for change in state["changes"]}
     ahead = [change for change in later_changes(state, state["changes"])
-             if change["by"] == "reported"]
+             if change["by"] == "reported" and "heat" not in change]
     state["changes"] = [change for change in state["changes"] if change not in ahead]
     state["not_applied"] += [change for change in ahead
                              if change is last[change["step_id"], change["field"]]]
@@ -396,12 +400,111 @@ def _forget_reports(state, changes):
 def _reported(state, plan, record):
     changes = record["data"].get("changes", [])
     later = later_changes(state, changes)
+    heat = record["data"].get("heat")
     state["deviations"][record["id"]] = {
-        "status": "reported", "statement": record["data"]["statement"], "changes": changes}
+        "status": "reported", "statement": record["data"]["statement"], "changes": changes,
+        **({"heat": heat} if heat else {})}
+    if heat:
+        _heat(state, plan, record, heat)
     _forget_reports(state, changes)
     said = {"by": "reported", "deviation": record["id"]}
     _change(state, record, [change for change in changes if change not in later], **said)
     state["not_applied"] += _noted(record, later, **said)
+
+
+# --- what is set now -------------------------------------------------------------------
+
+def heated_by(item: dict, plan: dict) -> set:
+    """The things that a step or preparation makes hot, optional ones too."""
+    return {name for name in (*item["equipment"], *item["optional_equipment"])
+            if plans._heated(name, plan["equipment"])}
+
+
+def heat_users(plan: dict) -> dict:
+    """``{equipment: ids}`` of the steps and preparations that use it at a temperature."""
+    users = {}
+    for item in (*plan["steps"], *plan["preparations"]):
+        if "temperature_c" in item["settings"]:
+            for name in sorted(heated_by(item, plan)):
+                users.setdefault(name, []).append(item["id"])
+    return users
+
+
+def _heat(state: dict, plan: dict, record: dict, heat: dict) -> None:
+    """Note what a thing is set to; told late, it does not undo what was said of a later time."""
+    name, told = heat["equipment"], _held(record)
+    known = state["heat"].get(name)
+    if record.get("late") and known and when(known["said"]) and when(told) < when(known["said"]):
+        return
+    state["heat"][name] = {"temperature_c": heat["temperature_c"], "said": told,
+                           "deviation": record["id"], "seq": record["seq"],
+                           "recorded_at": record["recorded_at"]}
+    _forget_reports(state, [{"step_id": ident, "field": TEMPERATURE}
+                            for ident in heat_users(plan)[name]])
+
+
+def heat_now(state: dict, plan: dict) -> dict:
+    """What was reported to be set and still is, as far as anyone said.
+
+    A temperature approved later takes its place: that of a preparation at once, that of a step
+    when the step begins. Nothing is deleted for it, so that a step opened again finds the heat
+    there that it had.
+    """
+    users, live = heat_users(plan), {}
+    for name, entry in state["heat"].items():
+        agreed = [change["step_id"] for change in state["changes"]
+                  if change["by"] == "approved" and change["field"] == TEMPERATURE
+                  and change["seq"] > entry["seq"] and change["step_id"] in users[name]]
+        if not any(ident not in state["steps"] or ident == state["current"]
+                   or is_over(state, ident) for ident in agreed):
+            live[name] = entry
+    return live
+
+
+def hottest(item: dict, plan: dict, heat: dict) -> tuple | None:
+    """``(equipment, entry)`` of what ``item`` uses that is set highest in ``heat``."""
+    return max(((name, heat[name]) for name in sorted(heated_by(item, plan) & set(heat))),
+               key=lambda pair: pair[1]["temperature_c"], default=None)
+
+
+def _temperature(item: dict, changes: list):
+    """What ``item`` is set to after ``changes``."""
+    return next((change["to"] for change in reversed(changes)
+                 if (change["step_id"], change["field"]) == (item["id"], TEMPERATURE)),
+                item["settings"].get("temperature_c"))
+
+
+def _follow_heat(before: dict, state: dict, plan: dict, record: dict) -> None:
+    """Make what is set now the temperature of all that is not over and uses it.
+
+    What is over keeps the temperature it had. What was said or agreed of one step since the
+    heat was reported, or with it, counts for that step.
+    """
+    if not state["heat"]:
+        return
+    state["changes"] = [change for change in state["changes"] if "heat" not in change
+                        or is_settled(state, plan, change["step_id"])]
+    live = heat_now(state, plan)
+    for item in (*plan["steps"], *plan["preparations"]):
+        ident = item["id"]
+        if "temperature_c" not in item["settings"] or is_settled(state, plan, ident):
+            continue
+        used = hottest(item, plan, live)
+        if used and used[1]["temperature_c"] != _temperature(item, state["changes"]) and not any(
+                (change["step_id"], change["field"]) == (ident, TEMPERATURE)
+                and change["seq"] >= used[1]["seq"] for change in state["changes"]):
+            name, entry = used
+            state["changes"].append({
+                "step_id": ident, "field": TEMPERATURE, "to": entry["temperature_c"],
+                "by": "reported", "heat": name,
+                **{key: entry[key] for key in ("deviation", "seq", "recorded_at")}})
+        preparation = state["preparations"].get(ident)
+        if (preparation and preparation["status"] == "started"
+                and before["preparations"][ident]["status"] == "started"
+                and _temperature(item, state["changes"]) != _temperature(item, before["changes"])
+                and not any(change["step_id"] == ident and change["seq"] == record["seq"]
+                            and "heat" not in change for change in state["changes"])):
+            preparation["ready_known"] = False
 
 
 def _paused(state, plan, record):

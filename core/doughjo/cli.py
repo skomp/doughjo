@@ -327,7 +327,10 @@ def _register_run(subparsers):
         """The status of a run, with what the command did and has to say."""
         answer = status.status(opened, run_id, language=args.language, full=args.full)
         result = dict(result or {})
-        answer["warnings"] = result.pop("warnings", []) + answer["warnings"]
+        said = result.pop("warnings", [])
+        known = [(entry["code"], entry["values"]) for entry in said]
+        answer["warnings"] = said + [entry for entry in answer["warnings"]
+                                     if (entry["code"], entry["values"]) not in known]
         return {**answer, **result}
 
     def opened_for(args):

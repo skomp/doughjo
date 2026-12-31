@@ -709,7 +709,7 @@ class DeviationTest(RunCase):
         self.begin()
         proposed = self.propose(("bake", "settings.temperature_c", 260))
         self.assertEqual(set(self.codes(proposed)),
-                         {"temperature_exceeds_rating", "preparation_temperature_differs"})
+                         {"proposal_exceeds_rating", "preparation_temperature_differs"})
         error = self.assertRefused("illegal_transition", "deviation_approved", data={
             "proposal_id": proposed["recorded"][0]["id"], "statement": "yes"},
             words=("250", "260"))
@@ -780,7 +780,8 @@ class DeviationTest(RunCase):
         change = {"step_id": "bake", "field": "settings.temperature_c", "to": 200}
         told = self.tell("deviation_reported", data={"statement": "it is at 200",
                                                      "changes": [change]})
-        self.assertEqual(self.codes(told), ["later_step_not_changed"])
+        self.assertEqual(self.codes(told),
+                         ["reported_for_one_step", "later_step_not_changed"])
         self.assertEqual(self.state()["changes"], [])
         self.tell("deviation_reported", data={"statement": "more water"})
         self.assertEqual([d["status"] for d in self.state()["deviations"].values()],
@@ -791,7 +792,8 @@ class DeviationTest(RunCase):
         hot = {"step_id": "bake", "field": "settings.temperature_c", "to": 280}
         told = self.tell("deviation_reported", data={"statement": "set to 280", "changes": [hot]})
         self.assertEqual(self.codes(told),
-                         ["temperature_exceeds_rating"] * 2 + ["later_step_not_changed"])
+                         ["temperature_exceeds_rating"] * 2
+                         + ["reported_for_one_step", "later_step_not_changed"])
         self.assertEqual(self.codes(self.see()), ["temperature_exceeds_rating"] * 2)
         # What is agreed about it afterwards takes the place of the report.
         self.agree(self.propose(("bake", "settings.temperature_c", 230)))

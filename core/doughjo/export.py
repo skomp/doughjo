@@ -290,6 +290,8 @@ class _WithoutWords:
         if "times" in data:
             looked_at["times"] = {step_id: self.only(value, _OF_A_MOMENT)
                                   for step_id, value in data["times"].items()}
+        if "heat" in data:  # an id of the plan and a number
+            looked_at["heat"] = data["heat"]
         if "approval" in data:
             looked_at["approval"] = self.only(data["approval"], _OF_AN_APPROVAL)
         rest = {key: value for key, value in data.items() if key not in looked_at}

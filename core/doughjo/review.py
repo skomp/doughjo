@@ -149,7 +149,8 @@ def comparison(run: runs.Run) -> dict:
         "not_done": [s["step_id"] for s in steps if s["status"] == "pending"],
         "preparations": preparations,
         "deviations": [{"event_id": ident, "status": entry["status"],
-                        "changes": entry["changes"]}
+                        "changes": entry["changes"],
+                        **({"heat": entry["heat"]} if "heat" in entry else {})}
                        for ident, entry in state["deviations"].items()
                        if entry["status"] in ("approved", "reported")]}
 

@@ -83,7 +83,7 @@ class RatingTest(DeviationCase):
     def test_every_problem_is_said_once(self):
         self.begin()
         told = self.propose(("bake", HOT, 260), ("heat-oven", HOT, 260))
-        self.assertEqual(self.codes(told), ["temperature_exceeds_rating"] * 2)
+        self.assertEqual(self.codes(told), ["proposal_exceeds_rating"] * 2)
 
 
 class EscapeTest(DeviationCase):

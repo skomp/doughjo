@@ -171,7 +171,8 @@ class _Comparison:
             shown = {change["deviation"] for change in run.state["changes"]}
             said.append({entry["statement"]: entry["statement"]
                          for ident, entry in run.state["deviations"].items()
-                         if entry["status"] == "reported" and ident not in shown})
+                         if entry["status"] == "reported" and ident not in shown
+                         and not _as_planned(run.plan, entry)})
         for _, values in self.pairs(*said):
             self.check("deviation", "reported", values)
 
@@ -238,6 +239,15 @@ def _follows_from_masses(plan: dict, item: str, value) -> bool:
                                                "hydration_percent"))]
     return not isinstance(value, bool) and isinstance(value, (int, float)) and any(
         isinstance(figure, (int, float)) and abs(figure - value) < 0.05 for figure in figures)
+
+
+def _as_planned(plan: dict, reported: dict) -> bool:
+    """Whether a report only says that a thing is set to what the plan sets it to."""
+    if "heat" not in reported or reported["changes"]:
+        return False
+    users = states.heat_users(plan)[reported["heat"]["equipment"]]
+    return {item["settings"]["temperature_c"] for item in (*plan["steps"], *plan["preparations"])
+            if item["id"] in users} == {reported["heat"]["temperature_c"]}
 
 
 def _equipment(plan: dict) -> dict:

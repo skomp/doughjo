@@ -149,7 +149,8 @@ _DATA = {
     "deviation_proposed": ({"reason": text, "changes": None}, {"impact": text}),
     "deviation_approved": ({"proposal_id": text, "statement": text}, _NOTE),
     "deviation_rejected": ({"proposal_id": text}, {"statement": text, **_NOTE}),
-    "deviation_reported": ({"statement": text}, {"changes": None, "reason": text}),
+    "deviation_reported": ({"statement": text}, {"changes": None, "heat": None,
+                                                  "reason": text}),
     "paused": ({}, _NOTE), "resumed": ({}, _NOTE), "finished": ({}, _NOTE),
     "abandoned": ({}, {"reason": text}),
 }
@@ -175,6 +176,8 @@ def _data(plan: dict, kind: str, data) -> dict:
             checks[name](value, name)
     if "changes" in data:
         plans.check_changes(plan, data["changes"])
+    if "heat" in data:
+        _check_heat(plan, data["heat"])
     if "preparation_id" in data and data["preparation_id"] not in [
             item["id"] for item in plan["preparations"]]:
         raise invalid(f"there is no preparation {data['preparation_id']!r:.80}")
@@ -188,6 +191,18 @@ def _data(plan: dict, kind: str, data) -> dict:
             times[step_id] = stated_time(given)
         data = {**data, "times": times}
     return _observation(plan, data) if kind == "observation" else data
+
+
+def _check_heat(plan: dict, heat) -> None:
+    if not isinstance(heat, dict) or set(heat) != {"equipment", "temperature_c"}:
+        raise invalid("heat is an object with equipment and temperature_c: what is set now, and "
+                      "to how many °C")
+    possible = sorted(states.heat_users(plan))
+    if heat["equipment"] not in possible:
+        raise invalid(f"no step uses {heat['equipment']!r:.80} at a temperature; the equipment "
+                      f"that is heated here is {', '.join(possible) or 'none'}")
+    if not schema.is_number(heat["temperature_c"]):
+        raise invalid("temperature_c of heat must be a number")
 
 
 def _observation(plan: dict, data: dict) -> dict:

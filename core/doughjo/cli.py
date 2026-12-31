@@ -738,17 +738,24 @@ def _register_history(subparsers):
 def _register_export(subparsers):
     command = _group(subparsers, "export", "records as Markdown and JSON in a new directory")
     for kind, what in (("recipe", "recipes, their latest revisions"), ("run", "runs"),
+                       ("plan", "a plan, as a sheet to follow on paper"),
                        ("review", "the newest reviews of runs"), ("profile", "the profile")):
         parser = command(kind, lambda args, kind=kind: export.export(
             _open(args), kind, getattr(args, "ids", []), args.to,
-            getattr(args, "include_personal", False), args.language), what)
-        if kind != "profile":
+            getattr(args, "include_personal", False), args.language,
+            getattr(args, "revision", None)), what)
+        if kind == "plan":
+            parser.add_argument("ids", metavar="PLAN", nargs=1)
+            parser.add_argument("--revision", type=int, metavar="N", help="default: the latest")
+            _shows(parser, "export plan plan-id --revision 2 --to sheet --language de")
+        elif kind != "profile":
             parser.add_argument("ids", metavar="ID" if kind == "recipe" else "RUN", nargs="+")
         parser.add_argument("--to", required=True, metavar="DIR", help="a directory to be made")
         parser.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
-        if kind == "run":
+        if kind in ("run", "plan"):
             parser.add_argument("--include-personal", action="store_true",
-                                help="with the profile, the pictures and all free notes")
+                                help="with the profile and all free notes"
+                                + (", and the pictures" if kind == "run" else ""))
 
 
 GROUPS = (_register_workspace, _register_profile, _register_calc, _register_catalog,

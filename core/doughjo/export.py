@@ -4,6 +4,8 @@ The export of a run leaves out what is about the person rather than the run: the
 pictures and whatever was said in free words for it. It says in ``left_out`` what that was. The
 recipe of the run stays as it is, a personal one too, for without it the run says nothing.
 A recipe, a review and a profile are exported whole, since they are what was asked for by name.
+A plan keeps what its overrides say, for they are what has to be done, and its warnings, which may
+name a rating from the profile; the profile, its note and the words of the approval are left out.
 Text from people and bundles is written so that Markdown shows it and does nothing with it.
 """
 
@@ -14,11 +16,11 @@ import tempfile
 from pathlib import Path
 
 from . import journal, jsonio, paths, plan as plans, review as reviews, run as runs
-from . import calc, schema, state as states, workspace as workspaces
+from . import calc, schema, sheet, state as states, workspace as workspaces
 from .errors import DoughjoError
 from .workspace import Workspace, is_unknown
 
-KINDS = ("recipe", "run", "review", "profile")
+KINDS = ("recipe", "plan", "run", "review", "profile")
 FORMAT = 1
 
 # --- Markdown --------------------------------------------------------------------------
@@ -328,6 +330,23 @@ def _of_run(ws: Workspace, run_id: str, personal: bool) -> tuple:
     return f"run-{run_id}", record, _run_page, pictures
 
 
+def _of_plan(ws: Workspace, plan_id: str, revision: int | None, personal: bool,
+             language: str) -> tuple:
+    stored = plans.get(ws, plan_id, revision)
+    plan, approval, left_out = stored["plan"], stored["approval"], []
+    # With the equipment of today, and checked to be what was planned.
+    findings = plans.validate(ws, plan_id, plan["revision"], language)["findings"]
+    if not personal:
+        words = (plan["note"] is not None) + (approval is not None)
+        left_out = [{"what": "profile", "count": 1}] + (
+            [{"what": "free notes", "count": words}] if words else [])
+        plan = {key: value for key, value in plan.items() if key not in ("profile", "note")}
+        approval = approval and {key: approval[key] for key in _OF_AN_APPROVAL}
+    return (f"{plan_id}-{plan['revision']}",
+            {"plan": plan, "approval": approval, "findings": findings, "left_out": left_out},
+            sheet.fill, [])
+
+
 def _of_recipe(ws: Workspace, recipe_id: str) -> tuple:
     recipe = workspaces.recipe_get(ws, recipe_id)
     percentages = {}
@@ -346,7 +365,7 @@ def _of_review(ws: Workspace, run_id: str) -> tuple:
 
 
 def export(ws: Workspace, kind: str, ids: list, destination, include_personal: bool = False,
-           language: str | None = None) -> dict:
+           language: str | None = None, revision: int | None = None) -> dict:
     """Write each record named as ``.md`` and ``.json`` into the new directory ``destination``.
 
     It appears completely or not at all, and nothing that exists is written over.
@@ -356,6 +375,8 @@ def export(ws: Workspace, kind: str, ids: list, destination, include_personal: b
     if kind == "profile" and ids or kind != "profile" and not ids:
         raise DoughjoError("invalid", "a profile has no id" if ids else
                            f"name the {kind} to export")
+    if revision is not None and kind != "plan":
+        raise DoughjoError("invalid", "only of a plan is a revision exported")
     language = plans.language_of(ws, language)
     target = Path(destination)
     if os.path.lexists(target):
@@ -368,6 +389,9 @@ def export(ws: Workspace, kind: str, ids: list, destination, include_personal: b
         records = [("profile", {"profile": workspaces.profile_get(ws)}, _profile_page, [])]
     elif kind == "run":
         records = [_of_run(ws, ident, include_personal) for ident in dict.fromkeys(ids)]
+    elif kind == "plan":
+        records = [_of_plan(ws, ident, revision, include_personal, language)
+                   for ident in dict.fromkeys(ids)]
     else:
         read = _of_recipe if kind == "recipe" else _of_review
         records = [read(ws, ident) for ident in dict.fromkeys(ids)]

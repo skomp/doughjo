@@ -164,16 +164,22 @@ class AnyRunTest(HeatCase):
             with self.subTest(seed=seed):
                 self.minute = 0
                 self.start()
-                self.walk(chance, told, 5)
+                self.walk(chance, told, chance.choice((0, 5)))
                 if self.state()["current"] == STEPS[-1]:
                     self.tell("abandoned")
                     continue
                 self.minute += 10
-                right = chance.choice(({}, self.exactly(self.minute - chance.randint(0, 9))))
+                # Not before the end that ``ending`` may give an earlier step.
+                right = chance.choice(({}, self.exactly(self.minute - chance.randint(0, 5))))
                 ending, number = self.ending(chance, self.some_time(chance)), len(told)
                 if not self.told(told, ending):
                     self.tell("abandoned")
                     continue
+                if self.state()["current"] == "prove" and chance.random() < 0.7:
+                    self.told(told, {"type": "deviation_reported", "data": {
+                        "statement": "x", "changes": [{
+                            "step_id": "prove", "field": "duration_minutes",
+                            "to": {"min": chance.randint(70, 90), "max": 100}}]}})
                 self.walk(chance, told, 5, endings=0)
                 until = len(told)
                 self.at(self.clock_at(self.minute))

@@ -120,6 +120,12 @@ def text(value, name: str) -> str:
     return value
 
 
+def _text_or_unknown(value, name):
+    """The words of a person, or that nobody asked for them."""
+    if not is_unknown(value):
+        text(value, name)
+
+
 def _basis(value, name):
     if value not in ("user_confirmed", "user_reported"):
         raise invalid("basis must be user_confirmed or user_reported")
@@ -141,7 +147,7 @@ _NOTE = {"note": text}
 _DATA = {
     "step_completed": ({"basis": _basis}, _NOTE),
     "step_skipped": ({}, {"reason": text, **_NOTE}),
-    "reconciled": ({"reason": text}, {"times": None, **_NOTE}),
+    "reconciled": ({"reason": _text_or_unknown}, {"times": None, **_NOTE}),
     "step_reopened": ({"reason": text}, _NOTE),
     "preparation_started": ({"preparation_id": None}, _NOTE),
     "preparation_done": ({"preparation_id": None}, _NOTE),
@@ -149,8 +155,8 @@ _DATA = {
     "deviation_proposed": ({"reason": text, "changes": None}, {"impact": text}),
     "deviation_approved": ({"proposal_id": text, "statement": text}, _NOTE),
     "deviation_rejected": ({"proposal_id": text}, {"statement": text, **_NOTE}),
-    "deviation_reported": ({"statement": text}, {"changes": None, "heat": None,
-                                                  "reason": text}),
+    "deviation_reported": ({"statement": _text_or_unknown}, {
+        "changes": None, "heat": None, "reason": text}),
     "paused": ({}, _NOTE), "resumed": ({}, _NOTE), "finished": ({}, _NOTE),
     "abandoned": ({}, {"reason": text}),
 }
@@ -182,7 +188,8 @@ def _data(plan: dict, kind: str, data) -> dict:
         _check_heat(plan, data["heat"])
     if "preparation_id" in data and data["preparation_id"] not in [
             item["id"] for item in plan["preparations"]]:
-        raise invalid(f"there is no preparation {data['preparation_id']!r:.80}")
+        raise invalid(f"there is no preparation {data['preparation_id']!r:.80}; there are "
+                      f"{', '.join(item['id'] for item in plan['preparations']) or 'none'}")
     if "times" in data:
         if not isinstance(data["times"], dict):
             raise invalid("times must be an object from step id to a time")

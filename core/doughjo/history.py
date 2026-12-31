@@ -169,7 +169,7 @@ class _Comparison:
         said = []
         for run in self.runs:
             shown = {change["deviation"] for change in run.state["changes"]}
-            said.append({entry["statement"]: entry["statement"]
+            said.append({_words(entry): _words(entry)
                          for ident, entry in run.state["deviations"].items()
                          if entry["status"] == "reported" and ident not in shown
                          and not _as_planned(run.plan, entry)})
@@ -239,6 +239,17 @@ def _follows_from_masses(plan: dict, item: str, value) -> bool:
                                                "hydration_percent"))]
     return not isinstance(value, bool) and isinstance(value, (int, float)) and any(
         isinstance(figure, (int, float)) and abs(figure - value) < 0.05 for figure in figures)
+
+
+def _words(reported: dict) -> str:
+    """What was said, or if a heat was reported without words, that heat."""
+    if isinstance(reported["statement"], str):
+        return reported["statement"]
+    heat = reported.get("heat")
+    if heat is None:
+        return "a change without words"
+    return f"{heat['equipment']}: " + (
+        "off" if "off" in heat else f"{plans._number(heat['temperature_c'])} °C")
 
 
 def _as_planned(plan: dict, reported: dict) -> bool:

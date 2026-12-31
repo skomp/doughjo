@@ -1,21 +1,23 @@
 """Argument parsing and JSON output.
 
-A command is ``doughjo [--workspace DIR] <group> <command>``. Each group has a
-``register(subparsers)`` function listed in ``GROUPS``; each command sets ``handler``,
-a function of the parsed arguments that returns the ``data`` of the answer.
+A command is ``doughjo [--workspace DIR] <group> <command>``; ``guide`` alone has no commands
+below it. Each group has a ``register(subparsers)`` function listed in ``GROUPS``; each command
+sets ``handler``, a function of the parsed arguments that returns the ``data`` of the answer,
+or a ``_Text``, which is printed as it is.
 """
 
 import argparse
 import contextlib
 import json
+import math
 import os
 import signal
 import sys
 import threading
 from pathlib import Path
 
-from . import (bundle, calc, catalog, export, history, install, jsonio, plan, review, run,
-               status, workspace)
+from . import (bundle, calc, catalog, export, history, install, jsonio, plan, reading, review,
+               run, status, workspace)
 from .errors import EXIT_STATUS, DoughjoError
 
 
@@ -43,6 +45,53 @@ def _takes_input(parser, example, *, required=True, text="JSON object, or - for 
     opening, closing = "{}" if isinstance(example, dict) else "[]"
     inner = ",\n ".join(lines)
     parser.epilog = f"example of --input:\n{opening}{inner}{closing}"
+
+
+def _shows(parser, *examples):
+    """Add ``examples`` of the whole command below the help."""
+    parser.epilog = "examples:\n" + "\n".join(f"  doughjo {example}" for example in examples)
+
+
+MAX_TEXT = 1000
+# Options for words of a person. What follows one is its value, even if it begins with "-".
+_FREE_TEXT = ("--text", "--statement", "--reason", "--note")
+
+
+def _with_free_text(argv: list[str]) -> list[str]:
+    """``argv`` with each free text joined to its option, so that none is read as an option."""
+    joined, words = [], iter(argv)
+    for word in words:
+        value = next(words, None) if word in _FREE_TEXT else None
+        joined.append(word if value is None else f"{word}={value}")
+    return joined
+
+
+def _one_line(value: str | None, option: str) -> str | None:
+    """A text given as ``option``: one line, not too long, with nothing hidden in it."""
+    if value is None:
+        return None
+    if not value.strip():
+        raise DoughjoError("invalid", f"{option} is empty")
+    if len(value) > MAX_TEXT:
+        raise DoughjoError("invalid", f"{option} has {len(value)} characters; {MAX_TEXT} are "
+                           "the most. Say it shorter, or make two notes")
+    if value.splitlines() != [value]:
+        raise DoughjoError("invalid", f"{option} must be one line, without a line break")
+    for char in value:
+        if jsonio.has_hidden(char):
+            raise DoughjoError("invalid", f"{option} has a control or invisible character, "
+                               f"U+{ord(char):04X}: leave it out")
+    return value
+
+
+def _number(value: str):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError
+    return int(number) if number.is_integer() else number
+
+
+_number.__name__ = "number, with a decimal point"  # as a usage error calls it
 
 
 def _input_value(args):
@@ -169,8 +218,8 @@ def _update(args):
                           selected=_selected(opened, args.id), publishing=opened.lock)
 
 
-def _show_bundle(args):
-    opened = _open(args)
+def _installed_bundle(opened: workspace.Workspace, args) -> tuple:
+    """``(reference, bundle)`` for an ID, a plan or a run, with its files checked."""
     if args.revision is not None and args.plan is None:
         raise DoughjoError("usage", "--revision is that of a plan: give it with --plan")
     if args.run is not None:
@@ -180,8 +229,29 @@ def _show_bundle(args):
     else:
         used = install._current(opened.root, args.id, _selected(opened, args.id))["bundle"]
     reference = {key: used[key] for key in ("id", "version", "digest")}
-    return {**reference, "path": str(workspace.snapshot(opened, reference).root.resolve()),
+    return reference, workspace.snapshot(opened, reference)
+
+
+def _show_bundle(args):
+    opened = _open(args)
+    reference, loaded = _installed_bundle(opened, args)
+    return {**reference, "path": str(loaded.root.resolve()),
             "selected": reference == opened.selected()}
+
+
+def _read_bundle(args):
+    names = list(args.names)
+    args.id = None
+    if args.plan is None and args.run is None:
+        if not names:
+            raise DoughjoError("usage", "name the bundle: an ID, --plan or --run")
+        args.id = names.pop(0)
+    if len(names) > 1:
+        raise DoughjoError("usage", "bundle read prints one file at a time")
+    reference, loaded = _installed_bundle(_open(args), args)
+    if not names:
+        return {**reference, **reading.files(loaded)}
+    return _Text(reading.read(loaded, names[0], args.first))
 
 
 def _catalog_add(args):
@@ -252,6 +322,28 @@ def _register_bundle(subparsers):
     which.add_argument("--plan", metavar="PLAN")
     which.add_argument("--run", metavar="RUN")
     show.add_argument("--revision", type=int, metavar="N", help="of the plan; default: the latest")
+    read = command("read", _read_bundle, "list the text files of an installed bundle, or of the "
+                   "one that a plan or run uses, or print one of them", bundle_id=False)
+    read.usage = ("%(prog)s [-h] (ID | --plan PLAN [--revision N] | --run RUN) [FILE] "
+                  "[--from N]")
+    read.add_argument("names", metavar="ID, FILE", nargs="*",
+                      help="the bundle, unless --plan or --run is given, and one of its files")
+    which = read.add_mutually_exclusive_group()
+    which.add_argument("--plan", metavar="PLAN")
+    which.add_argument("--run", metavar="RUN")
+    read.add_argument("--revision", type=int, metavar="N", help="of the plan; default: the latest")
+    read.add_argument("--from", dest="first", type=int, default=1, metavar="N",
+                      help="the line to begin with")
+    _shows(read, "bundle read bundle-id", "bundle read bundle-id knowledge/first.md",
+           "bundle read --run 2027-01-02-1 instructions.md --from 241")
+
+
+def _register_guide(subparsers):
+    parser = subparsers.add_parser("guide", help="print what a coach has to know")
+    parser.add_argument("name", metavar="NAME", nargs="?", help="without it the names are listed")
+    parser.set_defaults(handler=lambda args: (
+        reading.guides() if args.name is None else _Text(reading.guide(args.name))))
+    _shows(parser, "guide", "guide coaching-contract")
 
 
 def _group(subparsers, name, summary):
@@ -408,7 +500,7 @@ def _register_run(subparsers):
 
     def given_by(args, **more) -> dict:
         """The object of ``--input`` and the options that stand for fields of it."""
-        given = {} if args.input is None else _input_object(args)
+        given = {} if getattr(args, "input", None) is None else _input_object(args)
         options = {"occurred_at": args.at, "time_precision": args.precision,
                    "minutes_ago": args.minutes_ago, **more}
         for key, value in options.items():
@@ -457,6 +549,48 @@ def _register_run(subparsers):
             return shown(opened, args, args.run, result)
         return handler
 
+    def noted(event_of):
+        """A handler that records what ``event_of`` makes of the arguments, without any JSON."""
+        def handler(args):
+            opened = opened_for(args)
+            event = {**given_by(args, id=args.event_id), **event_of(args)}
+            if getattr(args, "late", False):
+                event["late"] = True
+            result = run.append(opened, args.run, event, args.expect_version)
+            return shown(opened, args, args.run, result)
+        return handler
+
+    def words(args, name) -> dict:
+        """``{name: text}`` of a free text, or nothing if it was not given."""
+        value = _one_line(getattr(args, name), f"--{name}")
+        return {} if value is None else {name: value}
+
+    not_said = workspace.unknown("not_asked")
+
+    def at(args):
+        return {"type": "reconciled", "step_id": args.step,
+                "data": {"reason": not_said, **words(args, "reason")}}
+
+    def heat(args):
+        now = {"off": True} if args.off else {"temperature_c": args.temperature}
+        return {"type": "deviation_reported", "data": {
+            "statement": not_said, **words(args, "statement"),
+            "heat": {"equipment": args.equipment, **now}}}
+
+    def prepare(args):
+        return {"type": f"preparation_{args.what}", "data": {
+            "preparation_id": args.preparation, **words(args, "note")}}
+
+    def note(args):
+        data = {"kind": _one_line(args.kind, "--kind"), "note": _one_line(args.text, "--text")}
+        if args.value is not None:
+            data["value"] = args.value
+        return {"type": "observation", "data": data,
+                **({} if args.step is None else {"step_id": args.step})}
+
+    def reopen(args):
+        return {"type": "step_reopened", "step_id": args.step, "data": words(args, "reason")}
+
     def attach(args):
         opened = opened_for(args)
         given = {} if args.input is None else _input_object(args)
@@ -464,7 +598,9 @@ def _register_run(subparsers):
         return shown(opened, args, args.run, result)
 
     def answering(name, handler, summary, *, run_id=True, writes=True, timed=False,
-                  example=None):
+                  late=False, example=None, examples=()):
+        """``example`` is that of ``--input``; ``examples`` are what follows the run in a command
+        that takes no JSON."""
         parser = command(name, handler, summary)
         if run_id:
             parser.add_argument("run", metavar="RUN")
@@ -479,6 +615,12 @@ def _register_run(subparsers):
                                 help="needed with a time of --at")
             parser.add_argument("--minutes-ago", type=float, metavar="N")
             parser.add_argument("--event-id", metavar="ID", help="makes a repeat harmless")
+        if late:
+            parser.add_argument("--late", action="store_true", help="it was so earlier, and other "
+                                "things were recorded since; needs the time")
+        if examples:
+            _shows(parser, *(f"run {name} 2027-01-02-1 {example}" for example in examples))
+        elif timed:
             _takes_input(parser, example, required=False,
                          text="other fields of the event as JSON, or - for standard input")
         return parser
@@ -501,6 +643,43 @@ def _register_run(subparsers):
     advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
     advanced.add_argument("--basis", required=True, choices=("user_confirmed", "user_reported"),
                           help="whether they were asked and said yes, or told it themselves")
+    parser = answering("at", noted(at), "they are at this step already, and those before it are "
+                       "over; the time is when it began", timed=True, examples=(
+                           "--step prepare --minutes-ago 5",
+                           "--step prepare --reason 'We began while we talked'"))
+    parser.add_argument("--step", required=True, metavar="ID", help="the step they are at")
+    parser.add_argument("--reason", metavar="TEXT", help="in their words, if they said why")
+    parser = answering("heat", noted(heat), "what a thing is set to now, or that it is off",
+                       timed=True, late=True, examples=(
+                           "--equipment tray --temperature 220 --at now",
+                           "--equipment tray --off --at now --statement 'I turned it off'"))
+    parser.add_argument("--equipment", required=True, metavar="ID")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--temperature", type=_number, metavar="N", help="in °C")
+    which.add_argument("--off", action="store_true")
+    parser.add_argument("--statement", metavar="TEXT", help="in their words")
+    parser = answering("prepare", noted(prepare), "a preparation was started or is done",
+                       timed=True, late=True, examples=(
+                           "--preparation preheat --started --at now",
+                           "--preparation preheat --done --at now --note 'The light went out'"))
+    parser.add_argument("--preparation", required=True, metavar="ID")
+    which = parser.add_mutually_exclusive_group(required=True)
+    for what in ("started", "done"):
+        which.add_argument(f"--{what}", dest="what", action="store_const", const=what)
+    parser.add_argument("--note", metavar="TEXT")
+    parser = answering("note", noted(note), "what was seen or measured", timed=True, late=True,
+                       examples=("--text 'It is still sticky' --at now",
+                                 "--text 'By the window' --kind room_temperature --value 21.5"))
+    parser.add_argument("--text", required=True, metavar="TEXT",
+                        help=f"one line of at most {MAX_TEXT} characters")
+    parser.add_argument("--kind", default="note", metavar="KIND",
+                        help="a measurement of the plan, or a word of your own; default: note")
+    parser.add_argument("--value", type=_number, metavar="N", help="in the unit of the plan")
+    parser.add_argument("--step", metavar="ID", help="default: the current one")
+    parser = answering("reopen", noted(reopen), "a step was recorded as over by mistake",
+                       timed=True, examples=("--step prepare --reason 'I had meant another'",))
+    parser.add_argument("--step", required=True, metavar="ID", help="the step that goes on")
+    parser.add_argument("--reason", required=True, metavar="TEXT")
     for name, kind, summary, key in (
         ("pause", "paused", "pause the conversation; time goes on", "note"),
         ("resume", "resumed", "go on after a pause", "note"),
@@ -573,7 +752,7 @@ def _register_export(subparsers):
 
 
 GROUPS = (_register_workspace, _register_profile, _register_calc, _register_catalog,
-          _register_bundle, _register_recipe, _register_plan, _register_run,
+          _register_bundle, _register_guide, _register_recipe, _register_plan, _register_run,
           _register_review, _register_findings, _register_history, _register_export)
 
 
@@ -586,10 +765,15 @@ def _parser() -> _Parser:
     return parser
 
 
+class _Text(str):
+    """An answer to be printed as it is, not as JSON."""
+
+
 def _emit(answer) -> None:
     # Bytes, so the locale has no say. An argument that was not UTF-8 is escaped.
+    text = answer if isinstance(answer, _Text) else jsonio.dumps(answer) + "\n"
     sys.stdout.flush()
-    sys.stdout.buffer.write((jsonio.dumps(answer) + "\n").encode("utf-8", "backslashreplace"))
+    sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))
     sys.stdout.buffer.flush()
 
 
@@ -636,10 +820,10 @@ def _fail(code, message, details=None) -> int:
 def main(argv: list[str]) -> int:
     with _stoppable():
         try:
-            args = _parser().parse_args(argv)
+            args = _parser().parse_args(_with_free_text(argv))
             data = args.handler(args)
             _ignore_stopping()
-            _emit({"ok": True, "data": data})
+            _emit(data if isinstance(data, _Text) else {"ok": True, "data": data})
         except SystemExit as stop:  # --help has printed its text
             return stop.code
         except DoughjoError as error:

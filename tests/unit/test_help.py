@@ -14,11 +14,11 @@ NAMES = {"bundle-id": BOIL, "2027-01-02-1": "2026-12-30-1"}  # as they are in th
 
 
 def commands() -> dict:
-    """``{"group command": parser}`` of every command."""
+    """``{"group command": parser}`` of every command below a group."""
     def inner(parser):
         return next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
     return {f"{group} {name}": parser
-            for group, commands in inner(cli._parser()).choices.items()
+            for group, commands in inner(cli._parser()).choices.items() if group != "guide"
             for name, parser in inner(commands).choices.items()}
 
 

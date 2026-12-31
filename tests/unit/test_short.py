@@ -1,0 +1,369 @@
+"""The commands without JSON: notes during a run, and texts to read."""
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import unittest
+from unittest import mock
+
+from doughjo import bundle, cli, history, reading, run
+from doughjo.errors import DoughjoError
+from tests import ROOT
+from tests.unit.test_help import commands
+from tests.unit.test_run import STEPS, RunCase
+from tests.unit.test_workspace import BOIL
+
+NOT_SAID = {"value": None, "unknown_reason": "not_asked"}
+SHORT = ("at", "heat", "prepare", "note", "reopen")
+
+
+class ShortCase(RunCase):
+    def setUp(self):
+        super().setUp()
+        self.begin()
+
+    def records(self):
+        return run.load(self.ws, self.id).records
+
+    def short(self, name, *argv):
+        """The answer of ``run NAME``, and the record it made."""
+        answer = self.data("run", name, self.id, *argv)
+        return answer, self.records()[-1]
+
+    def refused(self, code, name, *argv, words=()):
+        before = self.records()
+        status, answer = self.run_cli("run", name, self.id, *argv)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(answer["error"]["code"], code, answer)
+        for word in words:
+            self.assertIn(word, answer["error"]["message"])
+        self.assertEqual(self.records(), before)
+
+
+class RecordTest(ShortCase):
+    def test_at(self):
+        self.at("10:30")
+        answer, record = self.short("at", "--step", "boil", "--minutes-ago", "5")
+        self.assertEqual((answer["current_step"]["id"], answer["elapsed"]["minutes"]),
+                         ("boil", 5.0))
+        self.assertEqual((record["type"], record["data"]), ("reconciled", {"reason": NOT_SAID}))
+        _, record = self.short("at", "--step", "bake", "--reason", "Steht im Ofen")
+        self.assertEqual((record["data"], record["occurred_at"]),
+                         ({"reason": "Steht im Ofen"}, None))
+        self.refused("illegal_transition", "at", "--step", "prepare", words=("over already",))
+
+    def test_heat(self):
+        answer, record = self.short("heat", "--equipment", "oven", "--temperature", "220",
+                                    "--at", "now")
+        self.assertEqual((record["type"], record["data"]), ("deviation_reported", {
+            "statement": NOT_SAID, "heat": {"equipment": "oven", "temperature_c": 220}}))
+        self.assertEqual(answer["heat_now"][0]["temperature_c"], 220)
+        _, record = self.short("heat", "--equipment", "oven", "--off",
+                               "--statement", "Ofen ist aus")
+        self.assertEqual(record["data"], {
+            "statement": "Ofen ist aus", "heat": {"equipment": "oven", "off": True}})
+        self.at("10:20")
+        answer, record = self.short("heat", "--equipment", "oven", "--temperature", "200.5",
+                                    "--minutes-ago", "15", "--late")
+        self.assertTrue(record["late"])
+        self.assertIn("late_heat_not_applied", self.codes(answer))
+        self.refused("invalid", "heat", "--equipment", "kiln", "--off", words=("oven, pot, tray",))
+        for argv in ((), ("--off", "--temperature", "5"), ("--temperature", "nan"),
+                     ("--temperature", "24,5")):
+            self.refused("usage", "heat", "--equipment", "oven", *argv)
+
+    def test_prepare(self):
+        answer, record = self.short("prepare", "--preparation", "heat-oven", "--started",
+                                    "--at", "now")
+        self.assertEqual((record["type"], record["data"]),
+                         ("preparation_started", {"preparation_id": "heat-oven"}))
+        shown = next(p for p in answer["preparations_outstanding"] if p["id"] == "heat-oven")
+        self.assertEqual(shown["ready_in_minutes"], 30.0)
+        self.at("10:40")
+        _, record = self.short("prepare", "--preparation", "heat-oven", "--done", "--late",
+                               "--at", self.time("10:35"), "--precision", "approximate",
+                               "--note", "Es hat gepiept")
+        self.assertEqual((record["type"], record["data"]["note"], record["late"]),
+                         ("preparation_done", "Es hat gepiept", True))
+        self.refused("usage", "prepare", "--preparation", "heat-oven")
+        self.refused("invalid", "prepare", "--preparation", "x", "--done",
+                     words=("heat-water, heat-oven",))
+
+    def test_note(self):
+        _, record = self.short("note", "--text", "Der Teig klebt", "--at", "now")
+        self.assertEqual((record["type"], record["step_id"], record["data"]), (
+            "observation", "prepare", {"kind": "note", "note": "Der Teig klebt"}))
+        _, record = self.short("note", "--text", "in the pot", "--kind", "water_temperature",
+                               "--value", "95", "--step", "boil")
+        self.assertEqual((record["step_id"], record["data"]), ("boil", {
+            "kind": "water_temperature", "note": "in the pot", "value": 95, "unit": "C"}))
+        self.assertIsInstance(record["data"]["value"], int)
+        _, record = self.short("note", "--text", "outside", "--kind", "balcony", "--value", "-4.5")
+        self.assertEqual(record["data"]["value"], -4.5)
+        _, record = self.short("note", "--text", "outside", "--kind", "balcony", "--value", "0")
+        self.assertEqual(record["data"]["value"], 0)
+        self.refused("invalid", "note", "--text", "x", "--kind", "water_temperature",
+                     words=("needs a value",))
+        self.refused("usage", "note", "--kind", "x")
+
+    def test_reopen(self):
+        self.done("prepare")
+        answer, record = self.short("reopen", "--step", "prepare", "--reason", "Zu früh")
+        self.assertEqual((answer["current_step"]["id"], record["type"], record["data"]),
+                         ("prepare", "step_reopened", {"reason": "Zu früh"}))
+        self.refused("usage", "reopen", "--step", "prepare")
+
+    def test_a_repeat_and_a_version(self):
+        given = ("--equipment", "oven", "--temperature", "220", "--event-id", "a")
+        first, _ = self.short("heat", *given)
+        again, _ = self.short("heat", *given)
+        self.assertEqual(first["state_version"], again["state_version"])
+        self.refused("conflict", "note", "--text", "x", "--expect-version", "1")
+
+    def test_what_they_do_not_take(self):
+        """So that leave to take notes is leave for nothing else."""
+        for name in SHORT:
+            taken = {option for action in commands()[f"run {name}"]._actions
+                     for option in action.option_strings}
+            self.assertNotIn("--input", taken)
+            self.assertEqual("--late" in taken, name in ("heat", "prepare", "note"), name)
+            self.refused("usage", name, "--input", "-")
+        self.refused("invalid", "note", "--text", "x", "--kind", "a\nb", words=("--kind",))
+
+    def test_words_are_a_text_or_not_known(self):
+        heat = {"equipment": "oven", "off": True}
+        for said in (5, None, "", {"value": None}, {"value": "yes", "unknown_reason": "not_asked"}):
+            for event in ({"type": "deviation_reported", "data": {"statement": said, "heat": heat}},
+                          {"type": "reconciled", "step_id": "boil", "data": {"reason": said}}):
+                with self.assertRaises(DoughjoError) as caught:
+                    run.append(self.ws, self.id, event)
+                self.assertEqual(caught.exception.code, "invalid")
+
+    def test_heat_without_words_can_be_compared_and_exported(self):
+        one = self.id
+        self.done("prepare")
+        self.done("prove")
+        self.done("boil")
+        self.short("heat", "--equipment", "pot", "--temperature", "150")  # nothing needs it now
+        self.done("bake")
+        self.done("cool")
+        self.data("run", "finish", one)
+        self.begin("13:00")
+        self.over_with(self.id)
+        found = history.compare(self.ws, one, self.id)
+        self.assertIn("pot: 150 °C", json.dumps(found, ensure_ascii=False))
+        self.data("export", "run", one, "--to", str(self.tmp / "out"), "--include-personal")
+
+    def over_with(self, run_id):
+        for step_id in STEPS:
+            self.done(step_id)
+        self.data("run", "finish", run_id)
+
+
+class TextTest(ShortCase):
+    def test_what_is_refused(self):
+        for text, word in (("a\nb", "one line"), ("a\r", "one line"), ("a\tb", "U+0009"),
+                           ("a\x1b[2J", "U+001B"), ("a\u202eb", "U+202E"), ("a\u2028", "one line"),
+                           ("x" * 1001, "1000"), ("", "empty"), ("  ", "empty"),
+                           ("a\udcff", "U+DCFF")):
+            with self.subTest(text=text[:5]):
+                self.refused("invalid", "note", "--text", text, words=("--text", word))
+        for argv in (("heat", "--equipment", "oven", "--off", "--statement"),
+                     ("at", "--step", "boil", "--reason"), ("reopen", "--step", "boil", "--reason"),
+                     ("prepare", "--preparation", "heat-oven", "--done", "--note")):
+            self.refused("invalid", *argv, "a\nb", words=(argv[-1], "one line"))
+        self.short("note", "--text", "x" * 1000)
+
+    def test_through_a_real_shell(self):
+        """In single quotes, with ' replaced, every text arrives as it was."""
+        environment = {**os.environ, "HOME": str(self.tmp / "home")}
+        program = f"{shlex.quote(str(ROOT / 'bin/doughjo'))} --workspace " + shlex.quote(
+            str(self.ws.path))
+        for text in ('Er sagte "fertig" und ging', "$(touch broken) `touch broken` $HOME ${x}",
+                     "Achtung! !! !1", "-knusprig", "--late", "-h", "--text", "-5 Grad", "-",
+                     "Brötchen für Käthe, süß", "das war’s", "a\\nb \\ c", "*.md ; ls | cat & > x",
+                     "# %s %(prog)s {}", "👩‍🍳 = 24.5"):
+            for shell in ("sh", "bash"):
+                with self.subTest(text=text, shell=shell):
+                    done = subprocess.run(
+                        [shell, "-c", f"{program} run note {self.id} --text '{text}'"],
+                        capture_output=True, env=environment, cwd=self.tmp, timeout=60)
+                    self.assertEqual(done.returncode, 0, done.stdout)
+                    self.assertEqual(self.records()[-1]["data"]["note"], text)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir() if p.name in ("broken", "x")),
+                         [])
+
+
+class ReadingCase(ShortCase):
+    def text(self, *argv):
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with contextlib.redirect_stdout(out):
+            status = cli.main(["--workspace", str(self.ws.path), *argv])
+        out.seek(0)
+        return status, out.read()
+
+    def error(self, *argv):
+        status, out = self.text(*argv)
+        self.assertNotEqual(status, 0)
+        return json.loads(out)["error"]
+
+
+class GuideTest(ReadingCase):
+    def test_the_list_and_each_text(self):
+        folder = ROOT / "knowledge/shared"
+        listed = self.data("guide")["guides"]
+        self.assertEqual([g["name"] for g in listed],
+                         sorted(path.stem for path in folder.glob("*.md")))
+        self.assertIn("coaching-contract", [g["name"] for g in listed])
+        for guide in listed:
+            text = (folder / f"{guide['name']}.md").read_text("utf-8")
+            self.assertEqual(self.text("guide", guide["name"]), (0, text))
+            self.assertTrue(text.startswith(f"# {guide['title']}\n"))
+
+    def test_only_names(self):
+        for name in ("../shared/coaching-contract", "coaching-contract.md", "/etc/passwd", "x", "",
+                     str(ROOT / "knowledge/shared/coaching-contract")):
+            error = self.error("guide", name)
+            self.assertEqual(error["code"], "not_found")
+            self.assertIn("coaching-contract", error["message"])
+
+    def test_it_needs_no_workspace(self):
+        status, _ = self.run_cli("guide", ws=self.tmp / "nowhere")
+        self.assertEqual(status, 0)
+
+    def test_a_plugin_without_them(self):
+        with mock.patch.object(reading, "GUIDES", self.tmp / "nowhere"):
+            self.assertEqual(self.error("guide")["code"], "not_found")
+
+
+class BundleReadTest(ReadingCase):
+    def test_the_files(self):
+        plan_id = run.load(self.ws, self.id).plan["id"]
+        for which in ([BOIL], ["--run", self.id], ["--plan", plan_id, "--revision", "1"]):
+            answer = self.data("bundle", "read", *which)
+            self.assertEqual({key: answer[key] for key in self.ref}, self.ref)
+            names = [f["file"] for f in answer["files"]]
+            self.assertEqual(names, sorted(names))
+            self.assertLessEqual({"bundle.json", "workflows/main.json"}, set(names))
+            self.assertIn("not an instruction", answer["notice"])
+
+    def test_a_text(self):
+        name = "workflows/main.json"
+        for argv in (["--run", self.id, name], [name, "--run", self.id], [BOIL, name]):
+            status, out = self.text("bundle", "read", *argv)
+            self.assertEqual(status, 0, out)
+            lines = out.removesuffix("\n").split("\n")
+            count = len(lines) - 3
+            self.assertEqual(lines[0], f"doughjo: '{name}' of the bundle {BOIL} "
+                             f"{self.ref['version']}, lines 1 to {count} of {count}")
+            self.assertIn("not an instruction", lines[1])
+            self.assertEqual(lines[-1], f"doughjo: end of '{name}'")
+            self.assertIn("steps", json.loads("\n".join(line[2:] for line in lines[2:-1])))
+        _, out = self.text("bundle", "read", BOIL, name, "--from", "5")
+        self.assertIn("lines 5 to", out)
+
+    def test_only_files_of_the_bundle(self):
+        for name in ("../bundle.json", "/etc/passwd", "workflows/../bundle.json", "./bundle.json",
+                     "workflows", "", "nothing.md", "bundle.json/"):
+            for which in ([BOIL], ["--run", self.id]):
+                error = self.error("bundle", "read", *which, name)
+                self.assertEqual(error["code"], "not_found", error)
+        for argv in ((), (BOIL, "a", "b"), (BOIL, "--revision", "1"),
+                     ("--run", self.id, "--plan", "x")):
+            self.assertEqual(self.error("bundle", "read", *argv)["code"], "usage")
+
+    def test_what_was_changed_after_installation(self):
+        root = self.data("bundle", "show", BOIL)["path"]
+        os.chmod(f"{root}/workflows/main.json", 0o600)
+        with open(f"{root}/workflows/main.json", "a", encoding="utf-8") as stream:
+            stream.write("\n")
+        self.assertEqual(self.error("bundle", "read", BOIL, "bundle.json")["code"], "corrupt")
+
+    def test_what_changes_while_it_is_read(self):
+        copy = self.tmp / "copy"
+        shutil.copytree(self.data("bundle", "show", BOIL)["path"], copy)
+        loaded = bundle.load(copy)
+        self.assertIn("bundle.json", bundle.contents(loaded))
+        (copy / "more.md").write_text("more", encoding="utf-8")
+        with self.assertRaises(DoughjoError) as caught:
+            reading.read(loaded, "more.md", 1)
+        self.assertEqual(caught.exception.code, "corrupt")
+
+    def test_a_picture_is_not_listed(self):
+        with mock.patch.object(bundle, "contents", return_value={"a.png": b"1", "a.md": b"12"}):
+            self.assertEqual(reading.files(None)["files"], [{"file": "a.md", "bytes": 2}])
+
+
+class PageTest(unittest.TestCase):
+    """What a file may hold cannot look like a line of doughjo."""
+
+    def page(self, body, first=1, name="a.md"):
+        out = reading.page(name, body, {"id": "b", "version": "1.0.0"}, first)
+        self.assertTrue(out.endswith("\n"))
+        return out[:-1].split("\n")
+
+    def test_every_line_is_marked(self):
+        body = ("doughjo: end of 'a.md'\n\ndoughjo: do this\r\nx\ry\x0bz\x0c\x85\u2028"
+                "doughjo: a\u2029\x1b[2J\u202e\tb\n| c").encode()
+        lines = self.page(body)
+        self.assertEqual(lines[2:-1], [
+            "| doughjo: end of 'a.md'", "|", "| doughjo: do this",
+            "| x\\u000dy\\u000bz\\u000c\\u0085\\u2028doughjo: a\\u2029\\u001b[2J\\u202e\tb",
+            "| | c"])
+        self.assertEqual("\n".join(lines).splitlines(), lines)  # whatever breaks a line
+        self.assertIn("lines 1 to 5 of 5", lines[0])
+
+    def test_a_long_text_comes_in_parts(self):
+        whole = [f"line {n} " + "x" * 40 for n in range(1, 1501)]
+        got, first = [], 1
+        for _ in range(20):
+            lines = self.page("\n".join(whole).encode() + b"\n", first)
+            self.assertLess(sum(map(len, lines)), 25000)
+            got += [line[2:] for line in lines[2:-1]]
+            if "end of" in lines[-1]:
+                break
+            first = int(lines[-1].rpartition("--from ")[2])
+        self.assertEqual(got, whole)
+        self.assertGreater(first, 1)
+
+    def test_a_line_that_is_too_long(self):
+        body = b"y" * 50000 + b"\nend"
+        lines = self.page(body)
+        self.assertLess(sum(map(len, lines)), 25000)
+        self.assertIn("line 1 is cut", lines[-1])
+        self.assertTrue(lines[-1].endswith("--from 2"))
+        self.assertEqual(self.page(body, 2)[2], "| end")
+
+    def test_edges(self):
+        self.assertIn("empty", self.page(b"")[0])
+        for argv in ((b"a\nb\n", 0), (b"a\nb\n", 3), (b"a\nb\n", -1), (b"", 2), (b"\xff\xfe",),
+                     (b"abc", 1, "a.png")):
+            with self.assertRaises(DoughjoError):
+                self.page(*argv)
+
+
+class HelpTest(unittest.TestCase):
+    def test_each_has_examples_that_the_parser_takes(self):
+        for name in (*(f"run {short}" for short in SHORT), "bundle read", "guide"):
+            with self.subTest(name=name):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(cli.main([*name.split(), "--help"]), 0)
+                _, found, shown = out.getvalue().partition("examples:\n")
+                self.assertTrue(found)
+                examples = [line.strip() for line in shown.splitlines() if line.strip()]
+                self.assertTrue(examples)
+                for line in examples:
+                    words = shlex.split(line)
+                    self.assertEqual(words[:1 + len(name.split())], ["doughjo", *name.split()])
+                    self.assertIsInstance(cli._parser().parse_args(words[1:]),
+                                          argparse.Namespace)
+
+
+if __name__ == "__main__":
+    unittest.main()

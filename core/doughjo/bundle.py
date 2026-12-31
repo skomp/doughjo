@@ -111,6 +111,15 @@ def tree_digest(path) -> str:
     return _digest(files)
 
 
+def contents(loaded: Bundle) -> dict[str, bytes]:
+    """``{relative path: content}`` of a bundle, which is still the one that was loaded."""
+    report = _Report()
+    files, _ = _read_tree(loaded.root, report)
+    if _digest(files) != loaded.digest:
+        raise DoughjoError("corrupt", f"the bundle in {loaded.root} was changed just now")
+    return files
+
+
 def examine(path) -> tuple[Bundle | None, list[dict]]:
     """The bundle, or ``None`` if a finding is an error, together with all findings."""
     root = _directory(path)

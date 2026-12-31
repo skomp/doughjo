@@ -417,6 +417,12 @@ class SwitchedOffTest(HeatCase):
         self.heat(220)
         self.oven("started", "10:10", **NOW)
         self.assertEqual(self.ready(), {"heat-oven": ("started", 30.0)})
+        self.oven("done")
+        self.over(*STEPS[:3])
+        self.off()
+        self.assertEqual(self.ready(), {"heat-oven": ("done", None)})
+        self.heat(220)  # its step has begun, so only what is set matters now
+        self.assertEqual(self.ready(), {})
 
     def reason(self):
         return next(p for p in self.see()["preparations_outstanding"]
@@ -479,9 +485,9 @@ class SwitchedOffTest(HeatCase):
         self.tell("finished")
         self.assertEqual(history.compare(self.ws, first, self.id)["variables"], [])
         self.begin("13:00")
-        self.over(*STEPS[:3])
+        self.over(*STEPS[:4])
         self.off()
-        self.over(*STEPS[3:])
+        self.over(*STEPS[4:])
         self.tell("finished")
         found = history.compare(self.ws, first, self.id)["variables"]
         self.assertEqual([(v["kind"], v["a"], v["b"]) for v in found],

@@ -85,7 +85,23 @@ class _View:
         return [{"step_id": c["step_id"], "field": c["field"],
                  "from": self.value(c["step_id"], c["field"]),
                  "to": self.said(c["to"]) if c["field"] == "instruction" else c["to"],
+                 **self.change_in_words(c),
                  **({"by": c["by"]} if "by" in c else {})} for c in changes]
+
+    def in_words(self, settings: dict) -> dict:
+        return plans.settings_in_words(self.plan, settings, self.language)
+
+    def change_in_words(self, change: dict) -> dict:
+        """The title of a changed setting, with both values, if the bundle has one for it."""
+        _, setting, key = change["field"].partition("settings.")
+        words = self.in_words({key: change["to"]}) if setting else {}
+        if not words:
+            return {}
+        before = self.in_words({key: self.value(change["step_id"], change["field"])})
+        entry = words[key]
+        return {"in_words": {"title": entry["title"], "from": before[key]["value"],
+                             "to": entry["value"],
+                             **({"unit": entry["unit"]} if "unit" in entry else {})}}
 
     def common(self, item: dict) -> dict:
         """What steps and preparations share, with every approved or reported change made."""
@@ -93,6 +109,7 @@ class _View:
         return _drop_empty({
             "instruction": self.said(item.get("instruction")),
             "duration_minutes": item["duration_minutes"], "settings": item["settings"],
+            "settings_in_words": self.in_words(item["settings"]),
             "equipment": self.equipment(item["equipment"]),
             "optional_equipment": self.equipment(item["optional_equipment"]),
             "changed": [{k: v for k, v in c.items() if k != "step_id"}
@@ -315,6 +332,7 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
                 "clock_behind", f"this computer's clock says {now.isoformat()}, which is before "
                 f"a record made at {state['highest_recorded_at']}: ask what time it is",
                 now=now.isoformat(), highest_recorded_at=state["highest_recorded_at"]))
+    assumed = plans.assumptions(run.plan["recipe"], language)
     number = len(ids) if state["current"] is None else ids.index(state["current"]) + 1
     return {
         "run_id": run.id, "status": state["status"], "state_version": state["state_version"],
@@ -323,7 +341,8 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
                  "ingredients": [{"name": shown.said(i["name"]), "mass_g": i["mass_g"],
                                   **({"optional": True} if i["optional"] else {})}
                                  for i in run.plan["recipe"]["ingredients"]],
-                 "pieces": run.plan["recipe"]["pieces"]},
+                 "pieces": run.plan["recipe"]["pieces"],
+                 **({"assumptions": assumed} if assumed else {})},
         "language": language, "now": shown.clock(now),
         "started": {"at": shown.clock_of(state["started"]),
                     "time_precision": state["started"]["time_precision"]},

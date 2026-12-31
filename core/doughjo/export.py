@@ -214,7 +214,7 @@ def _profile_page(page: _Page, record: dict) -> None:
 # out, so that something new is not let through by mistake.
 _OF_A_RECIPE = ("schema_version", "id", "revision", "parent_revision", "derived_from", "bundle",
                 "title", "goal", "status", "hypothesis", "changes", "ingredients", "pieces",
-                "formula", "step_overrides", "sources")
+                "formula", "formula_titles", "step_overrides", "sources")
 _OF_AN_ITEM = ("id", "phase", "operation", "title", "duration_minutes", "start_at", "before_step",
                "passive", "optional", "readiness", "check_in", "measurements", "equipment",
                "optional_equipment")  # and, looked at one by one, instruction and settings

@@ -120,6 +120,7 @@ _WARNINGS = {
     },
 }
 _LINE = "_" * 12  # to write on; between spaces it is no markup
+_UNITS = {"C": "°C"}  # as a bundle writes it: as it is said
 _CODE = re.compile(r"[a-z0-9]+([_-][a-z0-9]+)*")
 
 
@@ -165,6 +166,20 @@ class _Sheet:
         declared = self.plan["equipment"].get(name)
         return self.spoken(name) if declared is None else self.page.text(declared["title"])
 
+    def value(self, value, unit: str | None = None) -> str:
+        """A value the way it is said, a range as one, with its unit."""
+        if isinstance(value, dict):
+            shown = self.say("between", low=self.number(value["min"]),
+                             high=self.number(value["max"]))
+        else:
+            shown = self.number(value) if schema.is_number(value) else self.page.text(value)
+        return shown if unit is None else f"{shown} {self.page.text(_UNITS.get(unit, unit))}"
+
+    def setting(self, name: str) -> str:
+        """The title of a setting; without one, its name."""
+        declared = self.plan.get("settings", {}).get(name)
+        return self.spoken(name) if declared is None else self.page.text(declared["title"])
+
     # --- the parts ---------------------------------------------------------------------
 
     def top(self, record: dict):
@@ -178,6 +193,9 @@ class _Sheet:
                        f"- {self.words['goal']}: {self.page.text(recipe['goal'])}"]
         if recipe["hypothesis"] is not None:
             self.lines.append(f"- {self.words['assumed']}: {self.page.text(recipe['hypothesis'])}")
+        self.lines += [f"- {self.page.text(entry['title'])}: "
+                       f"{self.value(entry['value'], entry.get('unit'))}"
+                       for entry in plans.assumptions(recipe, self.page.language)]
         if plan.get("note"):
             self.lines.append(f"- {self.words['note']}: {self.page.text(plan['note'])}")
         self.lines.append(f"- {self.say('whole', time=whole)}")
@@ -193,7 +211,7 @@ class _Sheet:
                 shown[key] = (self.page.text(self.titles[value]) if value in self.titles
                               else self.thing(value))
             elif key == "settings":
-                shown[key] = ", ".join(map(self.spoken, value))
+                shown[key] = ", ".join(map(self.setting, value))
             else:
                 shown[key] = (self.number(value) if schema.is_number(value)
                               else self.page.text(value))
@@ -234,15 +252,18 @@ class _Sheet:
                               + ", ".join(self.thing(name) for name in helpful))
 
     def set_to(self, settings: dict) -> list:
-        lines = []
-        if "temperature_c" in settings:
-            lines.append(f"**{self.words['temperature']}: "
-                         f"{self.number(settings['temperature_c'])} °C**")
-        others = [f"{self.spoken(key)}: "
-                  + (self.spoken(value) if isinstance(value, str)
-                     else self.number(value) if schema.is_number(value)
-                     else self.page.text(value))
-                  for key, value in settings.items() if key != "temperature_c"]
+        lines, others = [], []
+        words = plans.settings_in_words(self.plan, settings, self.page.language)
+        for key, value in settings.items():
+            entry = words.get(key, {})
+            if key == "temperature_c":
+                title = self.setting(key) if entry else self.words["temperature"]
+                lines.append(f"**{title}: {self.value(value, 'C')}**")
+            elif isinstance(value, str) and entry.get("value", value) == value:
+                others.append(f"{self.setting(key)}: {self.spoken(value)}")  # not in the bundle
+            else:
+                others.append(f"{self.setting(key)}: "
+                              + self.value(entry.get("value", value), entry.get("unit")))
         return lines + ([f"{self.words['settings']}: {', '.join(others)}"] if others else [])
 
     def preparation(self, item: dict):

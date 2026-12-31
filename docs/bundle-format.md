@@ -81,8 +81,8 @@ records, safety or evidence.
 
 ## Workflow
 
-All keys of the top level are required except `equipment`. `operations`, `measurements` and
-`preparations` may be empty (`{}`, `[]`).
+All keys of the top level are required except `equipment` and `settings`. `operations`,
+`measurements` and `preparations` may be empty (`{}`, `[]`).
 
 | Key | Type | What it affects |
 |---|---|---|
@@ -96,6 +96,7 @@ All keys of the top level are required except `equipment`. `operations`, `measur
 | `steps` | list of steps, at least one | done in list order |
 | `preparations` | list of preparations | things to start early enough for a later step |
 | `equipment` | object: name → `{"title": language map, "heated"?: true or false}` (optional) | what people see instead of the name, and whether the thing gets as hot as the step (default `true`) |
+| `settings` | object: name → `{"title": language map, "values"?: object, "unit"?: text}` (optional) | what people see instead of the names and values of settings; see below |
 
 A **measurement definition** has `title` (language map, required), `unit` (text, required; for
 example `C`, `g`, `mm`, `points`), and optionally `minimum` and `maximum` (numbers) for
@@ -129,6 +130,26 @@ least 0, with `earliest` <= `min` <= `max`.
 preparation lists, and a temperature above a rating blocks the plan. Any other name that starts
 with `temperature`, such as `temperature_f`, is an error, since nothing would check it.
 
+**Titles for settings.** People see `oven_mode: top_bottom_heat` just like that, in every
+language, unless the workflow's `settings` has words for it:
+
+```json
+"settings": {
+  "temperature_c": {"title": {"en": "Temperature", "de": "Temperatur"}, "unit": "C"},
+  "oven_mode": {"title": {"en": "Heat", "de": "Heizart"}, "values": {
+    "top_bottom_heat": {"en": "top and bottom heat", "de": "Ober-/Unterhitze"}}},
+  "layers": {"title": {"en": "Layers", "de": "Lagen"}}
+}
+```
+
+`values` gives a title to each text the setting can have, and `unit` is shown behind a number; write
+`C` for °C, the only unit `temperature_c` can have. The map is optional as a whole. If it is there,
+every setting that a step or preparation uses must be in it, `temperature_c` too, and every text it
+is set to must be in `values`; anything missing is an error. Settings and values that no step uses
+are allowed, since an override may use them. An override may also use others, in one of your recipes
+too: nothing checks that, and what has no title is shown as it is. The original names and values
+stay in every record and answer, next to the titles.
+
 Use one name per piece of equipment throughout the bundle. Declare it in the workflow's
 `equipment` to give it a title, and set `"heated": false` for what does not get as hot as the step
 it is listed in, such as gloves held in the hand: it then has no temperature check, and nobody is
@@ -161,7 +182,7 @@ at their `earliest` times, so choose a start early enough for that.
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
 Two recipes may not share both `id` and `revision`. An `id` may not start with `my-`: such ids are
 for the recipes people make themselves, so that a release of yours never collides with their work.
-Only those have the key `derived_from`.
+Only those have the key `derived_from`. The key `formula_titles` is optional.
 
 A workspace keeps every recipe revision it has copied and never overwrites one. It knows your
 recipe by bundle id, recipe id and `revision`, and compares it without the bundle `version`. So a
@@ -183,6 +204,7 @@ older one cannot select your release.
 | `ingredients` | list, at least one | see below |
 | `pieces` | `{"count": whole number of at least 1, "target_mass_g": number greater than 0}` or `null` | shaping; planning compares it with the total ingredient mass |
 | `formula` | object | your product's own numbers, checked by `recipe_schema` |
+| `formula_titles` | object: key of `formula` → `{"title": text or map, "unit"?: text}` (optional) | shows these values to people; see below |
 | `step_overrides` | object: step or preparation id → `{"instruction"?, "duration_minutes"?, "settings"?}` | changes these parts of that step or preparation for this recipe (see Planning); `instruction` is a text or map; `duration_minutes` is a duration for a step and a number greater than 0 for a preparation |
 | `sources` | list of texts | where the recipe and its claims come from |
 
@@ -191,6 +213,22 @@ Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or 
 
 `formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
 ingredient masses are read, the recipe's object holds further values that you define.
+
+**Titles for the formula.** People see a value of `formula` only if `formula_titles` names it. Use
+it for what the recipe assumes and a person should know, such as the temperature of the room:
+
+```json
+"formula": {"room_temperature_c": {"min": 20, "max": 25}, "thickness_mm": 2},
+"formula_titles": {
+  "room_temperature_c": {"title": {"en": "Assumed kitchen temperature",
+                                   "de": "Angenommene Küchentemperatur"}, "unit": "C"}
+}
+```
+
+This is shown as "Assumed kitchen temperature: 20 to 25 °C". Each key must be one of `formula`, and
+its value a number, a text, `true` or `false`, or an object of just the numbers `min` and `max`. A
+text is shown as it is, in every language. Adding or changing titles changes what the recipe says,
+so it needs a new `revision` once people have the recipe.
 
 ## Planning
 

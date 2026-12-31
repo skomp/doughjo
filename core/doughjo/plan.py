@@ -63,6 +63,32 @@ def _text(value, language: str):
     return value.get(language) or value.get(language.partition("-")[0]) or value["en"]
 
 
+def settings_in_words(plan: dict, settings: dict, language: str) -> dict:
+    """``{setting: {title, value, unit?}}`` for each of ``settings`` that the bundle has a title
+    for. A value it has none for, such as one from an override, stays as it is.
+    """
+    shown = {}
+    for key, value in settings.items():
+        declared = plan.get("settings", {}).get(key)  # a plan from before has no such map
+        if declared is None:
+            continue
+        said = declared.get("values", {}).get(value) if isinstance(value, str) else None
+        shown[key] = {"title": _text(declared["title"], language),
+                      "value": value if said is None else _text(said, language)}
+        unit = "C" if key == "temperature_c" else declared.get("unit")
+        if unit is not None:
+            shown[key]["unit"] = unit
+    return shown
+
+
+def assumptions(recipe: dict, language: str) -> list:
+    """What the formula of a recipe says, where the recipe has a title for it."""
+    return [{"key": key, "title": _text(entry["title"], language),
+             "value": recipe["formula"][key],
+             **({"unit": entry["unit"]} if "unit" in entry else {})}
+            for key, entry in recipe.get("formula_titles", {}).items()]
+
+
 # --- resolving -------------------------------------------------------------------------
 
 _DEFAULTS = {"equipment": [], "optional_equipment": [], "settings": {}}
@@ -607,6 +633,7 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
             "phases": workflow["phases"], "operations": workflow["operations"],
             "measurements": workflow["measurements"],
             "equipment": workflow.get("equipment", {}),
+            "settings": workflow.get("settings", {}),
             "evaluation_schema": loaded.evaluation_schema,
             "steps": steps, "preparations": preparations,
             "profile": {"revision": profile["revision"],
@@ -696,11 +723,13 @@ def _view(plan: dict, language: str) -> dict:
                 value = [said(sign) for sign in value]
             if value not in (None, [], {}, False):
                 shown[key] = value
+                if key == "settings" and (words := settings_in_words(plan, value, language)):
+                    shown["settings_in_words"] = words
         return shown
 
     recipe, computed = plan["recipe"], plan["computed"]
     percentages = computed.get("bakers_percentages", {})
-    declared = plan["equipment"]
+    declared, assumed = plan["equipment"], assumptions(recipe, language)
     return {
         "id": plan["id"], "revision": plan["revision"], "language": language,
         "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest")},
@@ -709,7 +738,7 @@ def _view(plan: dict, language: str) -> dict:
         "title": said(recipe["title"]), "goal": said(recipe["goal"]),
         "hypothesis": said(recipe["hypothesis"]),
         "changes": [said(change) for change in recipe["changes"]],
-        "note": plan["note"],
+        "note": plan["note"], **({"assumptions": assumed} if assumed else {}),
         "ingredients": [
             {"id": i["id"], "name": said(i["name"]), "mass_g": i["mass_g"],
              **({"percent": percentages[i["id"]]} if i["id"] in percentages else {}),

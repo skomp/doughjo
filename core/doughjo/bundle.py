@@ -444,6 +444,48 @@ def _settings(report, value, at):
     return all(results)
 
 
+def _titles_of_values(report, value, at):
+    """What people see for each text that a setting can have: any text, so not only names."""
+    if not _mapping(report, value, at):
+        return False
+    results = []
+    for text, title in value.items():
+        here = _child(at, text)
+        results += [_string(report, text, here), _language_map(report, title, here)]
+    return all(results)
+
+
+def _titled_settings(report, value, at):
+    """The map ``settings`` of a workflow."""
+    before = len(report.findings)
+    if not _map_of(_mapping)(report, value, at):
+        return False
+    for key, entry in value.items():
+        # Whatever is said of it, everything that reads temperature_c takes it as °C.
+        unit = _one_of("C") if key == "temperature_c" else _string
+        _fields(report, entry, _child(at, key), {"title": _language_map},
+                {"values": _titles_of_values, "unit": unit})
+    return len(report.findings) == before
+
+
+def _check_titled(report, settings, declared, at):
+    """Every setting and every text it is set to must have a title, once there are any."""
+    for key, value in settings.items():
+        here = _child(at, key)
+        if key not in declared:
+            report.error(here, f"there is no title for {key!r} in settings")
+        elif isinstance(value, str) and value not in declared[key].get("values", {}):
+            report.error(here, f"there is no title for the value {_shown(value)} of {key!r} in "
+                         "settings")
+
+
+def _can_be_shown(value) -> bool:
+    """Whether a value of a formula can stand behind a title: one value, or a range."""
+    if isinstance(value, dict):
+        return set(value) == {"min", "max"} and all(map(schema.is_number, value.values()))
+    return isinstance(value, bool) or schema.is_number(value) or _is_text(value)
+
+
 def _check_optional_equipment(report, good, at):
     """What is used when present may not also be what is needed."""
     needed = good.get("equipment", [])
@@ -685,6 +727,7 @@ class _Reader:
         step_at = {ident: index for index, ident in reversed(list(enumerate(step_ids)))}
         steps_known = isinstance(raw.get("steps"), list)
         used_ids, seen_phases = set(), set()
+        titled = _titled_settings(_Report(), raw.get("settings"), name) and raw["settings"]
         latest = 0  # the furthest phase any step has reached
 
         def defined(kind, table):
@@ -731,6 +774,8 @@ class _Reader:
                 "optional_equipment": _list_of(_name),
             })
             _check_optional_equipment(report, good, at)
+            if titled is not False:
+                _check_titled(report, good.get("settings", {}), titled, _child(at, "settings"))
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "phase" in good and phase_ids:
@@ -760,6 +805,8 @@ class _Reader:
             }, {"instruction": _language_map, "equipment": _list_of(_name),
                 "optional_equipment": _list_of(_name), "settings": _settings})
             _check_optional_equipment(report, good, at)
+            if titled is not False:
+                _check_titled(report, good.get("settings", {}), titled, _child(at, "settings"))
             if "id" in good:
                 _unique(report, good["id"], _child(at, "id"), used_ids)
             if "before_step" in good and "step" in start and "offset_minutes" in start:
@@ -777,7 +824,8 @@ class _Reader:
             "phases": _list_of(phase, non_empty=True),
             "steps": _list_of(step, non_empty=True),
             "preparations": _list_of(preparation),
-        }, {"equipment": _map_of(_object({"title": _language_map}, {"heated": _boolean}))})
+        }, {"equipment": _map_of(_object({"title": _language_map}, {"heated": _boolean})),
+            "settings": _titled_settings})
         self.unused_equipment(name, raw)
         return workflow, good.get("formula")
 
@@ -912,6 +960,18 @@ def _check_recipe(report, recipe, at, order, formula, recipe_schema, digest_requ
             check(report, change, _child(at, step_id))
         return True
 
+    def formula_titles(report, value, at):
+        values = recipe.get("formula")
+        if not _map_of(_object({"title": _text_or_map}, {"unit": _string}))(report, value, at):
+            return False
+        for key in value if isinstance(values, dict) else ():
+            if key not in values:
+                report.error(_child(at, key), f"there is no {key!r} in formula")
+            elif not _can_be_shown(values[key]):
+                report.error(_child(at, key), "only a number, a text, true or false, or an "
+                             "object of just the numbers min and max can have a title")
+        return True
+
     good = _fields(report, recipe, at, {
         "schema_version": _one_of(SCHEMA_VERSION), "id": _id, "revision": _counting,
         "parent_revision": _or_null(_counting), "bundle": reference,
@@ -920,7 +980,8 @@ def _check_recipe(report, recipe, at, order, formula, recipe_schema, digest_requ
         "ingredients": _list_of(ingredient, non_empty=True),
         "pieces": _or_null(_object({"count": _counting, "target_mass_g": _positive})),
         "formula": _mapping, "step_overrides": overrides, "sources": _list_of(_string),
-    }, {"derived_from": _object({"id": _id, "revision": _counting})} if digest_required else None)
+    }, {"formula_titles": formula_titles, **(
+        {"derived_from": _object({"id": _id, "revision": _counting})} if digest_required else {})})
 
     parent, revision = good.get("parent_revision"), good.get("revision")
     if parent is not None and revision is not None and parent >= revision:

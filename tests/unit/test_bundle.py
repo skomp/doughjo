@@ -215,7 +215,8 @@ class OneBadEntryTest(Base):
 
     def test_recipes(self):
         self.edit(MANIFEST, lambda m: m.update(baseline_recipes=[1, RECIPE]))
-        self.edit(RECIPE, lambda r: r.update(status="bogus", formula={}))
+        self.edit(RECIPE, lambda r: r.update(
+            status="bogus", formula={}, formula_titles={}))
         self.assertFindings(("bundle.json#/baseline_recipes/0", "text"),
                             (f"{RECIPE}#/formula/boil_seconds", "missing"),
                             (f"{RECIPE}#/status", "one of"))
@@ -267,7 +268,7 @@ class HostileInputTest(Base):
         value = {}
         for _ in range(40):
             value = {"x": value}
-        self.edit(RECIPE, lambda r: r.update(formula=value))
+        self.edit(RECIPE, lambda r: r.update(formula=value, formula_titles={}))
         self.assertFindings((f"{RECIPE}#/formula", "too much work"))
 
     def test_a_file_listed_twice_is_read_once(self):
@@ -563,7 +564,8 @@ class CheckRecipeTest(Base):
                           ("recipe#/derived_from/revision", "error")])
 
     def test_envelope_workflow_and_schema(self):
-        self.recipe.update(status="x", formula={}, step_overrides={"fry": {}})
+        self.recipe.update(status="x", formula={}, formula_titles={},
+                           step_overrides={"fry": {}})
         self.assertEqual(self.check(self.recipe, digest_required=False),
                          [("recipe#/formula/boil_seconds", "error"),
                           ("recipe#/status", "error"),
@@ -977,7 +979,7 @@ class AllFaultsTest(Base):
         self.copy()
         self.edit(MANIFEST, lambda m: m.update(name={}))
         self.edit(WORKFLOW, lambda w: w["steps"][0].update(phase="x"))
-        self.edit(RECIPE, lambda r: r.update(formula={}))
+        self.edit(RECIPE, lambda r: r.update(formula={}, formula_titles={}))
         self.write("schemas/evaluation.json", "[")
         self.write("run.sh", "x")
         self.write("extra.md", "x")

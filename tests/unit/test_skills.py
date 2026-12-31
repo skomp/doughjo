@@ -83,7 +83,7 @@ FRAGMENTS = {
                '{"target": "x", "cooling_minutes": 60, "evaluation": {"FIELD": 3}, %s}'),
 }
 # In backticks, but not a name from an answer or an input.
-OTHER_NAMES = {"doughjo", "git", "http", "bundle.json", "cat", "cd", "echo", "guide"}
+OTHER_NAMES = {"doughjo", "git", "http", "bundle.json", "allow", "cat", "cd", "echo", "guide"}
 # Values that need a rare situation, and two optional fields that the test bundle does not use.
 # They are looked up in the program instead.
 RARE = {
@@ -345,7 +345,8 @@ class SkillsTest(unittest.TestCase):
                 with self.subTest(name, rule=rule):
                     match = re.fullmatch(r"Bash\(doughjo ([^*()]+?)( \*)?\)", rule)
                     self.assertIsNotNone(match)
-                    allowed = STEPPING if name in ("bake", "resume") else set()
+                    allowed = (STEPPING if name in ("bake", "resume") else
+                               {"run note"} if name == "review" else set())
                     self.assertIn(match[1], READING | allowed)
 
     def test_every_skill_reads_the_contract_first_and_does_not_repeat_it(self):
@@ -501,6 +502,9 @@ class CommandsTest(unittest.TestCase):
                     continue
                 command = re.fullmatch(r"Bash\(doughjo ([^*()]+?)( \*)?\)", rule)[1]
                 self.assertIn(command, READING | STEPPING)
+        guide = (ROOT / "knowledge/shared/fewer-questions.md").read_text("utf-8")
+        self.assertEqual([json.loads(body) for language, body in blocks(guide)
+                          if language == "json"], settings)
         lifted = {f"Bash(doughjo {command} *)" for command in STEPPING}
         self.assertLessEqual(lifted, set(rules))
 
@@ -827,6 +831,30 @@ class InputsTest(unittest.TestCase):
         self.assertIn("temperature_c", words_of(
             next(p for p in plan["preparations"] if p["id"] == "heat-oven")))
         self.assertIn("doughjo plan get PLAN", commands(section(DURING, "Coming back")))
+
+    def test_the_message_before_the_start(self):
+        """In a live conversation it broke off, and what belongs in it came too late."""
+        start = section(SKILLS["bake"], "Start")
+        message = "\n".join(line.strip().removeprefix(">") for line in start.splitlines()
+                            if line.strip().startswith(">")).strip()
+        self.assertIn("/usage", message)
+        self.assertIn("sheet", message)
+        self.assertEqual((message.count("?"), message[-1]), (1, "?"))
+        order = [start.index(part) for part in (
+            "bundle read --plan", "profile get", message.split("\n")[0],
+            "export plan", "run start")]
+        self.assertEqual(order, sorted(order))
+
+    def test_a_weight_told_in_a_review_is_found_by_the_comparison(self):
+        shown = next(c for c in commands(SKILLS["review"].read_text("utf-8")) if " note " in c)
+        with self.fresh("over"):
+            kinds = self.type("doughjo plan get PLAN --full")["plan"]["measurements"]
+            self.assertIn(self.values["MEASUREMENT"], kinds)
+            self.type(shown.replace("702", "70"))
+            self.type(shown.replace("RUN", "RUN_B").replace("702", "71"))
+            found = self.type("doughjo history compare RUN_A RUN_B")["results"]["measurements"]
+        self.assertEqual([(m["item"], m["a"], m["b"]) for m in found],
+                         [(self.values["MEASUREMENT"], 70, 71)])
 
     def test_danger_then_what_is_missing_then_the_status(self):
         """The skills and the guide must not give the same three things different orders."""

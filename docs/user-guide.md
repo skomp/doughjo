@@ -42,11 +42,14 @@ may also start when you talk about your bake.
 
 ### Fewer questions from Claude Code
 
-Claude Code asks before it runs a command that writes. While `bake` and `resume` are at work, they lift
-that for reading and for writing down what you report: a step that is done, a note, a measurement,
-heat, a preparation, a correction, a pause. According to the documentation of Claude Code this lasts
-only until your next message. To allow it for a whole bake, put this into `.claude/settings.json` in
-your baking folder before you begin:
+**Without the rules below, Claude Code asks you before every single note, from your second message on.**
+What `bake` and `resume` allow by themselves holds only for the message that calls them. That was seen
+in a test conversation, where nobody could answer: in the next message, even recording "the step is
+done" was refused.
+
+For a whole bake without these questions, put this into the file `.claude/settings.json` in your baking
+folder before you begin. If the file exists already, add the lines to its `allow` list.
+`/doughjo:setup` offers to show it to you as well.
 
 ```json
 {
@@ -74,17 +77,20 @@ your baking folder before you begin:
 }
 ```
 
-None of these can change the plan, record that you agreed to something, or end a bake.
+These rules let the coach read, and write down what you report: a step that is done, a note, a
+measurement, heat, a preparation, a correction, a pause. None of them can change the plan, record that
+you agreed to something, or end a bake.
 
-- **Tried so far:** in test conversations, the rules for `run status`, `run advance` and the two skills
-  worked. The others have not been tried with a live coach yet: `run at`, `run heat`, `run prepare`,
-  `run note`, `run reopen`, `run changed`, `run skip`, `run pause`, `run resume`, `profile get`, `guide` and
-  `bundle read`.
-- **Claude Code still asks** when you agree to a change of the plan.
-  That record goes in as JSON. In the test conversations, the rule `Bash(doughjo run event *)` did
-  not help with that.
-- It also asks when a bake starts or ends, when you agree to a plan or a source, and for an export.
-  Leave those questions in place.
+Claude Code still asks when you agree to a change of the plan, when a bake starts or ends, when you
+agree to a plan or a source, and for an export. Leave those questions in place.
+
+**Tried so far,** in test conversations that were given such rules on the command line, not in this
+file:
+
+- In a later message too, these went through: `run advance`, `run at`, `run heat`, `plan get`,
+  `profile get` and `bundle read`. So did `bake` and `resume` when the coach called them itself.
+- `guide`, `run status`, `run note` and `run changed` were only seen in the message that called the skill.
+- Not seen at all: `run prepare`, `run reopen`, `run skip`, `run pause` and `run resume`.
 
 ## Your own recipes
 

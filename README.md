@@ -136,7 +136,8 @@ The checkout has to stay where it is.
 If you come back later: `/doughjo:resume`. All commands are in the [user guide](docs/user-guide.md).
 
 Claude Code asks before it runs a command that writes something. The user guide shows how to allow
-the note-taking, so that you do not need to do that with dough on your hands.
+the note-taking, so that you do not need to do that with dough on your hands. `/doughjo:setup` offers
+it too.
 
 ## Where your data is
 

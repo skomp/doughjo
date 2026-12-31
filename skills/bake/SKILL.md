@@ -23,19 +23,31 @@ Danger first, before any command. Then send again what could not be recorded, th
 
 1. `doughjo plan list` has the newest first, says which are `approved`, and in `runs` which have been
    used. None is approved: `/doughjo:plan` comes first. More than one could be meant: ask which.
-2. Before the start, say this once, unless it was said in this conversation already, and never again
-   during the bake: "I can stop answering in the middle of it, when your usage limit runs out. I
-   cannot see how much is left, so please look at `/usage`." Offer the kitchen sheet, from which the
-   bake can be finished without you; what is agreed later is not on it. Never guess how much is left.
-   After a yes to the folder:
+2. Read the instructions of the plan's bundle for the time of the bake, with
+   `doughjo bundle read --plan PLAN` as the contract says, and `doughjo profile get` for what each thing
+   can stand.
+3. **Now one message, before the clock starts,** also if they have said "Let's go!" already. It has all
+   four parts and ends with its one question. Adapt this, in their language:
+
+   > We make the nine pieces from the plan you approved, about four hours until they are cool.
+   >
+   > I can stop answering in the middle of it, when your usage limit runs out. I cannot see how much
+   > is left, so please look at `/usage` first.
+   >
+   > So that you could finish without me, I can write the whole plan as a kitchen sheet into a new
+   > folder here, `kitchen-sheet`. What we change later is not on it.
+   >
+   > Shall I write the sheet first, or do we start now?
+
+   Never guess how much is left. If limit and sheet came up in this conversation already, leave those
+   two out. Neither is said again during the bake.
+4. If they want the sheet, write it, say where it is, and ask whether to start:
 
    ```sh
    doughjo export plan PLAN --revision N --to 'DIR'
    ```
 
-3. Read the instructions of the plan's bundle for the time of the bake, with
-   `doughjo bundle read --plan PLAN` as the contract says, and `doughjo profile get` for what each
-   thing can stand. Say in one sentence what is about to be made. When the person wants to begin now:
+5. When they want to begin:
 
    ```sh
    doughjo run start --plan PLAN --revision N --at now

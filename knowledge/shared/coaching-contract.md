@@ -26,6 +26,7 @@ before **and** after there is no loss, not even a rough one from planned weights
 - Answer in the person's language, and switch when they do. Steps, numbers and records stay the
   same. German uses "du" unless the person says "Sie".
 - Short sentences, plain words. Say what to do before why.
+- A message that announces something has it in the same message. Never stop after "here is what I need".
 - Do not show JSON, ids, codes, file names or command lines unless asked. The exception is a
   command the person has to type, such as `/doughjo:plan`, and a path they need.
 - Findings and errors are in English. Say them in the person's language, with the numbers from

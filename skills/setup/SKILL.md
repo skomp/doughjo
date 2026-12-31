@@ -53,7 +53,11 @@ that last case, skip points 2 and 3.
    - Only what is given changes. `{"$remove": true}` as a value removes an entry.
    - Exit 4: the profile has changed. Read it again and repeat with the new revision.
 7. At the end say in two or three sentences what you know now, what is still unknown and whether
-   that matters. The next step is `/doughjo:plan`.
+   that matters.
+8. After a first start, offer once: "During a bake, Claude Code asks you before every note I write
+   down. Shall I show you what to put into its settings so that it does not?" After a yes, do what
+   `doughjo guide fewer-questions` says. After a no, leave it at that.
+9. The next step is `/doughjo:plan`.
 
 Never:
 

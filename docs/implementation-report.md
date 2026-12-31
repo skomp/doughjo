@@ -51,19 +51,18 @@ The last one can also run scenarios. That uses the quota of your account, and it
 
 ## Test results
 
-At commit 06a52e8, on Linux (arm64), with `doughjo-bundles` at 2e0c643:
+At commit 00b576b, on Linux (arm64), with `doughjo-bundles` at c897d1c:
 
-| What | Result | Run by |
-|---|---|---|
-| Full suite, Python 3.13 and 3.11 | 876 tests OK, 1 skipped, on both | the agent that wrote the skills; not repeated for this report |
-| End-to-end tests with the real bundle, Python 3.13.5 | 5 tests, OK, none skipped | for this report |
-| `claude plugin validate . --strict` (Claude Code 2.1.358) | passed | for this report |
-| `make.py --check` | the same 26 files | for this report |
-| macOS | **not tested** | |
+| What | Result |
+|---|---|
+| Full suite, Python 3.13 and 3.11, with the real bundle | 889 tests OK, none skipped, on both |
+| Tests of `doughjo-bundles`, Python 3.13 | 30 tests OK |
+| `claude plugin validate . --strict` (Claude Code 2.1.358) | passed |
+| `make.py --check` | the same 26 files |
+| macOS | **not tested** |
 
 At b797153 the validation also noted that the plugin directory would refuse the plugin without a
-licence, that there is no icon, and that claude.ai refuses plugins with files in `bin/`. The 29 tests of
-`doughjo-bundles` passed with the program of f973cd7.
+licence, that there is no icon, and that claude.ai refuses plugins with files in `bin/`.
 
 The end-to-end tests run every command as a process of its own. They cover a catalogue and a bundle in
 two Git repositories; a new bundle version during a bake, which keeps its own; a move to another
@@ -103,7 +102,7 @@ belong to the old skills**, also those of X01 (hostile text) and S22 (the right 
 and say nothing certain about the present ones.
 
 The agent that ran the conversations also judged them. A second agent has since read those of the
-first two sets and confirmed the verdicts; nobody else has read the third. One run each says little
+first two sets and confirmed the verdicts; the session that led the work has read the third and agrees. One run each says little
 about how often something goes well.
 
 Commands that would have asked were denied, with one exception. In run 2 of S05 (first set) a helper
@@ -133,7 +132,30 @@ The plugin was loaded with `claude -p --plugin-dir`. It has **not** been install
 | 8. The start of a bake broke off, without the sheet (X04) | **Seen as fixed**, in X04 and X05: one whole message with limit, sheet and one question, before the clock starts |
 | 9. A review could not note a late weight (S13) | Changed in ab94248, **not tried live** |
 | 10. The coach put its own words into the person's statement (S06, X02) | Changed in the texts. The note in X05 and the approval in S01 had the person's words only. S06 and X02, where it happened, were not repeated |
-| 11. The warmth of the kitchen is not stored (S01) | New, small. The person said 21 degrees; the coach used it for the plan and neither stored it nor said so. Answers other than equipment still go in as JSON. Proposal: a short command for them, or a sentence in `plan` to say what is not kept |
+| 11. The warmth of the kitchen is not stored (S01) | Changed in 91e2d6a, **not tried live**. The person said 21 degrees; the coach used it for the plan and neither stored it nor said so. Now it stores it if the bundle asks for it, else it says that it is for this plan only |
+
+## The final review
+
+A reviewer who had not worked on it went through the whole at 22db7e2: no critical fault, three
+important ones. All three were fixed and checked again, with tests but **not in a live conversation**:
+
+- a new tray silently kept the heat limit of the old one;
+- a bake could end while the record said that the oven was on, without a warning;
+- the texts for the steps were wrong for dried yeast and for other numbers of rolls.
+
+Of the brief, these parts are missing or only partly there:
+
+| Brief | State | Issue |
+|---|---|---|
+| 5.1 two variants in one bake | missing | doughjo#5 |
+| 6.3 show what an update changes | names of files only | doughjo#4 |
+| 7.3 estimate the end again during a bake | only for the current step | doughjo#6 |
+| 3.1 preferred units | records are in °C and grams; the coach converts | – |
+| 6.6, 9.1 migration with a backup | other versions of the records are refused; there is only version 1 | – |
+
+An early warning about usage limits is doughjo#2. Smaller gaps are doughjo#3, doughjo#7 and doughjo#8.
+
+## Rules seen in use
 
 **Rules of the user guide, seen in a later message:** `run advance`, `run note`, `run at`, `run heat`,
 `plan get`, `profile get` and `bundle read`. They were given on the command line, not in a settings file.

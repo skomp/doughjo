@@ -70,3 +70,11 @@ doughjo bundle validate PATH
 - A skill names a shared file by `doughjo guide NAME` and a text of a bundle by `doughjo bundle read`,
   never by a path: files outside the baking folder need permission.
 - Documents use plain words and make no claim that has not been checked.
+
+## Open work
+
+Open work is in the GitHub issues of this repository, also for the core parts that a bundle needs.
+What was tried and what was not is in [implementation-report.md](implementation-report.md).
+
+In conversations with a live model, nothing answers Claude Code's permission questions automatically.
+The commands that are allowed are on a fixed list, and a refusal is a result.

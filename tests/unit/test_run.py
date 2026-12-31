@@ -570,6 +570,7 @@ class PreparationTest(RunCase):
             "before_step": {"id": "bake", "title": "Bake"}})
         self.assertEqual(seen["preparations_outstanding"], [{
             "id": "heat-water", "title": "Heat the water", "status": "not_started",
+            "ready_in_minutes": None,
             "before_step": {"id": "boil", "title": "Boil"}, "duration_minutes": 15,
             "starts_with": {"id": "prove", "title": "Prove"}, "offset_minutes": 10}])
         self.done("prepare", "10:12")

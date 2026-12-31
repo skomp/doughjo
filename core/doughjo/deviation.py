@@ -14,10 +14,12 @@ from .workspace import Workspace, is_unknown, unknown
 
 
 def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tuple:
-    """``(steps, preparations, unsure, spare)``: what is left to do, with the time already spent
-    taken off. ``unsure`` are the preparations under way that nobody knows the end of; they are
-    given the least time they can need. ``spare`` has the minutes that each preparation has left
-    over, less than none if it is too late, as far as anyone knows.
+    """``(steps, preparations, unsure, spare, at_best)``: what is left to do, with the time already
+    spent taken off. ``unsure`` are the preparations under way that nobody knows the end of; they
+    are given the least time they can need. ``spare`` has the minutes that each preparation has left
+    over, less than none if it is too late, as far as anyone knows. ``at_best`` is ``(steps,
+    preparations)`` to judge what was started at a known time: if nobody knows when the current
+    step began, as if it began just now.
     """
     steps, preparations = plans.with_changes(run_plan, state["changes"] + changes)
     passed = states.elapsed(state, run_plan, now)["minutes"]
@@ -35,7 +37,7 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
                     **duration, "earliest": max(0, round(duration["earliest"] - passed, 2))}}
         left.append(step)
         whole += [step] if len(whole) < len(left) else []
-    waiting, begins = [], plans._offsets(whole)
+    waiting, begun, begins = [], [], plans._offsets(whole)
     for item in preparations:
         if states.is_over(state, item["before_step"]):
             continue
@@ -62,10 +64,12 @@ def _remaining(run_plan: dict, state: dict, now: datetime, changes: list) -> tup
         elif states.is_over(state, start["step"]):
             start = {"step": state["current"], "offset_minutes": 0}
         waiting.append({**item, "start_at": start})
+        if entry["status"] == "started" and spent is not None:
+            begun.append(waiting[-1])
         spare[item["id"]] = round(float(
             begins[item["before_step"]]["earliest"] - begins[start["step"]]["earliest"])
             - start["offset_minutes"] - needed, 2)
-    return left, waiting, unsure, spare
+    return left, waiting, unsure, spare, (whole, begun)
 
 
 _RATING, _MISSING = "temperature_exceeds_rating", "equipment_unavailable"
@@ -78,13 +82,17 @@ def _findings(run_plan: dict, state: dict, now: datetime, equipment: dict,
     fit a run, without what ``equipment_warnings`` says. ``spare`` are the minutes that a
     preparation has left over, for a finding about its time.
     """
-    steps, preparations, unsure, spare = _remaining(run_plan, state, now, changes)
+    steps, preparations, unsure, spare, at_best = _remaining(run_plan, state, now, changes)
     declared = run_plan["equipment"]
+    too_late = {f["values"]["item"]: f for f in plans.timing_findings(*at_best, declared)
+                if f["code"] == "preparation_too_late"}
     findings = [(f, None) for f in plans.equipment_findings(
         steps, preparations, equipment, declared) if f["code"] not in (_RATING, _MISSING)]
     unknown_time = {item["id"]: item["before_step"] for item in preparations
                     if item["id"] in unsure}
     for finding in plans.timing_findings(steps, preparations, declared):
+        if finding["code"] == "preparation_timing_unknown":
+            finding = too_late.get(finding["values"]["item"], finding)
         values = finding["values"]
         if finding["code"] == "preparation_timing_unknown":
             unknown_time[values["item"]] = values["step"]
@@ -229,8 +237,9 @@ def _reported_in_part(run_plan: dict, state: dict, live: dict, left: list) -> li
             found.append({
                 "equipment": name, "temperature_c": entry["temperature_c"],
                 "steps": [step["id"] for step in steps], "as_planned": [
-                    {"equipment": other,
-                     "temperature_c": states.what_counts(state, run_plan, other)}
+                    {"equipment": other, "temperature_c": next(
+                        states.agreed(step, state) for step in steps
+                        if other in states.heated_by(step, run_plan))}
                     for other in sorted(silent)]})
     return found
 

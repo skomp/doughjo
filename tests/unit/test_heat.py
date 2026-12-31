@@ -549,6 +549,15 @@ class OnlyOneReportedTest(HeatCase):
                 self.assertNotIn(self.CODE, self.codes(self.see()))
                 self.tell("abandoned")
 
+    def test_what_counts_for_the_step_is_named(self):
+        self.begin()
+        self.over(*STEPS[:3])
+        self.agree(("bake", HOT, 160))
+        self.heat(150, "tray")
+        said, = [w["values"] for w in self.see()["warnings"] if w["code"] == self.CODE]
+        self.assertEqual((said["steps"], said["as_planned"]), (
+            ["bake", "cool"], [{"equipment": "oven", "temperature_c": 160}]))
+
     def test_a_temperature_agreed_since(self):
         self.begin()
         self.over(*STEPS[:4])
@@ -670,6 +679,29 @@ class ReadinessTest(HeatCase):
         self.assertEqual(self.codes(self.tell("deviation_approved", **answer)),
                          ["preparation_timing_unknown"])
 
+    def test_too_late_even_if_the_step_began_just_now(self):
+        for told in ({"late": True, "minutes_ago": 1}, {"minutes_ago": 1}, NOW):
+            with self.subTest(told=told):
+                self.begin("10:00")
+                self.tell("preparation_done", data={"preparation_id": "heat-water"})
+                self.done_sometime("prepare")
+                self.oven("started", "10:20", **told)
+                # "prove" and then "boil", which takes a minute.
+                self.refused(("prove", "duration_minutes", {"min": 5, "max": 20}),
+                             words=("30" if told is NOW else "29", "begin in 6"))
+                self.agree(("prove", "duration_minutes", {"min": 29, "max": 40}))
+                self.refused(("prove", "duration_minutes", {"min": 27, "max": 40}))
+                self.tell("abandoned")
+
+    def test_not_certainly_too_late(self):
+        self.changed(lambda w: w["steps"][2].pop("duration_minutes"), "0.3.0")
+        self.begin("10:00")
+        self.tell("preparation_done", data={"preparation_id": "heat-water"})
+        self.done_sometime("prepare")
+        self.oven("started", "10:20", **NOW)  # how long "boil" takes is not known
+        told = self.agree(("prove", "duration_minutes", {"min": 5, "max": 20}))
+        self.assertEqual(self.codes(told), ["preparation_timing_unknown"])
+
     def test_a_start_without_a_time_may_have_been_long_ago(self):
         self.begin("10:00")
         self.tell("preparation_done", data={"preparation_id": "heat-water"})
@@ -754,6 +786,14 @@ class ReadinessTest(HeatCase):
         self.refused(("prove", "duration_minutes", {"min": 12, "max": 20}), words=("30", "22"))
         told = self.agree(("prove", "duration_minutes", {"min": 22, "max": 30}))
         self.assertIn("preparation_timing_unknown", self.codes(told))
+
+    def test_what_is_not_started_has_no_ready_time(self):
+        self.changed(lambda w: w["preparations"][1].update(
+            start_at={"step": "prepare", "offset_minutes": 5}), "0.3.0")
+        self.begin()
+        shown = next(p for p in self.see()["preparations_outstanding"] if p["id"] == "heat-oven")
+        self.assertEqual((shown["status"], shown["due_in_minutes"], shown["ready_in_minutes"]),
+                         ("not_started", 5.0, None))
 
     def test_what_leaves_it_known(self):
         self.begin()

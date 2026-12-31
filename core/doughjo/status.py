@@ -216,7 +216,7 @@ class _View:
             if waits is None:
                 due.append({**shown, **self.common(item)})
             else:
-                outstanding.append({**shown, "status": "not_started",
+                outstanding.append({**shown, "status": "not_started", "ready_in_minutes": None,
                                     "duration_minutes": item["duration_minutes"], **waits})
         return due, outstanding, warnings
 

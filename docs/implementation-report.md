@@ -19,11 +19,15 @@ baking folder and take the kitchen sheet. Nobody has baked with Doughjo yet.
 | Part | What it is |
 |---|---|
 | `core/doughjo`, `bin/doughjo` | the program: catalogues, bundles, profile, recipes, plans, runs, reviews, history, export |
-| `skills/`, `knowledge/shared/` | eleven commands and the rules for the coach |
+| `skills/`, `knowledge/shared/` | twelve skills, each also a command, and the rules for the coach |
 | `doughjo-bundles` (own repository) | the Brötchen bundle 0.1.0 and its catalogue |
 | `tests/` | unit and integration tests, two synthetic bundles, and scenarios for a live model |
 | `examples/synthetic-demo` | a synthetic bake with its records, made by a script |
 | `docs/` | architecture, bundle and catalogue format, user guide, contributing |
+
+The first release had eleven commands. The skill `start`, and that everyday language starts every skill,
+came afterwards. Not tried with a live model yet: whether a sentence starts the right skill, whether
+programming sentences start none, and whether the coach gives no recipe when no bundle fits.
 
 ## Where it differs from the brief
 

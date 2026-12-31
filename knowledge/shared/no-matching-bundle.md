@@ -41,9 +41,10 @@ Look into your list of skills for `doughjo-authoring:create`.
 
 - **It is there:** call it, with the wish in the person's words and their language. It leads from here.
 - **It is not there, or the call fails:** say that this needs a separate plugin, `doughjo-authoring`,
-  that its README says how to install it, and that afterwards they type `/reload-plugins` or open a new
-  conversation and say their wish again. Then stop. You know no address and no command for it, so name
-  none. Do not install it, and do not begin the work yourself as if it were there.
+  which is not published yet: only somebody who has a copy of it can load it, and its README says how.
+  Afterwards they type `/reload-plugins` or open a new conversation, and say their wish again. Then
+  stop. You know no address and no command for it, so name none. Do not install it, and do not begin
+  the work yourself as if it were there.
 
 ## No recipe instead
 

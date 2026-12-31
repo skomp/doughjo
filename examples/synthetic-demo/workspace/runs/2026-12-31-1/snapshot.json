@@ -1,0 +1,178 @@
+{
+  "note": "derived from events.jsonl; doughjo does not read it",
+  "state": {
+    "changes": [
+      {
+        "by": "approved",
+        "deviation": "demo-idea",
+        "field": "settings.temperature_c",
+        "recorded_at": "2026-12-31T13:41:49+00:00",
+        "seq": 8,
+        "step_id": "bake",
+        "to": 210
+      }
+    ],
+    "current": null,
+    "deviations": {
+      "demo-idea": {
+        "changes": [
+          {
+            "field": "settings.temperature_c",
+            "step_id": "bake",
+            "to": 210
+          }
+        ],
+        "reason": "Synthetic: browned too fast before",
+        "status": "approved"
+      }
+    },
+    "ended": {
+      "by_clock": true,
+      "occurred_at": "2026-12-31T13:41:52+00:00",
+      "time_precision": "exact"
+    },
+    "ends": [
+      {
+        "seq": 3,
+        "steps": [
+          "prepare"
+        ]
+      },
+      {
+        "seq": 9,
+        "steps": [
+          "prove"
+        ]
+      },
+      {
+        "seq": 10,
+        "steps": [
+          "boil"
+        ]
+      },
+      {
+        "seq": 11,
+        "steps": [
+          "bake"
+        ]
+      },
+      {
+        "seq": 12,
+        "steps": [
+          "cool"
+        ]
+      }
+    ],
+    "heat": {},
+    "highest_recorded_at": "2026-12-31T13:41:52+00:00",
+    "last_recorded_at": "2026-12-31T13:41:52+00:00",
+    "not_applied": [],
+    "preparations": {
+      "heat-oven": {
+        "done": null,
+        "started": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T12:26:47+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "started",
+        "unready": null
+      },
+      "heat-water": {
+        "done": null,
+        "started": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T12:21:47+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "started",
+        "unready": null
+      }
+    },
+    "started": {
+      "by_clock": true,
+      "occurred_at": "2026-12-31T12:01:46+00:00",
+      "time_precision": "approximate"
+    },
+    "state_version": 13,
+    "status": "finished",
+    "steps": {
+      "bake": {
+        "basis": "user_reported",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T13:19:51+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "completed"
+      },
+      "boil": {
+        "basis": "user_reported",
+        "ended": {
+          "occurred_at": null,
+          "time_precision": "unknown"
+        },
+        "status": "completed"
+      },
+      "cool": {
+        "basis": "user_reported",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T13:39:51+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "completed"
+      },
+      "prepare": {
+        "basis": "user_reported",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T12:13:47+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "completed"
+      },
+      "prove": {
+        "basis": "user_confirmed",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-31T12:56:49+00:00",
+          "time_precision": "approximate"
+        },
+        "status": "completed"
+      }
+    },
+    "times": [
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-31T12:13:47+00:00",
+        "seq": 3,
+        "time_precision": "approximate"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-31T12:56:49+00:00",
+        "seq": 9,
+        "time_precision": "approximate"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-31T13:19:51+00:00",
+        "seq": 11,
+        "time_precision": "approximate"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-31T13:39:51+00:00",
+        "seq": 12,
+        "time_precision": "approximate"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-31T13:41:52+00:00",
+        "seq": 13,
+        "time_precision": "exact"
+      }
+    ]
+  }
+}

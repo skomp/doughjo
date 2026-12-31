@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic test data for Doughjo. It is not a recipe to make.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "boil_seconds"
+  ],
+  "properties": {
+    "boil_seconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 120
+    }
+  }
+}

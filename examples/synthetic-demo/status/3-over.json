@@ -1,0 +1,90 @@
+{
+  "can_finish": false,
+  "current_step": null,
+  "elapsed": {
+    "at_most": null,
+    "minutes": null,
+    "precision": "unknown",
+    "reason": "no step is current",
+    "since": null
+  },
+  "heat_now": [],
+  "language": "en",
+  "last_recorded_at": "2026-12-31T13:41:52+00:00",
+  "next_step": null,
+  "now": "2026-12-31T13:41:52+00:00",
+  "open_deviations": [],
+  "phase": null,
+  "plan": {
+    "assumptions": [
+      {
+        "key": "boil_seconds",
+        "title": "Boiling time of each piece",
+        "unit": "s",
+        "value": 40
+      }
+    ],
+    "id": "plan-0cb80fa9fece",
+    "ingredients": [
+      {
+        "mass_g": 500,
+        "name": "Flour"
+      },
+      {
+        "mass_g": 290,
+        "name": "Water"
+      },
+      {
+        "mass_g": 10,
+        "name": "Salz",
+        "optional": true
+      }
+    ],
+    "pieces": {
+      "count": 8,
+      "target_mass_g": 95
+    },
+    "revision": 1,
+    "title": "Synthetic baseline"
+  },
+  "preparations_due_now": [],
+  "preparations_outstanding": [],
+  "previous_step": {
+    "ended": "2026-12-31T13:39:51+00:00",
+    "id": "cool",
+    "status": "completed",
+    "time_precision": "approximate",
+    "title": "Cool"
+  },
+  "recent_observations": [
+    {
+      "id": "demo-weighed",
+      "kind": "mass",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "step_id": "prepare",
+      "time_precision": "approximate",
+      "unit": "g",
+      "value": 798
+    },
+    {
+      "id": "demo-look",
+      "kind": "note",
+      "note": "Synthetic: grown a little, still firm",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "step_id": "prove",
+      "time_precision": "approximate"
+    }
+  ],
+  "run_id": "2026-12-31-1",
+  "started": {
+    "at": "2026-12-31T12:01:46+00:00",
+    "time_precision": "approximate"
+  },
+  "state_version": 13,
+  "status": "finished",
+  "step_number": 5,
+  "step_total": 5,
+  "warnings": []
+}

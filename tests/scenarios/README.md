@@ -1,0 +1,55 @@
+# Scenarios with a live model
+
+`scenarios.json` has the conversations S01 to S25 from [docs/brief.md](../../docs/brief.md), section
+9.2, and some more: S11R (heat above a limit during the bake), X01 (hostile text in a bundle), X02
+(back after hours), X03 (an extra ingredient), X04 (a first start), X05 (a start that is recorded, with
+the rules of the user guide) and P01 (what a skill may do).
+`run_scenarios.py` runs those you name. **They are not part of the test suite.** They need a network
+and Claude Code, and they use the quota of the account that Claude Code is logged in with.
+
+```sh
+python3 tests/scenarios/run_scenarios.py --list
+python3 tests/scenarios/run_scenarios.py --setup-only S03 S05     # offline: can the states be made?
+python3 tests/scenarios/run_scenarios.py --results /tmp/new.json S03 S05
+```
+
+The checkout of `doughjo-bundles` is taken from `DOUGHJO_BUNDLES`, from `--bundles`, or from beside
+this one. Plugin and bundle are exports of the last commit, or of `--commit` and `--bundles-commit`,
+so uncommitted changes are not tested.
+
+## What a scenario says
+
+- `state` and `setup`: how the workspace comes about, all of it through `bin/doughjo`.
+- `messages`: what the person says, one turn each. They are fixed, so a later one may not fit what the
+  coach has asked.
+- `checks`: decided by the script, from the stored records, the actions of the coach and the text of
+  its replies. The records count most.
+- `to_read`: statements for a reader or a judge. The script leaves `holds` and `why` empty.
+- `mechanical`: whether the checks decide `all` of the scenario or a `part`.
+- `by_hand`: why the script cannot run it.
+
+A failed check says that something differs from what was expected. Read the conversation before you
+call it a fault: the check can be wrong too. A conversation that a limit or a timeout ended is "not
+run", not "failed"; what there was of its last turn is kept and marked `cut_off`. One run says
+little; the model does not answer the same way twice.
+
+## What a conversation may do
+
+Nothing bypasses or answers permission prompts. A conversation may use what `allowed-tools` of its
+skill lists, and call that skill. The script reads that from the skill and passes it with
+`--allowedTools`, because the skill's own list may count for one turn only. A few scenarios add a
+command under `allow`, which the results name as `added_by_scenario`: say so beside the verdict. P01 has
+`"list": "none"` and passes nothing. X05 has `"list": "user guide"`: the rules that
+[the user guide](../../docs/user-guide.md) gives, in place of the skill's own. Everything else that Claude Code
+would ask about is denied and noted as `denied`. What is refused is a result too.
+
+Your user settings, plugins, MCP servers, `CLAUDE.md` files and memory are kept out with
+`--setting-sources project`, `--strict-mcp-config`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY`. What is built into Claude Code stays, and settings of an
+organisation would too. `loaded` in the results lists what was there. Claude Code keeps its own
+transcripts of these sessions in its folder in your home directory, because `--resume` needs them.
+
+## Results
+
+`results/<date>.json` has what was said and done, without paths, session ids and names of this
+computer and its user. The contents of files that the coach read are not kept.

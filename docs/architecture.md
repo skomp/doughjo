@@ -14,7 +14,7 @@ Where the two differ, the differences are listed in **Divergences from the brief
 | JSON files and a JSONL journal, not SQLite | Records stay readable and recoverable without the tool |
 | POSIX only in the first release (`fcntl` locks) | One locking implementation; Windows is a known gap |
 | Fetched repositories are read with `git ls-tree` and `git cat-file`, never checked out | No hooks, filters, submodules or symlinks can take effect |
-| No licence chosen | The brief reserves it for the maintainer |
+| MIT licence | The maintainer wanted a permissive one; the belay repositories use it too |
 
 ## Layers
 
@@ -42,18 +42,26 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 | `install.py` | resolve, materialise, select, update preview |
 | `workspace.py` | workspace, lock, profile, recipes |
 | `plan.py` | create, validate, approve |
-| `run.py` | journal, replay, transitions, status |
-| `review.py` | reviews, findings, history, comparison, export |
+| `journal.py` | append, sync, read and recover the event journal |
+| `events.py` | what an event may say; clock times and stated times |
+| `state.py` | replay of the journal into a state |
+| `deviation.py` | the planner's checks for a change during a run; rating warnings |
+| `run.py` | storage of runs, recording, attachments, giving up a damaged run |
+| `status.py` | the answer of `run status` |
+| `review.py` | review form, reviews, findings |
+| `history.py` | list and compare runs |
+| `export.py` | Markdown and JSON exports |
 | `cli.py` | argument parsing and JSON output |
 
 ## CLI conventions
 
 - `doughjo [--workspace DIR] <group> <command> [args]`. Output is one JSON object on stdout:
   `{"ok": true, "data": ...}` or `{"ok": false, "error": {"code", "message", "details"}}`.
+  `--help`, `guide` and `bundle read` are the exceptions and print plain text.
 - Workspace: `--workspace`, else `$DOUGHJO_WORKSPACE`, else the current directory. Parent and
   home directories are never searched.
-- Structured input: `--input FILE` or `--input -`. User text is never put in arguments that a
-  shell expands.
+- Structured input: `--input FILE` or `--input -`. The short forms take the person's words as one
+  argument in single quotes, in which a shell expands nothing; `'` is written as `’`.
 - Exit status: `0` success; `2` `usage` or `invalid`; `3` `not_found`; `4` `conflict`;
   `5` `illegal_transition` or `not_approved`; `6` `source_error`; `7` `corrupt` or
   `unsupported_version`; `8` `untrusted_source`; `1` an unexpected fault.
@@ -63,7 +71,9 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 
 `type` (including a list), `properties`, `required`, `additionalProperties` (boolean or schema),
 `items`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `minLength`, `minItems`,
-`pattern`, and `$ref` to `#/$defs/<name>`. An unknown keyword is an error, not ignored.
+`pattern`, and `$ref` to `#/$defs/<name>`. `$defs` is allowed at the root. `title`, `description`
+and `$schema` are annotations with no effect. Any other keyword is an error, not ignored.
+In `pattern`, a final `$` matches only the end of the text, not a position before a newline.
 `true` is not an integer. NaN and Infinity are refused on load and on dump.
 
 ## Bundle format, `schema_version` 1
@@ -72,6 +82,8 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 `workflow`, `baseline_recipes`, `knowledge`, `evaluation_schema`, `coach_instructions`, and
 optional `profile_questions` (a path). Each path is relative, stays inside the bundle and exists.
 Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`. No symlinks or executables.
+The top level may also hold `LICENSE`, `NOTICE`, `.gitignore` and `.gitattributes`; a real `.git`
+is skipped. A `.git` that is a symlink is an error.
 
 Workflow file:
 
@@ -97,10 +109,22 @@ Workflow file:
 }
 ```
 
+- `equipment` is an optional map from name to `title` and `heated` (default true). An item with
+  `heated: false`, such as gloves, has no temperature check. Findings use the title.
 - `formula` is `bakers_percent` or `none`. `duration_minutes` may be absent; `earliest` is the
   shortest plausible time and defaults to `min`.
 - Steps run in list order. Their phases must appear in phase order. Every language map has `en`.
-- A preparation starts at or before the step it serves.
+- A preparation starts at or before the step it serves. `offset_minutes` counts from the beginning
+  of `start_at.step` and is at least 0.
+- An `id` uses letters, digits and `-`. Names of operations, measurements, equipment, settings and
+  roles may also use `_`.
+- A bundled recipe has no `bundle.digest`, since the digest covers the recipe. It is added when the
+  recipe enters a workspace.
+- A step or preparation may have `optional_equipment`: things that are used when present, such as a
+  liner with a heat limit. Its rating is checked when the profile has it; its absence is no finding.
+- A preparation may have an `instruction`.
+- Validation bounds its own work: 255 characters per path, 100000 schema steps, 200 characters per
+  pattern, 2000 files and directories, 20 MiB, 200 findings. Slow backtracking inside a permitted pattern is an accepted risk of a trusted bundle.
 - The digest is SHA-256 over sorted `relative-path NUL sha256(content) LF` records.
 
 ## Catalogues, `catalog_version` 1
@@ -132,6 +156,7 @@ Bundle source types: `relative` (`path` from the catalogue's directory), `git` (
   workspace.json                 id, schema_version, language, timezone, selected_bundle
   lock
   profile.json                   revision, data
+  profile-history/<revision>.json  every earlier and current revision
   bundles/<id>/<version>-<digest12>/provenance.json
   bundles/<id>/<version>-<digest12>/content/...
   recipes/<bundle-id>/<recipe-id>/<revision>.json
@@ -156,20 +181,43 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 `digest`), `title`, `goal`, `status` (`hypothesis`, `tested`, `historical`), `hypothesis`,
 `changes`, `ingredients` (`id`, `name`, `role`, `mass_g`, `optional`), `pieces` (`count`,
 `target_mass_g`) or null, `formula` (checked by the bundle's recipe schema), `step_overrides`
-(step id to `instruction`, `duration_minutes`, `settings`), `sources`.
-Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass.
+(step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
+preparation's `duration_minutes` is one number, as in the workflow, and its override may also set
+`start_at`. Optional `derived_from` (`id`, `revision`) names the recipe a personal one came from.
+
+A personal recipe id starts with `my-`, and a bundle may not ship such an id, so a bundle release
+never collides with a person's own work. A shipped recipe is known by bundle id, recipe id and
+revision; it is compared without bundle version and digest, and planned with the selected
+snapshot, which the plan records.
+An override's `settings` are merged key by key over the workflow's; its `instruction` and
+`duration_minutes` replace the original. The profile stores `data.equipment` as a map from
+equipment name to `{"available": true|false|unknown, "max_temperature_c": number|unknown, "note"}`,
+where unknown is the explicit form given under Workspace. A name that is absent is `not_asked`.
+Under `bakers_percent`, roles `flour` and `water` count towards flour and water mass, and flour is
+required. `title`, `goal`, `hypothesis`, `changes`, ingredient `name` and override `instruction`
+are a language map or a plain string.
 
 `plan create` resolves recipe, profile and workflow into ordered steps and preparations, with
 `computed` totals and `findings`. An `error` finding blocks approval; a `warning` does not.
 
-| Finding | Level |
-|---|---|
-| piece count times piece mass exceeds the dough mass | error |
-| the same total is more than 5% below the dough mass | warning |
-| a step or preparation temperature exceeds the rating of equipment it uses | error |
-| equipment is used and its rating or presence is unknown | warning |
-| equipment is recorded as unavailable | error |
-| a preparation cannot finish if each step ends at its `earliest` time | error |
+| Code | Level | Meaning |
+|---|---|---|
+| `pieces_exceed_total` | error | the pieces weigh more than all ingredients together |
+| `pieces_below_total` | warning | more than 5 % of the ingredients is left over by the pieces |
+| `preparation_too_late` | error | a preparation takes longer than there is before the step that needs it; with a proposal |
+| `preparation_timing_unknown` | warning | that cannot be told, because a step in between has no duration |
+| `preparation_temperature_differs` | warning | a preparation heats to another temperature than the first step that uses the thing |
+| `equipment_unavailable` | error | a needed thing is not there, says the profile |
+| `equipment_unknown` | warning | nobody knows whether a needed thing is there (nor, if it says so, what it can stand) |
+| `rating_unknown` | warning | a thing that is there is used hot, and its limit is not known |
+| `rating_below_unheated` | warning | the recorded limit is below the plan's temperature, but the bundle says that the thing does not get that hot |
+| `temperature_exceeds_rating` | error | a thing is used above its limit |
+| `setting_added` | warning | an override gives a step or preparation a setting that the workflow does not have |
+| `preparation_shortened` | warning | an override gives a preparation less time than the workflow |
+| `recipe_from_other_version` | warning | the person's own recipe was made for another version of the bundle than the plan follows |
+
+A finding has `level`, `code`, an English `message`, `where` and `values`, so that the coach can
+say it in another language without reading numbers out of the sentence.
 
 Approval names a plan id and revision and stores the digest of that plan. Any edit is a new,
 unapproved revision.
@@ -184,28 +232,108 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `run_started` | the first step is current |
 | `step_completed` | must name the current step; `data.basis` is `user_confirmed` or `user_reported` |
 | `step_skipped` | optional step, or any step with a reason |
-| `reconciled` | user reports being further on; steps passed over are completed with unknown times |
+| `reconciled` | user reports being further on; steps passed over are completed, with unknown times unless given in `times`. Its own time is when the named step began |
+| `step_reopened` | a step was recorded as over by mistake: it is current again with its earlier start. Needs a reason; refused once a later step is completed |
+| `beginning_corrected` | the current step began at another time, or nobody knows when. Nothing else changes. Refused for the first step |
 | `preparation_started`, `preparation_done` | recorded; no step change |
-| `observation` | recorded; never advances or resets anything |
+| `observation` | recorded; never advances or resets anything. Also allowed after the end, marked `after_run`, as is a reported heat |
 | `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
 | `deviation_reported` | the user already did it; recorded without claiming prior approval |
 | `paused`, `resumed` | the conversation; physical time keeps running |
-| `finished`, `abandoned` | terminal |
+| `finished`, `abandoned` | terminal; only through `run finish` and `run abandon`, not `run event` |
 
+- `run start` checks the plan against the current profile again; a new error stops it.
 - One unfinished run per workspace. Repeating `run start` for it returns the existing state.
 - A repeated event id with the same content succeeds without effect; other content is a `conflict`.
 - `--expect-version` differing from the state version is a `conflict`.
 - An approved deviation carries `changes` (`step_id`, `field`, `to`) for steps that are not
   complete. It is checked against equipment ratings again. `plan.json` never changes.
+- No approval sets a temperature above a known rating, even if it lowers an existing excess. Such a
+  temperature can only be reported, and then warns while the equipment is in use. A known rating
+  counts even if the item is marked unavailable. A needed item that is unavailable is a warning in
+  `run status`.
+- `deviation_reported` may carry `heat`: `equipment` with `temperature_c`, or with `off: true`. It says
+  what the thing is set to now, counts for every step and preparation that is not over and uses the
+  thing at a temperature, and its rating warnings appear at once. Status lists it in `heat_now`.
+- A heat report without `late` is the newest word about its thing, whatever the clock says. A `late`
+  one counts only if it is higher than what stands; otherwise it is only in the journal
+  (`late_heat_not_applied`). A step shows the hottest standing heat among its things, unless a
+  temperature approved since took over. `step_reopened` leaves the heat as it is.
+- `changes` of `deviation_reported` refuses a temperature for equipment that is heated: `heat` is the
+  only way to report it.
+- After `off`, `heat_is_off` names the steps and preparations that still need the thing. A late heat
+  does not undo it, and counts for the ratings only. `heat_reported_in_part` warns when only another
+  thing of a step was reported lower than planned.
+- Whether a heated preparation is ready is known only from a start or end that is said to be now, or
+  from one not told late if nothing was said about its thing before in this run: no report, and no
+  approved temperature. Otherwise `ready_reason_code` says why.
+- Until the first step that uses the heat is over, `readiness_unknown` or `preparation_not_ready`
+  warns. The first ends only when the preparation is recorded as started or done anew; a heat report
+  alone does not end it.
+- An approval is refused if even the stated start of a preparation leaves too little time.
+- `proposal_exceeds_rating` is about a proposal: nothing is set yet, and it cannot be approved.
+  `temperature_exceeds_rating` in a run is about a report or the plan now above a rating.
+- After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay
+  in the journal.
+- A run that ends while a thing is recorded as heated warns with `heat_left_on`, and so does its status
+  until the thing is reported as off. The end is not refused. Only a reported heat counts: a planned one
+  that nobody reported gives no warning, so the coach asks before the end.
+- Storing a thing without its limit warns with `rating_kept` if an old one stays, and a limit above
+  300 °C with `rating_implausible`, because it may be meant in °F.
 - `finish` needs every step completed or skipped.
+- `run advance` needs `--basis`; a confirmation is never assumed.
 - An incomplete last journal line is moved to `events.torn-<n>` on the next write and reported.
   Damage anywhere else is `corrupt`, and nothing is written.
 - Elapsed time runs from the previous step's completion time. If that is unknown, elapsed time is
-  null with a reason. It is never estimated from `recorded_at`.
+  null with a reason, and `at_most` gives a bound if one can be proven from step ends and the run
+  start. It is never estimated from `recorded_at`.
+- A time in the future by more than 2 minutes is refused. So is one before the last known time,
+  unless the record is marked `late`; a late record never changes the current step's elapsed time.
+  `reconciled` and `beginning_corrected` may name a time before the last known one, but not one
+  before the run start or a known step end.
+- `exact` means read from this computer's clock. If the clock is set back during a run, times read
+  from it before that are treated as unknown from the next record on, until the user states a time.
+  A slow clock that is set forward cannot be recognised.
+- `run abandon` on a run whose journal is damaged writes `abandoned.json` beside it and leaves the
+  journal untouched. The run then counts as abandoned, even if the journal is repaired.
 
 `run status` returns `run_id`, `status`, `state_version`, `phase`, `step_number`, `step_total`,
-`current_step` (with approved changes applied), `next_step`, `preparations_due_now`,
-`preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`.
+`previous_step`, `current_step` (with approved changes applied), `next_step`, `heat_now`,
+`can_finish`, `preparations_due_now`, `preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`. Due and
+ready times carry their own precision (`due_precision`, `ready_precision`).
+
+`review form` returns the bundle's evaluation fields, ready to ask one at a time. It is in English
+where the bundle has no other language, and the coach translates. A field carries the limits that
+`review save` enforces (`values`, `const`, `pattern`, `items`). `other_names` lists where the bundle
+allows further names. More than 500 fields are refused, nested ones included.
+
+`run at`, `run heat`, `run prepare`, `run note`, `run reopen`, `run changed` and `run skip` are short forms of `run event` without
+JSON. They only record: none can propose or approve a change, or end a run. A permission rule for
+note-taking can name them. The `statement` of a reported heat and the `reason` of `reconciled` and
+`beginning_corrected` may be an explicit unknown. `plan approve --statement` and `profile equipment` are
+short forms too, and not part of such a rule.
+
+`guide NAME` prints a file of `knowledge/shared/`, and `bundle read` a file of an installed bundle after
+checking its digest, marked as data. Both print text, not JSON.
+
+`run at --correct` changes when the current step began. It is an event of its own,
+`beginning_corrected`: everything else that is recorded, such as a reported duration or a preparation
+that is due, stays as it was.
+
+A workflow may name its settings and their values (`settings`) and what to do when something goes
+wrong (`emergency`), a recipe what its formula assumes (`formula_titles`). File names in a bundle are
+limited to ASCII letters, digits, `.`, `_`, `-` and `/`, so that a name cannot pose as a sentence of
+Doughjo.
+
+`export plan` writes a sheet from which a bake can be finished without the assistant. It shows the
+approved plan, not changes agreed to during a run.
+
+`plan list` gives every plan revision, newest first. `bundle show ID`, `--plan` or `--run` gives the
+folder of the installed revision after checking its digest.
+
+`export run` includes only fields on an allow-list and names the rest in `left_out`: profile data,
+attachments and free notes stay out unless `--include-personal` is given. A personal recipe keeps
+its own words. `export review` exports the whole review.
 
 ## Divergences from the brief
 

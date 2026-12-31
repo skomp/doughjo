@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "baseline",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {
+    "id": "no-bake",
+    "version": "0.1.0"
+  },
+  "title": {
+    "en": "Synthetic baseline"
+  },
+  "goal": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green."
+  },
+  "changes": [],
+  "ingredients": [
+    {
+      "id": "curd",
+      "name": "Quark",
+      "role": "base",
+      "mass_g": 400,
+      "optional": false
+    },
+    {
+      "id": "honey",
+      "name": "Honig",
+      "role": "sweetener",
+      "mass_g": 40,
+      "optional": false
+    }
+  ],
+  "pieces": null,
+  "formula": {},
+  "step_overrides": {},
+  "sources": [
+    "Synthetic test data for Doughjo. It is not a recipe to make."
+  ]
+}

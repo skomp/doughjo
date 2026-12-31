@@ -1,0 +1,7 @@
+{
+  "name": "doughjo",
+  "version": "0.1.0",
+  "description": "Coaches you through baking experiments: plan a bake, follow it step by step and review the result.",
+  "author": {"name": "skomp"},
+  "license": "MIT"
+}

@@ -1,0 +1,24 @@
+---
+description: Look at, install, update or select a Doughjo bundle, after showing where it comes from.
+argument-hint: "[name of the bundle]"
+disable-model-invocation: true
+allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo bundle list), Bash(doughjo bundle inspect *), Bash(doughjo catalog discover --offline)
+---
+
+# Bundles
+
+First read `doughjo guide coaching-contract` and `doughjo guide installing-a-bundle`, each in a call of
+its own, and follow them.
+
+**Install:** as the second guide says. If something fails, it has the exit codes.
+
+## Update
+
+1. `doughjo bundle check-update BUNDLE` fetches and compares, and changes nothing. If
+   `up_to_date` is true, say so and stop.
+2. Say what differs (`changes`: recipes, knowledge, workflow, schemas, other), and both versions.
+   Show the source again and ask.
+3. After a yes: `doughjo bundle update BUNDLE --trust-source 'SOURCE'`. The older one stays beside it.
+4. Ask separately whether new plans should use it, then `doughjo bundle select BUNDLE`. Plans that
+   exist and a bake that is going on keep the version they began with. To go back:
+   `doughjo bundle select BUNDLE --version VERSION`.

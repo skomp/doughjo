@@ -1,0 +1,635 @@
+{
+  "bakers_percentages": {
+    "flour": 100.0,
+    "salt": 2.0,
+    "water": 58.0
+  },
+  "bundle": {
+    "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
+    "id": "boil-and-bake",
+    "name": {
+      "de": "Kochen und backen (synthetisch)",
+      "en": "Boil and bake (synthetic)"
+    },
+    "version": "0.1.0"
+  },
+  "comparison": {
+    "deviations": [
+      {
+        "changes": [
+          {
+            "field": "settings.temperature_c",
+            "step_id": "bake",
+            "to": 210
+          }
+        ],
+        "event_id": "demo-idea",
+        "status": "approved"
+      }
+    ],
+    "not_done": [],
+    "preparations": [
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "planned_minutes": 15,
+        "preparation_id": "heat-water",
+        "status": "started"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "planned_minutes": 30,
+        "preparation_id": "heat-oven",
+        "status": "started"
+      }
+    ],
+    "skipped": [],
+    "steps": [
+      {
+        "actual": {
+          "minutes": 12.02,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 10,
+          "max": 15,
+          "min": 10
+        },
+        "status": "completed",
+        "step_id": "prepare"
+      },
+      {
+        "actual": {
+          "minutes": 43.03,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 25,
+          "max": 60,
+          "min": 30
+        },
+        "status": "completed",
+        "step_id": "prove"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "duration": "unknown",
+        "planned_minutes": {
+          "earliest": 1,
+          "max": 2,
+          "min": 1
+        },
+        "status": "completed",
+        "step_id": "boil"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "start time is unknown"
+        },
+        "duration": "unknown",
+        "planned_minutes": {
+          "earliest": 18,
+          "max": 22,
+          "min": 18
+        },
+        "status": "completed",
+        "step_id": "bake"
+      },
+      {
+        "actual": {
+          "minutes": 20.0,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "unknown",
+        "planned_minutes": null,
+        "status": "completed",
+        "step_id": "cool"
+      }
+    ],
+    "total": {
+      "minutes": 98.08,
+      "precision": "approximate",
+      "reason": null
+    }
+  },
+  "doughjo_export": 1,
+  "ended": {
+    "occurred_at": "2026-12-31T13:41:52+00:00",
+    "time_precision": "exact"
+  },
+  "events": [
+    {
+      "data": {
+        "approval": {
+          "approved_at": "2026-12-31T13:41:46+00:00",
+          "plan_digest": "9edbf8ae8b81a0d56122f18bb218e095cd814fc98a1989b69563f9ba963e63a4",
+          "plan_id": "plan-0cb80fa9fece",
+          "revision": 1
+        }
+      },
+      "id": "demo-start",
+      "occurred_at": "2026-12-31T12:01:46+00:00",
+      "recorded_at": "2026-12-31T13:41:46+00:00",
+      "seq": 1,
+      "step_id": "prepare",
+      "time_given": {
+        "minutes_ago": 100
+      },
+      "time_precision": "approximate",
+      "type": "run_started"
+    },
+    {
+      "batch": [
+        1,
+        5
+      ],
+      "data": {
+        "kind": "mass",
+        "unit": "g",
+        "value": 798
+      },
+      "id": "demo-weighed",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "seq": 2,
+      "step_id": "prepare",
+      "time_given": {
+        "minutes_ago": 95
+      },
+      "time_precision": "approximate",
+      "type": "observation"
+    },
+    {
+      "batch": [
+        2,
+        5
+      ],
+      "data": {
+        "basis": "user_reported"
+      },
+      "id": "demo-prepared",
+      "occurred_at": "2026-12-31T12:13:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "seq": 3,
+      "step_id": "prepare",
+      "time_given": {
+        "minutes_ago": 88
+      },
+      "time_precision": "approximate",
+      "type": "step_completed"
+    },
+    {
+      "batch": [
+        3,
+        5
+      ],
+      "data": {
+        "preparation_id": "heat-water"
+      },
+      "id": "demo-water",
+      "occurred_at": "2026-12-31T12:21:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "seq": 4,
+      "step_id": "prove",
+      "time_given": {
+        "minutes_ago": 80
+      },
+      "time_precision": "approximate",
+      "type": "preparation_started"
+    },
+    {
+      "batch": [
+        4,
+        5
+      ],
+      "data": {
+        "preparation_id": "heat-oven"
+      },
+      "id": "demo-oven",
+      "occurred_at": "2026-12-31T12:26:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "seq": 5,
+      "step_id": "prove",
+      "time_given": {
+        "minutes_ago": 75
+      },
+      "time_precision": "approximate",
+      "type": "preparation_started"
+    },
+    {
+      "batch": [
+        5,
+        5
+      ],
+      "data": {},
+      "id": "demo-look",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "seq": 6,
+      "step_id": "prove",
+      "time_given": {
+        "minutes_ago": 60
+      },
+      "time_precision": "approximate",
+      "type": "observation"
+    },
+    {
+      "data": {
+        "changes": [
+          {
+            "field": "settings.temperature_c",
+            "step_id": "bake",
+            "to": 210
+          }
+        ]
+      },
+      "id": "demo-idea",
+      "occurred_at": null,
+      "recorded_at": "2026-12-31T13:41:48+00:00",
+      "seq": 7,
+      "step_id": "prove",
+      "time_precision": "unknown",
+      "type": "deviation_proposed"
+    },
+    {
+      "data": {
+        "proposal_id": "demo-idea"
+      },
+      "id": "demo-agreed",
+      "occurred_at": null,
+      "recorded_at": "2026-12-31T13:41:49+00:00",
+      "seq": 8,
+      "step_id": "prove",
+      "time_precision": "unknown",
+      "type": "deviation_approved"
+    },
+    {
+      "batch": [
+        1,
+        2
+      ],
+      "data": {
+        "basis": "user_confirmed"
+      },
+      "id": "demo-proved",
+      "occurred_at": "2026-12-31T12:56:49+00:00",
+      "recorded_at": "2026-12-31T13:41:49+00:00",
+      "seq": 9,
+      "step_id": "prove",
+      "time_given": {
+        "minutes_ago": 45
+      },
+      "time_precision": "approximate",
+      "type": "step_completed"
+    },
+    {
+      "batch": [
+        2,
+        2
+      ],
+      "data": {
+        "basis": "user_reported"
+      },
+      "id": "demo-boiled",
+      "occurred_at": null,
+      "recorded_at": "2026-12-31T13:41:49+00:00",
+      "seq": 10,
+      "step_id": "boil",
+      "time_precision": "unknown",
+      "type": "step_completed"
+    },
+    {
+      "batch": [
+        1,
+        2
+      ],
+      "data": {
+        "basis": "user_reported"
+      },
+      "id": "demo-baked",
+      "occurred_at": "2026-12-31T13:19:51+00:00",
+      "recorded_at": "2026-12-31T13:41:51+00:00",
+      "seq": 11,
+      "step_id": "bake",
+      "time_given": {
+        "minutes_ago": 22
+      },
+      "time_precision": "approximate",
+      "type": "step_completed"
+    },
+    {
+      "batch": [
+        2,
+        2
+      ],
+      "data": {
+        "basis": "user_reported"
+      },
+      "id": "demo-cooled",
+      "occurred_at": "2026-12-31T13:39:51+00:00",
+      "recorded_at": "2026-12-31T13:41:51+00:00",
+      "seq": 12,
+      "step_id": "cool",
+      "time_given": {
+        "minutes_ago": 2
+      },
+      "time_precision": "approximate",
+      "type": "step_completed"
+    },
+    {
+      "data": {},
+      "id": "demo-end",
+      "occurred_at": "2026-12-31T13:41:52+00:00",
+      "recorded_at": "2026-12-31T13:41:52+00:00",
+      "seq": 13,
+      "step_id": null,
+      "time_given": "now",
+      "time_precision": "exact",
+      "type": "finished"
+    }
+  ],
+  "exported_at": "2026-12-31T13:41:54+00:00",
+  "kind": "run",
+  "left_out": [
+    {
+      "count": 1,
+      "what": "profile"
+    },
+    {
+      "count": 6,
+      "what": "free notes"
+    }
+  ],
+  "preparations": [
+    {
+      "before_step": "boil",
+      "duration_minutes": 15,
+      "equipment": [
+        "pot"
+      ],
+      "id": "heat-water",
+      "optional_equipment": [],
+      "settings": {
+        "temperature_c": 100
+      },
+      "start_at": {
+        "offset_minutes": 0,
+        "step": "prove"
+      },
+      "title": {
+        "en": "Heat the water"
+      }
+    },
+    {
+      "before_step": "bake",
+      "duration_minutes": 30,
+      "equipment": [
+        "oven"
+      ],
+      "id": "heat-oven",
+      "optional_equipment": [],
+      "settings": {
+        "temperature_c": 220
+      },
+      "start_at": {
+        "offset_minutes": 0,
+        "step": "prepare"
+      },
+      "title": {
+        "en": "Heat the oven"
+      }
+    }
+  ],
+  "recipe": {
+    "bundle": {
+      "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
+      "id": "boil-and-bake",
+      "version": "0.1.0"
+    },
+    "changes": [],
+    "formula": {
+      "boil_seconds": 40
+    },
+    "formula_titles": {
+      "boil_seconds": {
+        "title": {
+          "de": "Kochzeit je Stück",
+          "en": "Boiling time of each piece"
+        },
+        "unit": "s"
+      }
+    },
+    "goal": {
+      "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+    },
+    "hypothesis": {
+      "en": "The tests stay green."
+    },
+    "id": "baseline",
+    "ingredients": [
+      {
+        "id": "flour",
+        "mass_g": 500,
+        "name": {
+          "de": "Mehl",
+          "en": "Flour"
+        },
+        "optional": false,
+        "role": "flour"
+      },
+      {
+        "id": "water",
+        "mass_g": 290,
+        "name": {
+          "de": "Wasser",
+          "en": "Water"
+        },
+        "optional": false,
+        "role": "water"
+      },
+      {
+        "id": "salt",
+        "mass_g": 10,
+        "name": "Salz",
+        "optional": true,
+        "role": "salt"
+      }
+    ],
+    "parent_revision": null,
+    "pieces": {
+      "count": 8,
+      "target_mass_g": 95
+    },
+    "revision": 1,
+    "schema_version": 1,
+    "sources": [
+      "Synthetic test data for Doughjo. It is not a recipe to make."
+    ],
+    "status": "hypothesis",
+    "step_overrides": {},
+    "title": {
+      "en": "Synthetic baseline"
+    }
+  },
+  "run_id": "2026-12-31-1",
+  "started": {
+    "occurred_at": "2026-12-31T12:01:46+00:00",
+    "time_precision": "approximate"
+  },
+  "status": "finished",
+  "steps": [
+    {
+      "duration_minutes": {
+        "earliest": 10,
+        "max": 15,
+        "min": 10
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "id": "prepare",
+      "instruction": {
+        "de": "Alles zusammenfügen.",
+        "en": "Put the parts together."
+      },
+      "measurements": [
+        "mass"
+      ],
+      "operation": "prepare",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "preparing",
+      "readiness": [],
+      "settings": {},
+      "title": {
+        "en": "Prepare"
+      }
+    },
+    {
+      "check_in": {
+        "en": "How does it look?"
+      },
+      "duration_minutes": {
+        "earliest": 25,
+        "max": 60,
+        "min": 30
+      },
+      "equipment": [],
+      "id": "prove",
+      "instruction": {
+        "en": "Let it rest."
+      },
+      "measurements": [],
+      "operation": "prove",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": true,
+      "phase": "proving",
+      "readiness": [
+        {
+          "en": "It has grown."
+        }
+      ],
+      "settings": {},
+      "title": {
+        "en": "Prove"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 1,
+        "max": 2,
+        "min": 1
+      },
+      "equipment": [
+        "pot"
+      ],
+      "id": "boil",
+      "instruction": {
+        "en": "Boil briefly."
+      },
+      "measurements": [
+        "water_temperature"
+      ],
+      "operation": "boil",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "boiling",
+      "readiness": [],
+      "settings": {
+        "temperature_c": 100
+      },
+      "title": {
+        "en": "Boil"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 18,
+        "max": 22,
+        "min": 18
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "id": "bake",
+      "instruction": {
+        "en": "Bake until browned."
+      },
+      "measurements": [],
+      "operation": "bake",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "baking",
+      "readiness": [],
+      "settings": {
+        "mode": "top-bottom",
+        "temperature_c": 220
+      },
+      "title": {
+        "en": "Bake"
+      }
+    },
+    {
+      "duration_minutes": null,
+      "equipment": [],
+      "id": "cool",
+      "instruction": {
+        "en": "Leave on a rack."
+      },
+      "measurements": [],
+      "operation": "cool",
+      "optional": true,
+      "optional_equipment": [],
+      "passive": true,
+      "phase": "cooling",
+      "readiness": [],
+      "settings": {},
+      "title": {
+        "en": "Cool"
+      }
+    }
+  ]
+}

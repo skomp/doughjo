@@ -1,0 +1,166 @@
+{
+  "can_finish": false,
+  "current_step": {
+    "check_in": "How does it look?",
+    "due_precision": "approximate",
+    "duration_minutes": {
+      "earliest": 25,
+      "max": 60,
+      "min": 30
+    },
+    "earliest_due": "2026-12-31T12:38:47+00:00",
+    "id": "prove",
+    "instruction": "Let it rest.",
+    "measurements": [],
+    "optional": false,
+    "passive": true,
+    "readiness": [
+      "It has grown."
+    ],
+    "title": "Prove",
+    "usual_due_range": {
+      "from": "2026-12-31T12:43:47+00:00",
+      "to": "2026-12-31T13:13:47+00:00"
+    }
+  },
+  "elapsed": {
+    "at_most": null,
+    "minutes": 88.0,
+    "precision": "approximate",
+    "reason": null,
+    "since": "2026-12-31T12:13:47+00:00"
+  },
+  "heat_now": [],
+  "language": "en",
+  "last_recorded_at": "2026-12-31T13:41:47+00:00",
+  "next_step": {
+    "duration_minutes": {
+      "earliest": 1,
+      "max": 2,
+      "min": 1
+    },
+    "equipment": [
+      "pot"
+    ],
+    "id": "boil",
+    "phase": "Boiling",
+    "title": "Boil"
+  },
+  "now": "2026-12-31T13:41:47+00:00",
+  "open_deviations": [],
+  "phase": {
+    "id": "proving",
+    "title": "Proving"
+  },
+  "plan": {
+    "assumptions": [
+      {
+        "key": "boil_seconds",
+        "title": "Boiling time of each piece",
+        "unit": "s",
+        "value": 40
+      }
+    ],
+    "id": "plan-0cb80fa9fece",
+    "ingredients": [
+      {
+        "mass_g": 500,
+        "name": "Flour"
+      },
+      {
+        "mass_g": 290,
+        "name": "Water"
+      },
+      {
+        "mass_g": 10,
+        "name": "Salz",
+        "optional": true
+      }
+    ],
+    "pieces": {
+      "count": 8,
+      "target_mass_g": 95
+    },
+    "revision": 1,
+    "title": "Synthetic baseline"
+  },
+  "preparations_due_now": [],
+  "preparations_outstanding": [
+    {
+      "before_step": {
+        "id": "boil",
+        "title": "Boil"
+      },
+      "duration_minutes": 15,
+      "elapsed": {
+        "minutes": 80.0,
+        "precision": "approximate",
+        "reason": null
+      },
+      "id": "heat-water",
+      "ready_at_earliest": "2026-12-31T12:36:47+00:00",
+      "ready_in_minutes": 0,
+      "ready_precision": "approximate",
+      "started": "2026-12-31T12:21:47+00:00",
+      "status": "started",
+      "title": "Heat the water"
+    },
+    {
+      "before_step": {
+        "id": "bake",
+        "title": "Bake"
+      },
+      "duration_minutes": 30,
+      "elapsed": {
+        "minutes": 75.0,
+        "precision": "approximate",
+        "reason": null
+      },
+      "id": "heat-oven",
+      "ready_at_earliest": "2026-12-31T12:56:47+00:00",
+      "ready_in_minutes": 0,
+      "ready_precision": "approximate",
+      "started": "2026-12-31T12:26:47+00:00",
+      "status": "started",
+      "title": "Heat the oven"
+    }
+  ],
+  "previous_step": {
+    "ended": "2026-12-31T12:13:47+00:00",
+    "id": "prepare",
+    "status": "completed",
+    "time_precision": "approximate",
+    "title": "Prepare"
+  },
+  "recent_observations": [
+    {
+      "id": "demo-weighed",
+      "kind": "mass",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "step_id": "prepare",
+      "time_precision": "approximate",
+      "unit": "g",
+      "value": 798
+    },
+    {
+      "id": "demo-look",
+      "kind": "note",
+      "note": "Synthetic: grown a little, still firm",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
+      "step_id": "prove",
+      "time_precision": "approximate"
+    }
+  ],
+  "run_id": "2026-12-31-1",
+  "started": {
+    "at": "2026-12-31T12:01:46+00:00",
+    "time_precision": "approximate"
+  },
+  "state_version": 6,
+  "status": "active",
+  "step_number": 2,
+  "step_total": 5,
+  "warnings": []
+}

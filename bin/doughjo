@@ -1,0 +1,24 @@
+#!/bin/sh
+# doughjo: runs the package in core/ of this plugin, so skills call a bare command
+# instead of naming a path in the plugin cache.
+# Arguments, output and exit status pass through unchanged (exec).
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self") || break
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+
+# -I keeps the current directory, PYTHON* variables and user packages off the import path.
+if ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+  printf '%s\n' '{"error":{"code":"unsupported_version","details":null,"message":"doughjo needs Python 3.11 or newer as python3 on PATH"},"ok":false}'
+  exit 7
+fi
+
+core=$(CDPATH='' cd -P -- "$(dirname "$self")/../core" && pwd) || exit 1
+exec python3 -I -c 'import sys
+sys.path.insert(0, sys.argv.pop(1))
+from doughjo.cli import main
+sys.exit(main(sys.argv[1:]))' "$core" "$@"

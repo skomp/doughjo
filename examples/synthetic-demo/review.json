@@ -1,0 +1,162 @@
+{
+  "bake_loss": {
+    "percent": null,
+    "reason": "not given: input_g, input_cohort"
+  },
+  "comparison": {
+    "deviations": [
+      {
+        "changes": [
+          {
+            "field": "settings.temperature_c",
+            "step_id": "bake",
+            "to": 210
+          }
+        ],
+        "event_id": "demo-idea",
+        "status": "approved"
+      }
+    ],
+    "not_done": [],
+    "preparations": [
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "planned_minutes": 15,
+        "preparation_id": "heat-water",
+        "status": "started"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "planned_minutes": 30,
+        "preparation_id": "heat-oven",
+        "status": "started"
+      }
+    ],
+    "skipped": [],
+    "steps": [
+      {
+        "actual": {
+          "minutes": 12.02,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 10,
+          "max": 15,
+          "min": 10
+        },
+        "status": "completed",
+        "step_id": "prepare"
+      },
+      {
+        "actual": {
+          "minutes": 43.03,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 25,
+          "max": 60,
+          "min": 30
+        },
+        "status": "completed",
+        "step_id": "prove"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "end time is unknown"
+        },
+        "duration": "unknown",
+        "planned_minutes": {
+          "earliest": 1,
+          "max": 2,
+          "min": 1
+        },
+        "status": "completed",
+        "step_id": "boil"
+      },
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "start time is unknown"
+        },
+        "duration": "unknown",
+        "planned_minutes": {
+          "earliest": 18,
+          "max": 22,
+          "min": 18
+        },
+        "status": "completed",
+        "step_id": "bake"
+      },
+      {
+        "actual": {
+          "minutes": 20.0,
+          "precision": "approximate",
+          "reason": null
+        },
+        "duration": "unknown",
+        "planned_minutes": null,
+        "status": "completed",
+        "step_id": "cool"
+      }
+    ],
+    "total": {
+      "minutes": 98.08,
+      "precision": "approximate",
+      "reason": null
+    }
+  },
+  "number": 1,
+  "numbers": [
+    1
+  ],
+  "run_id": "2026-12-31-1",
+  "said": {
+    "cooling_minutes": 20,
+    "evaluation": {
+      "chew": 2
+    },
+    "hypotheses": [
+      {
+        "alternatives": [
+          "baked too briefly"
+        ],
+        "confidence": "low",
+        "statement": "Synthetic: boiled too briefly",
+        "support": [
+          "soft"
+        ]
+      }
+    ],
+    "masses": {
+      "cooled_cohort": "all eight",
+      "cooled_g": 650
+    },
+    "next_experiment": {
+      "change": "Boil for 60 seconds",
+      "hypothesis": "Chewier",
+      "judged_by": "Biting",
+      "predicted_effect": "A firmer bite"
+    },
+    "observations": [
+      "Synthetic: softer than wanted"
+    ],
+    "target": "Synthetic: chewy"
+  },
+  "saved_at": "2026-12-31T13:41:53+00:00",
+  "schema_version": 1
+}

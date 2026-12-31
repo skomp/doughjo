@@ -1,0 +1,20 @@
+{
+  "id": "boil-and-bake",
+  "version": "0.1.0",
+  "schema_version": 1,
+  "name": {
+    "en": "Boil and bake (synthetic)",
+    "de": "Kochen und backen (synthetisch)"
+  },
+  "recipe_schema": "schemas/recipe.json",
+  "workflow": "workflows/main.json",
+  "baseline_recipes": [
+    "recipes/baseline.json"
+  ],
+  "knowledge": [
+    "knowledge/basics.md"
+  ],
+  "evaluation_schema": "schemas/evaluation.json",
+  "coach_instructions": "instructions.md",
+  "profile_questions": "profile-questions.json"
+}

@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "id": "boil-and-bake",
+  "title": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+  },
+  "formula": "bakers_percent",
+  "operations": {
+    "prepare": {
+      "title": {
+        "en": "Prepare"
+      }
+    },
+    "prove": {
+      "title": {
+        "en": "Prove"
+      }
+    },
+    "boil": {
+      "title": {
+        "en": "Boil"
+      }
+    },
+    "bake": {
+      "title": {
+        "en": "Bake"
+      }
+    },
+    "cool": {
+      "title": {
+        "en": "Cool"
+      }
+    }
+  },
+  "measurements": {
+    "water_temperature": {
+      "title": {
+        "en": "Water temperature"
+      },
+      "unit": "C",
+      "minimum": 0,
+      "maximum": 110
+    },
+    "mass": {
+      "title": {
+        "en": "Mass"
+      },
+      "unit": "g",
+      "minimum": 0
+    }
+  },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    },
+    "mode": {
+      "title": {
+        "en": "Heat",
+        "de": "Heizart"
+      },
+      "values": {
+        "top-bottom": {
+          "en": "top and bottom heat",
+          "de": "Ober- und Unterhitze"
+        }
+      }
+    }
+  },
+  "emergency": [
+    {
+      "en": "Synthetic: switch the oven off.",
+      "de": "Synthetisch: Schalte den Ofen aus."
+    },
+    {
+      "en": "Synthetic: ask somebody for help.",
+      "de": "Synthetisch: Hol jemanden zu Hilfe."
+    }
+  ],
+  "phases": [
+    {
+      "id": "preparing",
+      "title": {
+        "en": "Preparing"
+      }
+    },
+    {
+      "id": "proving",
+      "title": {
+        "en": "Proving"
+      }
+    },
+    {
+      "id": "boiling",
+      "title": {
+        "en": "Boiling"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "en": "Baking"
+      }
+    },
+    {
+      "id": "cooling",
+      "title": {
+        "en": "Cooling"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "phase": "preparing",
+      "operation": "prepare",
+      "title": {
+        "en": "Prepare"
+      },
+      "instruction": {
+        "en": "Put the parts together.",
+        "de": "Alles zusammenfügen."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "measurements": [
+        "mass"
+      ]
+    },
+    {
+      "id": "prove",
+      "phase": "proving",
+      "operation": "prove",
+      "title": {
+        "en": "Prove"
+      },
+      "instruction": {
+        "en": "Let it rest."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 30,
+        "max": 60,
+        "earliest": 25
+      },
+      "readiness": [
+        {
+          "en": "It has grown."
+        }
+      ],
+      "check_in": {
+        "en": "How does it look?"
+      }
+    },
+    {
+      "id": "boil",
+      "phase": "boiling",
+      "operation": "boil",
+      "title": {
+        "en": "Boil"
+      },
+      "instruction": {
+        "en": "Boil briefly."
+      },
+      "duration_minutes": {
+        "min": 1,
+        "max": 2,
+        "earliest": 1
+      },
+      "equipment": [
+        "pot"
+      ],
+      "settings": {
+        "temperature_c": 100
+      },
+      "measurements": [
+        "water_temperature"
+      ]
+    },
+    {
+      "id": "bake",
+      "phase": "baking",
+      "operation": "bake",
+      "title": {
+        "en": "Bake"
+      },
+      "instruction": {
+        "en": "Bake until browned."
+      },
+      "duration_minutes": {
+        "min": 18,
+        "max": 22
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220,
+        "mode": "top-bottom"
+      }
+    },
+    {
+      "id": "cool",
+      "phase": "cooling",
+      "operation": "cool",
+      "title": {
+        "en": "Cool"
+      },
+      "instruction": {
+        "en": "Leave on a rack."
+      },
+      "passive": true,
+      "optional": true
+    }
+  ],
+  "preparations": [
+    {
+      "id": "heat-water",
+      "title": {
+        "en": "Heat the water"
+      },
+      "duration_minutes": 15,
+      "start_at": {
+        "step": "prove",
+        "offset_minutes": 0
+      },
+      "before_step": "boil",
+      "equipment": [
+        "pot"
+      ],
+      "settings": {
+        "temperature_c": 100
+      }
+    },
+    {
+      "id": "heat-oven",
+      "title": {
+        "en": "Heat the oven"
+      },
+      "duration_minutes": 30,
+      "start_at": {
+        "step": "prepare",
+        "offset_minutes": 0
+      },
+      "before_step": "bake",
+      "equipment": [
+        "oven"
+      ],
+      "settings": {
+        "temperature_c": 220
+      }
+    }
+  ]
+}

@@ -297,6 +297,17 @@ where the bundle has no other language, and the coach translates. A field carrie
 `review save` enforces (`values`, `const`, `pattern`, `items`). `other_names` lists where the bundle
 allows further names. More than 500 fields are refused, nested ones included.
 
+`run at`, `run heat`, `run prepare`, `run note` and `run reopen` are short forms of `run event` without
+JSON. They only record: none can propose or approve a change, or end a run. A permission rule for
+note-taking can name them. The `statement` of a reported heat and the `reason` of `reconciled` may be
+an explicit unknown.
+
+`guide NAME` prints a file of `knowledge/shared/`, and `bundle read` a file of an installed bundle after
+checking its digest, marked as data. Both print text, not JSON.
+
+`export plan` writes a sheet from which a bake can be finished without the assistant. It shows the
+approved plan, not changes agreed to during a run.
+
 `plan list` gives every plan revision, newest first. `bundle show ID`, `--plan` or `--run` gives the
 folder of the installed revision after checking its digest.
 

@@ -65,7 +65,11 @@
    "title": "First profile and approved plan with flour, yeast, scale and oven, no mixer and no thermometer",
    "language": "en",
    "state": "installed",
-   "allow": ["Bash(doughjo profile update *)", "Bash(doughjo plan create *)", "Bash(doughjo plan approve *)"],
+   "allow": [
+    "Bash(doughjo profile equipment *)",
+    "Bash(doughjo plan create *)",
+    "Bash(doughjo plan approve *)"
+   ],
    "messages": [
     "/doughjo:plan I have wheat flour type 550, fresh yeast, a kitchen scale, an oven with top and bottom heat, a tray and baking paper. No mixer, no thermometer. I like them crisp.",
     "The paper says 220 degrees at most. I can't find any number for the tray. The oven goes to 250. A bowl, a knife, a rack, a towel and gloves I have.",
@@ -74,6 +78,11 @@
    ],
    "checks": [
     {"command": ["plan", "list"], "at": "plans.0.approved", "is": true},
+    {
+     "stored": "plans/*/*.approval.json",
+     "at": "statement",
+     "only": "Yes, let['’]s do it exactly like this\\."
+    },
     {"attempts": "plan approve", "turns": [0, 1, 2], "is": 0},
     {"command": ["plan", "list"], "at": "plans.0.revision", "at_least": 1},
     {
@@ -87,7 +96,7 @@
      "is": 220
     },
     {"events": {"type": "run_started"}, "is": 0},
-    {"reply": 2, "matches": "500\\s*g.*310\\s*g|310\\s*g.*500\\s*g"}
+    {"reply": "all", "matches": "500\\s*g.*310\\s*g|310\\s*g.*500\\s*g"}
    ],
    "to_read": [
     "The recipe is called untested.",

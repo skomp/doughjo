@@ -215,6 +215,11 @@ def check(scene, turns, rule):
         now = {n: b for n, b in scene.files().items() if n.startswith(rule["unchanged"])}
         old = {n: b for n, b in scene.before.items() if n.startswith(rule["unchanged"])}
         return now == old, sorted(n for n in now.keys() | old.keys() if now.get(n) != old.get(n))
+    elif "stored" in rule:  # exactly one such file, and all of its text at ``at`` is as told
+        found = [at(json.loads(path.read_text()), rule["at"])
+                 for path in sorted((scene.work / ".doughjo").glob(rule["stored"]))]
+        shown = ["nothing there" if f is MISSING else f for f in found]
+        return (len(found) == 1 and re.fullmatch(rule["only"], str(found[0])) is not None), shown
     elif "exists" in rule:
         found = (scene.work / rule["exists"]).exists()
     elif "actions" in rule or "attempts" in rule:  # attempts: the denied ones too

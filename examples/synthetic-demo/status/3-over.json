@@ -10,13 +10,21 @@
   },
   "heat_now": [],
   "language": "en",
-  "last_recorded_at": "2026-12-31T06:55:53+00:00",
+  "last_recorded_at": "2026-12-31T13:41:52+00:00",
   "next_step": null,
-  "now": "2026-12-31T06:55:54+00:00",
+  "now": "2026-12-31T13:41:52+00:00",
   "open_deviations": [],
   "phase": null,
   "plan": {
-    "id": "plan-090e06b72eab",
+    "assumptions": [
+      {
+        "key": "boil_seconds",
+        "title": "Boiling time of each piece",
+        "unit": "s",
+        "value": 40
+      }
+    ],
+    "id": "plan-0cb80fa9fece",
     "ingredients": [
       {
         "mass_g": 500,
@@ -42,7 +50,7 @@
   "preparations_due_now": [],
   "preparations_outstanding": [],
   "previous_step": {
-    "ended": "2026-12-31T06:53:53+00:00",
+    "ended": "2026-12-31T13:39:51+00:00",
     "id": "cool",
     "status": "completed",
     "time_precision": "approximate",
@@ -52,8 +60,8 @@
     {
       "id": "demo-weighed",
       "kind": "mass",
-      "occurred_at": "2026-12-31T05:20:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prepare",
       "time_precision": "approximate",
       "unit": "g",
@@ -63,15 +71,15 @@
       "id": "demo-look",
       "kind": "note",
       "note": "Synthetic: grown a little, still firm",
-      "occurred_at": "2026-12-31T05:55:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prove",
       "time_precision": "approximate"
     }
   ],
   "run_id": "2026-12-31-1",
   "started": {
-    "at": "2026-12-31T05:15:50+00:00",
+    "at": "2026-12-31T12:01:46+00:00",
     "time_precision": "approximate"
   },
   "state_version": 13,

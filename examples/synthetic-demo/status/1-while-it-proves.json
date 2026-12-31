@@ -8,7 +8,7 @@
       "max": 60,
       "min": 30
     },
-    "earliest_due": "2026-12-31T05:52:51+00:00",
+    "earliest_due": "2026-12-31T12:38:47+00:00",
     "id": "prove",
     "instruction": "Let it rest.",
     "measurements": [],
@@ -19,8 +19,8 @@
     ],
     "title": "Prove",
     "usual_due_range": {
-      "from": "2026-12-31T05:57:51+00:00",
-      "to": "2026-12-31T06:27:51+00:00"
+      "from": "2026-12-31T12:43:47+00:00",
+      "to": "2026-12-31T13:13:47+00:00"
     }
   },
   "elapsed": {
@@ -28,11 +28,11 @@
     "minutes": 88.0,
     "precision": "approximate",
     "reason": null,
-    "since": "2026-12-31T05:27:51+00:00"
+    "since": "2026-12-31T12:13:47+00:00"
   },
   "heat_now": [],
   "language": "en",
-  "last_recorded_at": "2026-12-31T06:55:51+00:00",
+  "last_recorded_at": "2026-12-31T13:41:47+00:00",
   "next_step": {
     "duration_minutes": {
       "earliest": 1,
@@ -46,14 +46,22 @@
     "phase": "Boiling",
     "title": "Boil"
   },
-  "now": "2026-12-31T06:55:51+00:00",
+  "now": "2026-12-31T13:41:47+00:00",
   "open_deviations": [],
   "phase": {
     "id": "proving",
     "title": "Proving"
   },
   "plan": {
-    "id": "plan-090e06b72eab",
+    "assumptions": [
+      {
+        "key": "boil_seconds",
+        "title": "Boiling time of each piece",
+        "unit": "s",
+        "value": 40
+      }
+    ],
+    "id": "plan-0cb80fa9fece",
     "ingredients": [
       {
         "mass_g": 500,
@@ -90,10 +98,10 @@
         "reason": null
       },
       "id": "heat-water",
-      "ready_at_earliest": "2026-12-31T05:50:51+00:00",
+      "ready_at_earliest": "2026-12-31T12:36:47+00:00",
       "ready_in_minutes": 0,
       "ready_precision": "approximate",
-      "started": "2026-12-31T05:35:51+00:00",
+      "started": "2026-12-31T12:21:47+00:00",
       "status": "started",
       "title": "Heat the water"
     },
@@ -109,16 +117,16 @@
         "reason": null
       },
       "id": "heat-oven",
-      "ready_at_earliest": "2026-12-31T06:10:51+00:00",
+      "ready_at_earliest": "2026-12-31T12:56:47+00:00",
       "ready_in_minutes": 0,
       "ready_precision": "approximate",
-      "started": "2026-12-31T05:40:51+00:00",
+      "started": "2026-12-31T12:26:47+00:00",
       "status": "started",
       "title": "Heat the oven"
     }
   ],
   "previous_step": {
-    "ended": "2026-12-31T05:27:51+00:00",
+    "ended": "2026-12-31T12:13:47+00:00",
     "id": "prepare",
     "status": "completed",
     "time_precision": "approximate",
@@ -128,8 +136,8 @@
     {
       "id": "demo-weighed",
       "kind": "mass",
-      "occurred_at": "2026-12-31T05:20:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prepare",
       "time_precision": "approximate",
       "unit": "g",
@@ -139,15 +147,15 @@
       "id": "demo-look",
       "kind": "note",
       "note": "Synthetic: grown a little, still firm",
-      "occurred_at": "2026-12-31T05:55:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prove",
       "time_precision": "approximate"
     }
   ],
   "run_id": "2026-12-31-1",
   "started": {
-    "at": "2026-12-31T05:15:50+00:00",
+    "at": "2026-12-31T12:01:46+00:00",
     "time_precision": "approximate"
   },
   "state_version": 6,

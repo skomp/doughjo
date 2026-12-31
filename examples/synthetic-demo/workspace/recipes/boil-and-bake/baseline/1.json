@@ -1,12 +1,21 @@
 {
   "bundle": {
-    "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+    "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
     "id": "boil-and-bake",
     "version": "0.1.0"
   },
   "changes": [],
   "formula": {
     "boil_seconds": 40
+  },
+  "formula_titles": {
+    "boil_seconds": {
+      "title": {
+        "de": "Kochzeit je Stück",
+        "en": "Boiling time of each piece"
+      },
+      "unit": "s"
+    }
   },
   "goal": {
     "en": "Synthetic test data for Doughjo. It is not a recipe to make."

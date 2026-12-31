@@ -6,6 +6,12 @@
         "by": "approved",
         "field": "settings.temperature_c",
         "from": 220,
+        "in_words": {
+          "from": 220,
+          "title": "Temperature",
+          "to": 210,
+          "unit": "C"
+        },
         "to": 210
       }
     ],
@@ -29,13 +35,24 @@
       "mode": "top-bottom",
       "temperature_c": 210
     },
+    "settings_in_words": {
+      "mode": {
+        "title": "Heat",
+        "value": "top and bottom heat"
+      },
+      "temperature_c": {
+        "title": "Temperature",
+        "unit": "C",
+        "value": 210
+      }
+    },
     "title": "Bake"
   },
   "elapsed": {
     "at_most": {
       "minutes": 45.02,
       "precision": "approximate",
-      "since": "2026-12-31T06:10:52+00:00"
+      "since": "2026-12-31T12:56:49+00:00"
     },
     "minutes": null,
     "precision": "unknown",
@@ -44,7 +61,7 @@
   },
   "heat_now": [],
   "language": "en",
-  "last_recorded_at": "2026-12-31T06:55:52+00:00",
+  "last_recorded_at": "2026-12-31T13:41:49+00:00",
   "next_step": {
     "id": "cool",
     "optional": true,
@@ -52,14 +69,22 @@
     "phase": "Cooling",
     "title": "Cool"
   },
-  "now": "2026-12-31T06:55:53+00:00",
+  "now": "2026-12-31T13:41:50+00:00",
   "open_deviations": [],
   "phase": {
     "id": "baking",
     "title": "Baking"
   },
   "plan": {
-    "id": "plan-090e06b72eab",
+    "assumptions": [
+      {
+        "key": "boil_seconds",
+        "title": "Boiling time of each piece",
+        "unit": "s",
+        "value": 40
+      }
+    ],
+    "id": "plan-0cb80fa9fece",
     "ingredients": [
       {
         "mass_g": 500,
@@ -91,15 +116,15 @@
       },
       "duration_minutes": 30,
       "elapsed": {
-        "minutes": 75.03,
+        "minutes": 75.05,
         "precision": "approximate",
         "reason": null
       },
       "id": "heat-oven",
-      "ready_at_earliest": "2026-12-31T06:10:51+00:00",
+      "ready_at_earliest": "2026-12-31T12:56:47+00:00",
       "ready_in_minutes": 0,
       "ready_precision": "approximate",
-      "started": "2026-12-31T05:40:51+00:00",
+      "started": "2026-12-31T12:26:47+00:00",
       "status": "started",
       "title": "Heat the oven"
     }
@@ -115,8 +140,8 @@
     {
       "id": "demo-weighed",
       "kind": "mass",
-      "occurred_at": "2026-12-31T05:20:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prepare",
       "time_precision": "approximate",
       "unit": "g",
@@ -126,15 +151,15 @@
       "id": "demo-look",
       "kind": "note",
       "note": "Synthetic: grown a little, still firm",
-      "occurred_at": "2026-12-31T05:55:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "step_id": "prove",
       "time_precision": "approximate"
     }
   ],
   "run_id": "2026-12-31-1",
   "started": {
-    "at": "2026-12-31T05:15:50+00:00",
+    "at": "2026-12-31T12:01:46+00:00",
     "time_precision": "approximate"
   },
   "state_version": 10,

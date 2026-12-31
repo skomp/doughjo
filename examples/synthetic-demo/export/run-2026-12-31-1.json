@@ -5,7 +5,7 @@
     "water": 58.0
   },
   "bundle": {
-    "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+    "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
     "id": "boil-and-bake",
     "name": {
       "de": "Kochen und backen (synthetisch)",
@@ -69,7 +69,7 @@
       },
       {
         "actual": {
-          "minutes": 43.02,
+          "minutes": 43.03,
           "precision": "approximate",
           "reason": null
         },
@@ -125,29 +125,29 @@
       }
     ],
     "total": {
-      "minutes": 98.05,
+      "minutes": 98.08,
       "precision": "approximate",
       "reason": null
     }
   },
   "doughjo_export": 1,
   "ended": {
-    "occurred_at": "2026-12-31T06:55:53+00:00",
+    "occurred_at": "2026-12-31T13:41:52+00:00",
     "time_precision": "exact"
   },
   "events": [
     {
       "data": {
         "approval": {
-          "approved_at": "2026-12-31T06:55:50+00:00",
-          "plan_digest": "590908c537383d5888b5b6145e00fab8919d3af6855205ffef08bfaef6534bd4",
-          "plan_id": "plan-090e06b72eab",
+          "approved_at": "2026-12-31T13:41:46+00:00",
+          "plan_digest": "9edbf8ae8b81a0d56122f18bb218e095cd814fc98a1989b69563f9ba963e63a4",
+          "plan_id": "plan-0cb80fa9fece",
           "revision": 1
         }
       },
       "id": "demo-start",
-      "occurred_at": "2026-12-31T05:15:50+00:00",
-      "recorded_at": "2026-12-31T06:55:50+00:00",
+      "occurred_at": "2026-12-31T12:01:46+00:00",
+      "recorded_at": "2026-12-31T13:41:46+00:00",
       "seq": 1,
       "step_id": "prepare",
       "time_given": {
@@ -167,8 +167,8 @@
         "value": 798
       },
       "id": "demo-weighed",
-      "occurred_at": "2026-12-31T05:20:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:06:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "seq": 2,
       "step_id": "prepare",
       "time_given": {
@@ -186,8 +186,8 @@
         "basis": "user_reported"
       },
       "id": "demo-prepared",
-      "occurred_at": "2026-12-31T05:27:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:13:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "seq": 3,
       "step_id": "prepare",
       "time_given": {
@@ -205,8 +205,8 @@
         "preparation_id": "heat-water"
       },
       "id": "demo-water",
-      "occurred_at": "2026-12-31T05:35:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:21:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "seq": 4,
       "step_id": "prove",
       "time_given": {
@@ -224,8 +224,8 @@
         "preparation_id": "heat-oven"
       },
       "id": "demo-oven",
-      "occurred_at": "2026-12-31T05:40:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:26:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "seq": 5,
       "step_id": "prove",
       "time_given": {
@@ -241,8 +241,8 @@
       ],
       "data": {},
       "id": "demo-look",
-      "occurred_at": "2026-12-31T05:55:51+00:00",
-      "recorded_at": "2026-12-31T06:55:51+00:00",
+      "occurred_at": "2026-12-31T12:41:47+00:00",
+      "recorded_at": "2026-12-31T13:41:47+00:00",
       "seq": 6,
       "step_id": "prove",
       "time_given": {
@@ -263,7 +263,7 @@
       },
       "id": "demo-idea",
       "occurred_at": null,
-      "recorded_at": "2026-12-31T06:55:52+00:00",
+      "recorded_at": "2026-12-31T13:41:48+00:00",
       "seq": 7,
       "step_id": "prove",
       "time_precision": "unknown",
@@ -275,7 +275,7 @@
       },
       "id": "demo-agreed",
       "occurred_at": null,
-      "recorded_at": "2026-12-31T06:55:52+00:00",
+      "recorded_at": "2026-12-31T13:41:49+00:00",
       "seq": 8,
       "step_id": "prove",
       "time_precision": "unknown",
@@ -290,8 +290,8 @@
         "basis": "user_confirmed"
       },
       "id": "demo-proved",
-      "occurred_at": "2026-12-31T06:10:52+00:00",
-      "recorded_at": "2026-12-31T06:55:52+00:00",
+      "occurred_at": "2026-12-31T12:56:49+00:00",
+      "recorded_at": "2026-12-31T13:41:49+00:00",
       "seq": 9,
       "step_id": "prove",
       "time_given": {
@@ -310,7 +310,7 @@
       },
       "id": "demo-boiled",
       "occurred_at": null,
-      "recorded_at": "2026-12-31T06:55:52+00:00",
+      "recorded_at": "2026-12-31T13:41:49+00:00",
       "seq": 10,
       "step_id": "boil",
       "time_precision": "unknown",
@@ -325,8 +325,8 @@
         "basis": "user_reported"
       },
       "id": "demo-baked",
-      "occurred_at": "2026-12-31T06:33:53+00:00",
-      "recorded_at": "2026-12-31T06:55:53+00:00",
+      "occurred_at": "2026-12-31T13:19:51+00:00",
+      "recorded_at": "2026-12-31T13:41:51+00:00",
       "seq": 11,
       "step_id": "bake",
       "time_given": {
@@ -344,8 +344,8 @@
         "basis": "user_reported"
       },
       "id": "demo-cooled",
-      "occurred_at": "2026-12-31T06:53:53+00:00",
-      "recorded_at": "2026-12-31T06:55:53+00:00",
+      "occurred_at": "2026-12-31T13:39:51+00:00",
+      "recorded_at": "2026-12-31T13:41:51+00:00",
       "seq": 12,
       "step_id": "cool",
       "time_given": {
@@ -357,8 +357,8 @@
     {
       "data": {},
       "id": "demo-end",
-      "occurred_at": "2026-12-31T06:55:53+00:00",
-      "recorded_at": "2026-12-31T06:55:53+00:00",
+      "occurred_at": "2026-12-31T13:41:52+00:00",
+      "recorded_at": "2026-12-31T13:41:52+00:00",
       "seq": 13,
       "step_id": null,
       "time_given": "now",
@@ -366,7 +366,7 @@
       "type": "finished"
     }
   ],
-  "exported_at": "2026-12-31T06:55:55+00:00",
+  "exported_at": "2026-12-31T13:41:54+00:00",
   "kind": "run",
   "left_out": [
     {
@@ -420,13 +420,22 @@
   ],
   "recipe": {
     "bundle": {
-      "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+      "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
       "id": "boil-and-bake",
       "version": "0.1.0"
     },
     "changes": [],
     "formula": {
       "boil_seconds": 40
+    },
+    "formula_titles": {
+      "boil_seconds": {
+        "title": {
+          "de": "Kochzeit je Stück",
+          "en": "Boiling time of each piece"
+        },
+        "unit": "s"
+      }
     },
     "goal": {
       "en": "Synthetic test data for Doughjo. It is not a recipe to make."
@@ -482,7 +491,7 @@
   },
   "run_id": "2026-12-31-1",
   "started": {
-    "occurred_at": "2026-12-31T05:15:50+00:00",
+    "occurred_at": "2026-12-31T12:01:46+00:00",
     "time_precision": "approximate"
   },
   "status": "finished",

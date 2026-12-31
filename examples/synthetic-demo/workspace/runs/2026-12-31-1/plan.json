@@ -1,6 +1,6 @@
 {
   "bundle": {
-    "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+    "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
     "id": "boil-and-bake",
     "name": {
       "de": "Kochen und backen (synthetisch)",
@@ -25,7 +25,17 @@
     "total_g": 800.0,
     "water_g": 290.0
   },
-  "created_at": "2026-12-31T06:55:50+00:00",
+  "created_at": "2026-12-31T13:41:45+00:00",
+  "emergency": [
+    {
+      "de": "Synthetisch: Schalte den Ofen aus.",
+      "en": "Synthetic: switch the oven off."
+    },
+    {
+      "de": "Synthetisch: Hol jemanden zu Hilfe.",
+      "en": "Synthetic: ask somebody for help."
+    }
+  ],
   "equipment": {},
   "evaluation_schema": {
     "properties": {
@@ -42,7 +52,7 @@
     "type": "object"
   },
   "findings": [],
-  "id": "plan-090e06b72eab",
+  "id": "plan-0cb80fa9fece",
   "measurements": {
     "mass": {
       "minimum": 0,
@@ -187,13 +197,22 @@
   },
   "recipe": {
     "bundle": {
-      "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+      "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
       "id": "boil-and-bake",
       "version": "0.1.0"
     },
     "changes": [],
     "formula": {
       "boil_seconds": 40
+    },
+    "formula_titles": {
+      "boil_seconds": {
+        "title": {
+          "de": "Kochzeit je Stück",
+          "en": "Boiling time of each piece"
+        },
+        "unit": "s"
+      }
     },
     "goal": {
       "en": "Synthetic test data for Doughjo. It is not a recipe to make."
@@ -318,6 +337,27 @@
     }
   },
   "schema_version": 1,
+  "settings": {
+    "mode": {
+      "title": {
+        "de": "Heizart",
+        "en": "Heat"
+      },
+      "values": {
+        "top-bottom": {
+          "de": "Ober- und Unterhitze",
+          "en": "top and bottom heat"
+        }
+      }
+    },
+    "temperature_c": {
+      "title": {
+        "de": "Temperatur",
+        "en": "Temperature"
+      },
+      "unit": "C"
+    }
+  },
   "steps": [
     {
       "duration_minutes": {

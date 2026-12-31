@@ -49,6 +49,37 @@
       "minimum": 0
     }
   },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    },
+    "mode": {
+      "title": {
+        "en": "Heat",
+        "de": "Heizart"
+      },
+      "values": {
+        "top-bottom": {
+          "en": "top and bottom heat",
+          "de": "Ober- und Unterhitze"
+        }
+      }
+    }
+  },
+  "emergency": [
+    {
+      "en": "Synthetic: switch the oven off.",
+      "de": "Synthetisch: Schalte den Ofen aus."
+    },
+    {
+      "en": "Synthetic: ask somebody for help.",
+      "de": "Synthetisch: Hol jemanden zu Hilfe."
+    }
+  ],
   "phases": [
     {
       "id": "preparing",

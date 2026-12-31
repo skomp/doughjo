@@ -54,6 +54,15 @@
   "formula": {
     "boil_seconds": 40
   },
+  "formula_titles": {
+    "boil_seconds": {
+      "title": {
+        "en": "Boiling time of each piece",
+        "de": "Kochzeit je Stück"
+      },
+      "unit": "s"
+    }
+  },
   "step_overrides": {},
   "sources": [
     "Synthetic test data for Doughjo. It is not a recipe to make."

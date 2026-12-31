@@ -1,12 +1,12 @@
 {
   "bundle": {
-    "digest": "332affb6a85129716285ef1d4c10b96d88b5201a7d2746b48f3a6c33dfe20f4f",
+    "digest": "22a08bb7ef0fd3dbc164c4ae48b6eb73e71999773cd229f16c738bc658c7d507",
     "id": "boil-and-bake",
     "version": "0.1.0"
   },
   "catalog": "demo",
   "commit": null,
-  "installed_at": "2026-12-31T06:55:48.946929+00:00",
+  "installed_at": "2026-12-31T13:41:43.883022+00:00",
   "path": "/tmp/doughjo-synthetic-demo/bundles/boil-and-bake",
   "ref": null,
   "schema_version": 1,

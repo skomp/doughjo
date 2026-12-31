@@ -6,7 +6,7 @@
         "by": "approved",
         "deviation": "demo-idea",
         "field": "settings.temperature_c",
-        "recorded_at": "2026-12-31T06:55:52+00:00",
+        "recorded_at": "2026-12-31T13:41:49+00:00",
         "seq": 8,
         "step_id": "bake",
         "to": 210
@@ -28,7 +28,7 @@
     },
     "ended": {
       "by_clock": true,
-      "occurred_at": "2026-12-31T06:55:53+00:00",
+      "occurred_at": "2026-12-31T13:41:52+00:00",
       "time_precision": "exact"
     },
     "ends": [
@@ -64,15 +64,15 @@
       }
     ],
     "heat": {},
-    "highest_recorded_at": "2026-12-31T06:55:53+00:00",
-    "last_recorded_at": "2026-12-31T06:55:53+00:00",
+    "highest_recorded_at": "2026-12-31T13:41:52+00:00",
+    "last_recorded_at": "2026-12-31T13:41:52+00:00",
     "not_applied": [],
     "preparations": {
       "heat-oven": {
         "done": null,
         "started": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T05:40:51+00:00",
+          "occurred_at": "2026-12-31T12:26:47+00:00",
           "time_precision": "approximate"
         },
         "status": "started",
@@ -82,7 +82,7 @@
         "done": null,
         "started": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T05:35:51+00:00",
+          "occurred_at": "2026-12-31T12:21:47+00:00",
           "time_precision": "approximate"
         },
         "status": "started",
@@ -91,7 +91,7 @@
     },
     "started": {
       "by_clock": true,
-      "occurred_at": "2026-12-31T05:15:50+00:00",
+      "occurred_at": "2026-12-31T12:01:46+00:00",
       "time_precision": "approximate"
     },
     "state_version": 13,
@@ -101,7 +101,7 @@
         "basis": "user_reported",
         "ended": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T06:33:53+00:00",
+          "occurred_at": "2026-12-31T13:19:51+00:00",
           "time_precision": "approximate"
         },
         "status": "completed"
@@ -118,7 +118,7 @@
         "basis": "user_reported",
         "ended": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T06:53:53+00:00",
+          "occurred_at": "2026-12-31T13:39:51+00:00",
           "time_precision": "approximate"
         },
         "status": "completed"
@@ -127,7 +127,7 @@
         "basis": "user_reported",
         "ended": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T05:27:51+00:00",
+          "occurred_at": "2026-12-31T12:13:47+00:00",
           "time_precision": "approximate"
         },
         "status": "completed"
@@ -136,7 +136,7 @@
         "basis": "user_confirmed",
         "ended": {
           "by_clock": true,
-          "occurred_at": "2026-12-31T06:10:52+00:00",
+          "occurred_at": "2026-12-31T12:56:49+00:00",
           "time_precision": "approximate"
         },
         "status": "completed"
@@ -145,31 +145,31 @@
     "times": [
       {
         "by_clock": true,
-        "occurred_at": "2026-12-31T05:27:51+00:00",
+        "occurred_at": "2026-12-31T12:13:47+00:00",
         "seq": 3,
         "time_precision": "approximate"
       },
       {
         "by_clock": true,
-        "occurred_at": "2026-12-31T06:10:52+00:00",
+        "occurred_at": "2026-12-31T12:56:49+00:00",
         "seq": 9,
         "time_precision": "approximate"
       },
       {
         "by_clock": true,
-        "occurred_at": "2026-12-31T06:33:53+00:00",
+        "occurred_at": "2026-12-31T13:19:51+00:00",
         "seq": 11,
         "time_precision": "approximate"
       },
       {
         "by_clock": true,
-        "occurred_at": "2026-12-31T06:53:53+00:00",
+        "occurred_at": "2026-12-31T13:39:51+00:00",
         "seq": 12,
         "time_precision": "approximate"
       },
       {
         "by_clock": true,
-        "occurred_at": "2026-12-31T06:55:53+00:00",
+        "occurred_at": "2026-12-31T13:41:52+00:00",
         "seq": 13,
         "time_precision": "exact"
       }

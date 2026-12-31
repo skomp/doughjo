@@ -389,6 +389,9 @@ class HiddenCharacterTest(Base):
                 with self.assertRaises(DoughjoError):
                     bundle.load(self.root)
                 (self.root / "knowledge" / name).unlink()
+        self.write("-top.md", "x")
+        self.assertFindings(("-top.md", "may begin with '-'"))
+        (self.root / "-top.md").unlink()
         self.write("knowledge/A-1_b/.c.d--e.md", "x")
         self.assertEqual([f["level"] for f in bundle.validate(self.root)], ["warning"])
 

@@ -7,6 +7,7 @@ a function of the parsed arguments that returns the ``data`` of the answer.
 
 import argparse
 import contextlib
+import json
 import os
 import signal
 import sys
@@ -23,10 +24,25 @@ class _Parser(argparse.ArgumentParser):
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("allow_abbrev", False)
+        kwargs.setdefault("formatter_class", argparse.RawDescriptionHelpFormatter)
         super().__init__(*args, **kwargs)
 
     def error(self, message):
         raise DoughjoError("usage", f"{self.prog}: {message}")
+
+
+def _takes_input(parser, example, *, required=True, text="JSON object, or - for standard input"):
+    """Add ``--input``, and below the help an ``example`` of what it may hold."""
+    parser.add_argument("--input", required=required, metavar="FILE", help=text)
+    def said(value):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(example, dict):
+        lines = [f"{said(key)}: {said(value)}" for key, value in example.items()]
+    else:
+        lines = [said(value) for value in example]
+    opening, closing = "{}" if isinstance(example, dict) else "[]"
+    inner = ",\n ".join(lines)
+    parser.epilog = f"example of --input:\n{opening}{inner}{closing}"
 
 
 def _input_value(args):
@@ -87,20 +103,30 @@ def _convert_yeast(args):
         **read_input(args, ["mass_g", "source", "target", "factor", "factor_source"]))
 
 
+_FLOUR_AND_WATER = [{"id": "flour", "role": "flour", "mass_g": 500},
+                    {"id": "water", "role": "water", "mass_g": 300}]
+_SALT = {"id": "salt", "role": "salt", "mass_g": 10}
+
+
 def _register_calc(subparsers):
     group = subparsers.add_parser("calc", help="calculations; nothing is stored")
     commands = group.add_subparsers(dest="command", metavar="command", required=True)
-    for name, handler, summary in (
-        ("percentages", _percentages, "baker's percentages of ingredients"),
-        ("hydration", _hydration, "water over flour"),
-        ("scale", _scale, "scale ingredients to a flour mass, dough mass or piece count"),
-        ("bake-loss", _bake_loss, "mass lost in baking by one cohort"),
-        ("water-temperature", _water_temperature, "water temperature for a target"),
-        ("convert-yeast", _convert_yeast, "convert between yeast types by a stated factor"),
+    for name, handler, summary, example in (
+        ("percentages", _percentages, "baker's percentages of ingredients",
+         {"ingredients": [*_FLOUR_AND_WATER, _SALT]}),
+        ("hydration", _hydration, "water over flour", {"ingredients": _FLOUR_AND_WATER}),
+        ("scale", _scale, "scale ingredients to flour_g, dough_g, or pieces of piece_g each",
+         {"ingredients": _FLOUR_AND_WATER, "pieces": 6, "piece_g": 80, "rounding_g": 1}),
+        ("bake-loss", _bake_loss, "mass lost in baking by one cohort",
+         {"input_g": 800, "cooled_g": 680, "input_cohort": "all 8", "cooled_cohort": "all 8"}),
+        ("water-temperature", _water_temperature, "water temperature for a target",
+         {"target_c": 25, "flour_c": 20, "room_c": 22, "friction_c": 6}),
+        ("convert-yeast", _convert_yeast, "convert between yeast types by a stated factor",
+         {"mass_g": 10, "source": "fresh", "target": "instant", "factor": 0.33,
+          "factor_source": "the label"}),
     ):
         command = commands.add_parser(name, help=summary)
-        command.add_argument("--input", required=True, metavar="FILE",
-                             help="JSON object, or - for standard input")
+        _takes_input(command, example)
         command.set_defaults(handler=handler)
 
 
@@ -143,6 +169,21 @@ def _update(args):
                           selected=_selected(opened, args.id), publishing=opened.lock)
 
 
+def _show_bundle(args):
+    opened = _open(args)
+    if args.revision is not None and args.plan is None:
+        raise DoughjoError("usage", "--revision is that of a plan: give it with --plan")
+    if args.run is not None:
+        used = run.load(opened, args.run).plan["bundle"]
+    elif args.plan is not None:
+        used = plan.get(opened, args.plan, args.revision)["plan"]["bundle"]
+    else:
+        used = install._current(opened.root, args.id, _selected(opened, args.id))["bundle"]
+    reference = {key: used[key] for key in ("id", "version", "digest")}
+    return {**reference, "path": str(workspace.snapshot(opened, reference).root.resolve()),
+            "selected": reference == opened.selected()}
+
+
 def _catalog_add(args):
     data = read_input(args, ["id", "source"])
     return catalog.add(data["id"], data["source"])
@@ -157,9 +198,8 @@ def _register_catalog(subparsers):
         parser.set_defaults(handler=handler)
         return parser
 
-    command("add", _catalog_add, "add a catalogue and refresh it").add_argument(
-        "--input", required=True, metavar="FILE",
-        help='{"id": ..., "source": {...}} as JSON, or - for standard input')
+    _takes_input(command("add", _catalog_add, "add a catalogue and refresh it"), {
+        "id": "mine", "source": {"type": "file", "path": "/path/to/catalog.json"}})
     command("remove", lambda args: catalog.remove(args.id), "remove a catalogue").add_argument(
         "id", metavar="ID")
     command("list", lambda args: catalog.list(), "the configured catalogues")
@@ -205,6 +245,13 @@ def _register_bundle(subparsers):
         "use an installed snapshot and its recipes")
     select.add_argument("--version", metavar="V")
     select.add_argument("--digest", metavar="PREFIX", help="the start of the digest")
+    show = command("show", _show_bundle, "the folder of an installed bundle, or of the one that "
+                   "a plan or run uses", bundle_id=False)
+    which = show.add_mutually_exclusive_group(required=True)
+    which.add_argument("id", metavar="ID", nargs="?", help="the selected version, else the newest")
+    which.add_argument("--plan", metavar="PLAN")
+    which.add_argument("--run", metavar="RUN")
+    show.add_argument("--revision", type=int, metavar="N", help="of the plan; default: the latest")
 
 
 def _group(subparsers, name, summary):
@@ -212,12 +259,12 @@ def _group(subparsers, name, summary):
     group = subparsers.add_parser(name, help=summary)
     commands = group.add_subparsers(dest="command", metavar="command", required=True)
 
-    def command(name, handler, summary, *, takes_input=False):
+    def command(name, handler, summary, *, example=None):
+        """``example`` is given for a command that needs ``--input``."""
         parser = commands.add_parser(name, help=summary)
         parser.set_defaults(handler=handler)
-        if takes_input:
-            parser.add_argument("--input", required=True, metavar="FILE",
-                                help="JSON object, or - for standard input")
+        if example is not None:
+            _takes_input(parser, example)
         return parser
 
     return command
@@ -237,8 +284,19 @@ def _register_profile(subparsers):
     command("get", lambda args: workspace.profile_get(_open(args)), "the current profile")
     command("update", lambda args: workspace.profile_update(
         _open(args), _input_object(args), args.expect_revision),
-        "apply a JSON merge patch", takes_input=True).add_argument(
+        "apply a JSON merge patch", example={"equipment": {
+            "tray": {"available": True, "max_temperature_c": 230}}}).add_argument(
         "--expect-revision", type=int, metavar="N", help="the revision the patch changes")
+
+
+_RECIPE = {
+    "schema_version": 1, "id": "my-own", "revision": 1, "parent_revision": None,
+    "bundle": {"id": "bundle-id", "version": "0.1.0", "digest": "as 'recipe get' shows it"},
+    "title": "My own", "goal": "a crisper crust", "status": "hypothesis",
+    "hypothesis": "more water helps", "changes": ["more water"], "ingredients": [
+        {"id": "water", "name": "Water", "role": "water", "mass_g": 310, "optional": False}],
+    "pieces": {"count": 8, "target_mass_g": 95}, "formula": {}, "step_overrides": {},
+    "sources": ["my notes"]}
 
 
 def _register_recipe(subparsers):
@@ -251,9 +309,10 @@ def _register_recipe(subparsers):
     get.add_argument("--revision", type=int, metavar="N", help="default: the latest")
     get.add_argument("--bundle", metavar="ID", help="the bundle it belongs to")
     command("create", lambda args: workspace.recipe_create(_open(args), _input_object(args)),
-            "store a new recipe or revision", takes_input=True)
+            "store a new recipe or revision; begin with what 'recipe get' shows",
+            example=_RECIPE)
     command("validate", lambda args: workspace.recipe_validate(_open(args), _input_object(args)),
-            "check a recipe without storing it", takes_input=True)
+            "check a recipe without storing it", example=_RECIPE)
 
 
 def _register_plan(subparsers):
@@ -303,8 +362,8 @@ def _register_plan(subparsers):
     made.add_argument("--revision", type=int, metavar="N", help="of the recipe; default: latest")
     made.add_argument("--bundle", metavar="ID", help="the bundle of the recipe")
     made.add_argument("--plan", metavar="PLAN", help="write the next revision of this plan")
-    made.add_argument("--input", metavar="FILE",
-                      help='{"step_overrides": ..., "note": ...}, or - for standard input')
+    _takes_input(made, {"step_overrides": {"prepare": {"duration_minutes": {
+        "min": 10, "max": 20}}}, "note": "guests come at four"}, required=False)
     for name, handler, summary in (("get", get, "a plan and its approval"),
                                    ("validate", validate, "its findings as of now")):
         parser = answering(name, handler, summary)
@@ -315,9 +374,16 @@ def _register_plan(subparsers):
         data = read_input(args, ["statement"])
         return plan.approve(_open(args), args.id, args.revision, data["statement"])
 
-    approved = command("approve", approve, "record that the user agreed", takes_input=True)
+    approved = command("approve", approve, "record that the user agreed",
+                       example={"statement": "yes, just like that"})
     approved.add_argument("id", metavar="PLAN")
     approved.add_argument("--revision", type=int, required=True, metavar="N")
+
+    def listed(args):
+        opened = _open(args)
+        return run.plan_list(opened, plan.language_of(opened, args.language))
+    command("list", listed, "every plan, the newest first, and the runs of it").add_argument(
+        "--language", metavar="CODE", help="default: the profile's, else en")
 
 
 def _register_run(subparsers):
@@ -328,9 +394,10 @@ def _register_run(subparsers):
         answer = status.status(opened, run_id, language=args.language, full=args.full)
         result = dict(result or {})
         said = result.pop("warnings", [])
-        known = [(entry["code"], entry["values"]) for entry in said]
-        answer["warnings"] = said + [entry for entry in answer["warnings"]
-                                     if (entry["code"], entry["values"]) not in known]
+        # What the status says too is said once, in the language of the answer.
+        again = [(entry["code"], entry["values"]) for entry in answer["warnings"]]
+        answer["warnings"] = [entry for entry in said if (
+            entry["code"], entry["values"]) not in again] + answer["warnings"]
         return {**answer, **result}
 
     def opened_for(args):
@@ -362,8 +429,14 @@ def _register_run(subparsers):
         return shown(opened, args, result["run_id"], result)
 
     def record(args):
-        opened = opened_for(args)
-        result = run.append(opened, args.run, _input_value(args), args.expect_version)
+        opened, given = opened_for(args), _input_value(args)
+        for event in given if isinstance(given, list) else [given]:
+            kind = event.get("type") if isinstance(event, dict) else None
+            for ending, name in (("finished", "finish"), ("abandoned", "abandon")):
+                if kind == ending:  # so that leave to take notes is not leave to end a run
+                    raise DoughjoError("invalid", f"a run is not ended by an event: use 'doughjo "
+                                       f"run {name} {args.run}'. Nothing was recorded")
+        result = run.append(opened, args.run, given, args.expect_version)
         return shown(opened, args, args.run, result)
 
     def short_form(kind):
@@ -390,7 +463,8 @@ def _register_run(subparsers):
         result = run.attach(opened, args.run, args.file, given, args.expect_version)
         return shown(opened, args, args.run, result)
 
-    def answering(name, handler, summary, *, run_id=True, writes=True, timed=False):
+    def answering(name, handler, summary, *, run_id=True, writes=True, timed=False,
+                  example=None):
         parser = command(name, handler, summary)
         if run_id:
             parser.add_argument("run", metavar="RUN")
@@ -405,42 +479,52 @@ def _register_run(subparsers):
                                 help="needed with a time of --at")
             parser.add_argument("--minutes-ago", type=float, metavar="N")
             parser.add_argument("--event-id", metavar="ID", help="makes a repeat harmless")
-            parser.add_argument("--input", metavar="FILE",
-                                help="other fields of the event as JSON, or - for standard input")
+            _takes_input(parser, example, required=False,
+                         text="other fields of the event as JSON, or - for standard input")
         return parser
 
     begun = answering("start", start, "begin a run of an approved plan", run_id=False,
-                      writes=False, timed=True)
+                      writes=False, timed=True,
+                      example={"minutes_ago": 5})
     begun.add_argument("--plan", required=True, metavar="ID")
     begun.add_argument("--revision", required=True, type=int, metavar="N")
     answering("status", lambda args: shown(opened_for(args), args, args.run),
               "where a run is and what is due", run_id=False, writes=False).add_argument(
         "run", metavar="RUN", nargs="?", help="default: the one that is not finished")
-    answering("event", record, "record an event, or a list of them as one").add_argument(
-        "--input", required=True, metavar="FILE", help="JSON, or - for standard input")
+    _takes_input(answering("event", record, "record an event, or a list of them as one"), [
+        {"type": "observation", "occurred_at": "now", "data": {
+            "kind": "surface", "note": "smooth"}},
+        {"type": "observation", "data": {"kind": "room", "value": 21}}],
+        text="JSON, or - for standard input")
     advanced = answering("advance", short_form("step_completed"), "the current step is done",
-                         timed=True)
+                         timed=True, example={"data": {"note": "a little sticky"}})
     advanced.add_argument("--step", required=True, metavar="ID", help="the step that is done")
     advanced.add_argument("--basis", required=True, choices=("user_confirmed", "user_reported"),
                           help="whether they were asked and said yes, or told it themselves")
-    for name, kind, summary in (
-        ("pause", "paused", "pause the conversation; time goes on"),
-        ("resume", "resumed", "go on after a pause"),
-        ("finish", "finished", "every step is over"),
-        ("abandon", "abandoned", "give a run up, a damaged one too"),
+    for name, kind, summary, key in (
+        ("pause", "paused", "pause the conversation; time goes on", "note"),
+        ("resume", "resumed", "go on after a pause", "note"),
+        ("finish", "finished", "every step is over", "note"),
+        ("abandon", "abandoned", "give a run up, a damaged one too", "reason"),
     ):
-        answering(name, short_form(kind), summary, timed=True)
+        answering(name, short_form(kind), summary, timed=True,
+                  example={"data": {key: "the phone rang"}})
     attached = answering("attach", attach, "keep a picture with the run")
     attached.add_argument("file", metavar="FILE", help="jpg, png, heic or webp")
-    attached.add_argument("--input", metavar="FILE", help='{"note": ..., "step_id": ...}')
+    _takes_input(attached, {"note": "from the side", "step_id": "prepare"}, required=False)
     command("rebuild", lambda args: run.rebuild(_open(args), args.run),
             "write the snapshot of a run again").add_argument("run", metavar="RUN")
 
 
 def _register_review(subparsers):
     command = _group(subparsers, "review", "what is thought of a run that is over")
-    command("save", lambda args: review.save(_open(args), args.run, _input_object(args)),
-            "keep a review", takes_input=True).add_argument("run", metavar="RUN")
+    save = command("save", lambda args: review.save(_open(args), args.run, _input_object(args)),
+                   "keep a review", example={
+        "target": "a crisp crust", "evaluation": {"as 'review form' asks": 4},
+        "cooling_minutes": 40, "observations": ["paler than last time"],
+        "hypotheses": [{"statement": "it was too short", "confidence": "low",
+                        "support": ["it was pale"], "alternatives": ["too cool"]}]})
+    save.add_argument("run", metavar="RUN")
     form = command("form", lambda args: review.form(_open(args), args.run, args.language),
                    "what to ask for a review, and what was measured")
     form.add_argument("run", metavar="RUN")
@@ -454,7 +538,10 @@ def _register_review(subparsers):
 def _register_findings(subparsers):
     command = _group(subparsers, "findings", "what several runs have shown")
     command("add", lambda args: review.finding_add(_open(args), _input_object(args)),
-            "keep a finding, or with its id a new revision", takes_input=True)
+            "keep a finding, or with its id a new revision", example={
+                "statement": "longer is crisper", "status": "hypothesis", "confidence": "low",
+                "bundle_id": "bundle-id", "conditions": ["a kitchen at 22 °C"],
+                "runs": ["2027-01-02-1"]})
     command("list", lambda args: review.finding_list(_open(args), args.all),
             "the newest revision of each").add_argument(
         "--all", action="store_true", help="every revision")

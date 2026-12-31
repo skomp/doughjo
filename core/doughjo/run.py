@@ -155,6 +155,35 @@ def load_all(ws: Workspace) -> tuple:
     return runs, damaged
 
 
+def plan_list(ws: Workspace, language: str) -> dict:
+    """Every revision of every plan, the newest first, with the runs that used it.
+
+    A plan that is damaged is named among the ``damaged``, as is a run that nobody can tell the
+    plan of.
+    """
+    used, listed, damaged = {}, [], []
+    for run_id in _ids(ws):
+        try:
+            plan = ws.read(f"runs/{run_id}/plan.json")
+            used.setdefault((plan["id"], plan["revision"]), []).append(run_id)
+        except (DoughjoError, *_UNREADABLE):
+            damaged.append({"run_id": run_id, "problem": "it cannot be read which plan it used"})
+    for plan_id, revision in plans.stored(ws):
+        try:
+            record = plans.get(ws, plan_id, revision)
+            plan, recipe = record["plan"], record["plan"]["recipe"]
+            listed.append((timeutil.parse(plan["created_at"]), {
+                "id": plan_id, "revision": revision, "approved": record["approval"] is not None,
+                "title": plans._text(recipe["title"], language),
+                "target": plans._text(recipe["goal"], language),
+                "created_at": plan["created_at"], "runs": used.get((plan_id, revision), [])}))
+        except (DoughjoError, *_UNREADABLE) as error:
+            damaged.append({"id": plan_id, "revision": revision, "problem": (
+                error.message if isinstance(error, DoughjoError) else "a part is missing")})
+    listed.sort(key=lambda entry: (entry[0], entry[1]["revision"]), reverse=True)
+    return {"plans": [shown for _, shown in listed], "damaged": damaged}
+
+
 def _ids(ws: Workspace) -> list:
     def by_number(run_id):
         date, _, number = run_id.rpartition("-")

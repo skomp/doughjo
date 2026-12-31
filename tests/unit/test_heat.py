@@ -314,12 +314,15 @@ class ProposalTest(HeatCase):
         self.assertIn("proposal_exceeds_rating", self.codes(proposed))
 
     def test_the_command_says_everything_once(self):
+        self.changed(lambda w: w.update(equipment={"tray": {"title": {
+            "en": "Tray", "de": "Blech"}}}), "0.3.0")
         self.begin()
         self.heat(240)
-        told = self.data("run", "event", self.id, "--input", "-", stdin={
+        told = self.data("run", "event", self.id, "--language", "de", "--input", "-", stdin={
             "type": "deviation_reported", "data": {"statement": "x", "heat": {
                 "equipment": "oven", "temperature_c": 241}}})
         self.assertEqual(self.codes(told), ["temperature_exceeds_rating"])
+        self.assertIn("Blech", told["warnings"][0]["message"])  # as the status says it
 
 
 if __name__ == "__main__":

@@ -461,6 +461,14 @@ def _revisions(ws: Workspace, plan_id: str) -> list:
     return stored
 
 
+def stored(ws: Workspace) -> list:
+    """``(id, revision)`` of every plan."""
+    return [(entry.name, revision)
+            for entry in workspaces._children(paths.contained(ws.root, "plans"))
+            if paths._ID.fullmatch(entry.name) and entry.is_dir() and not entry.is_symlink()
+            for revision in workspaces.revisions(ws, f"plans/{entry.name}")]
+
+
 def _read_plan(ws: Workspace, plan_id: str, revision: int) -> dict:
     stored = _revisions(ws, plan_id)
     if type(revision) is not int or revision not in stored:

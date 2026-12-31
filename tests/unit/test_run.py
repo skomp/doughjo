@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from doughjo import plan, run, state, status, workspace
@@ -1079,6 +1080,88 @@ class RunCliTest(RunCase):
                 _, answer = self.run_cli("run", *argv, stdin=stdin)
                 self.assertEqual(answer["error"]["code"], code)
                 self.assertEqual(files(self.ws.root), before)
+
+
+class LookingUpTest(RunCase):
+    """Which plans there are, where a bundle lies, and which command ends a run."""
+
+    def test_an_event_does_not_end_a_run(self):
+        self.begin()
+        note = {"type": "observation", "data": {"kind": "look", "note": "fine"}}
+        for kind, name in (("finished", "finish"), ("abandoned", "abandon")):
+            for given in ({"type": kind}, [note, {"type": kind}]):
+                with self.subTest(given=given):
+                    status, answer = self.run_cli("run", "event", self.id, "--input", "-",
+                                                  stdin=given)
+                    self.assertEqual((status, answer["error"]["code"]), (2, "invalid"))
+                    self.assertIn(f"doughjo run {name} {self.id}", answer["error"]["message"])
+        self.assertEqual((self.state()["status"], self.state()["state_version"]), ("active", 1))
+        self.assertEqual(self.data("run", "abandon", self.id)["status"], "abandoned")
+
+    def test_the_plans_newest_first(self):
+        self.assertEqual(self.data("plan", "list"), {"plans": [], "damaged": []})
+        self.begin()
+        first = run.load(self.ws, self.id).plan
+        clock = "2027-01-03T{}:00:00+01:00"
+        with mock.patch.object(workspace.Workspace, "now", lambda ws: clock.format("08")):
+            again = self.create(plan_id=first["id"])
+        with mock.patch.object(workspace.Workspace, "now", lambda ws: clock.format("09")):
+            other = self.create()
+        listed = self.data("plan", "list")
+        self.assertEqual(listed["damaged"], [])
+        self.assertEqual([(p["id"], p["revision"], p["approved"], p["runs"])
+                          for p in listed["plans"]],
+                         [(other["id"], 1, False, []), (first["id"], 2, False, []),
+                          (first["id"], 1, True, [self.id])])
+        self.assertEqual(set(listed["plans"][0]), {
+            "id", "revision", "approved", "title", "target", "created_at", "runs"})
+        self.assertEqual({k: listed["plans"][0][k] for k in ("title", "target", "created_at")}, {
+            "title": "Synthetic baseline", "created_at": clock.format("09"),
+            "target": "Synthetic test data for Doughjo. It is not a recipe to make."})
+        self.path(other).write_text("{")
+        body = json.loads(self.path(again).read_text())
+        self.path(again).write_text(json.dumps({**body, "created_at": "soon"}))
+        listed = self.data("plan", "list")
+        self.assertEqual([p["revision"] for p in listed["plans"]], [1])
+        self.assertEqual({(d["id"], d["revision"]) for d in listed["damaged"]},
+                         {(other["id"], 1), (first["id"], 2)})
+        self.assertTrue(all(d["problem"] for d in listed["damaged"]))
+        # Whether a run used one is not known if the run cannot be read.
+        (self.ws.root / "runs" / self.id / "plan.json").write_text("{")
+        listed = self.data("plan", "list")
+        self.assertEqual(listed["plans"][0]["runs"], [])
+        self.assertEqual([d.get("run_id") for d in listed["damaged"]].count(self.id), 1)
+
+    def test_the_folder_of_a_bundle(self):
+        self.begin()
+        old, plan_id = self.ref, run.load(self.ws, self.id).plan["id"]
+        self.new_version(BOIL, "0.2.0")
+        self.assertEqual(self.data("bundle", "show", BOIL)["version"], "0.1.0")  # the selected
+        new = workspace.select_bundle(self.ws, BOIL, "0.2.0")
+        for argv, version in (((BOIL,), "0.2.0"), (("--run", self.id), "0.1.0"),
+                              (("--plan", plan_id), "0.1.0"),
+                              (("--plan", plan_id, "--revision", "1"), "0.1.0")):
+            with self.subTest(argv=argv):
+                shown = self.data("bundle", "show", *argv)
+                self.assertEqual(shown["version"], version)
+                folder = Path(shown["path"])
+                self.assertTrue(folder.is_absolute())
+                self.assertEqual(json.loads((folder / "bundle.json").read_text())["version"],
+                                 version)
+                self.assertEqual(shown["selected"], version == "0.2.0")
+                self.assertEqual(set(shown), {"id", "version", "digest", "path", "selected"})
+        self.assertEqual(shown["digest"], old["digest"])
+        self.assertIsNotNone(new)
+        for argv, code in ((("--plan", plan_id, "--revision", "7"), "not_found"),
+                           (("other",), "not_found"), ((), "usage"),
+                           ((BOIL, "--revision", "1"), "usage"),
+                           ((BOIL, "--run", self.id), "usage")):
+            with self.subTest(argv=argv):
+                self.assertEqual(self.run_cli("bundle", "show", *argv)[1]["error"]["code"], code)
+        (folder / "bundle.json").chmod(0o600)
+        (folder / "bundle.json").write_text("{}")
+        self.assertEqual(self.run_cli("bundle", "show", "--run", self.id)[1]["error"]["code"],
+                         "corrupt")
 
 
 if __name__ == "__main__":

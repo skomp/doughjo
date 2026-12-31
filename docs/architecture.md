@@ -57,11 +57,11 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 
 - `doughjo [--workspace DIR] <group> <command> [args]`. Output is one JSON object on stdout:
   `{"ok": true, "data": ...}` or `{"ok": false, "error": {"code", "message", "details"}}`.
-  `--help` is the one exception and prints plain text.
+  `--help`, `guide` and `bundle read` are the exceptions and print plain text.
 - Workspace: `--workspace`, else `$DOUGHJO_WORKSPACE`, else the current directory. Parent and
   home directories are never searched.
-- Structured input: `--input FILE` or `--input -`. User text is never put in arguments that a
-  shell expands.
+- Structured input: `--input FILE` or `--input -`. The short forms take the person's words as one
+  argument in single quotes, in which a shell expands nothing; `'` is written as `’`.
 - Exit status: `0` success; `2` `usage` or `invalid`; `3` `not_found`; `4` `conflict`;
   `5` `illegal_transition` or `not_approved`; `6` `source_error`; `7` `corrupt` or
   `unsupported_version`; `8` `untrusted_source`; `1` an unexpected fault.
@@ -200,18 +200,21 @@ are a language map or a plain string.
 `plan create` resolves recipe, profile and workflow into ordered steps and preparations, with
 `computed` totals and `findings`. An `error` finding blocks approval; a `warning` does not.
 
-| Finding | Level |
-|---|---|
-| piece count times piece mass exceeds the dough mass | error |
-| the same total is more than 5% below the dough mass | warning |
-| a step or preparation temperature exceeds the rating of equipment it uses | error |
-| equipment is used and its rating or presence is unknown | warning |
-| equipment is recorded as unavailable | error |
-| a preparation cannot finish if each step ends at its `earliest` time | error |
-| the same, but a step that is not optional has no duration | warning |
-| an override makes a preparation shorter than the workflow says | warning |
-| an override adds a setting that the step does not have | warning |
-| an item the bundle calls not heated is used above its recorded rating | warning |
+| Code | Level | Meaning |
+|---|---|---|
+| `pieces_exceed_total` | error | the pieces weigh more than all ingredients together |
+| `pieces_below_total` | warning | more than 5 % of the ingredients is left over by the pieces |
+| `preparation_too_late` | error | a preparation takes longer than there is before the step that needs it; with a proposal |
+| `preparation_timing_unknown` | warning | that cannot be told, because a step in between has no duration |
+| `preparation_temperature_differs` | warning | a preparation heats to another temperature than the first step that uses the thing |
+| `equipment_unavailable` | error | a needed thing is not there, says the profile |
+| `equipment_unknown` | warning | nobody knows whether a needed thing is there (nor, if it says so, what it can stand) |
+| `rating_unknown` | warning | a thing that is there is used hot, and its limit is not known |
+| `rating_below_unheated` | warning | the recorded limit is below the plan's temperature, but the bundle says that the thing does not get that hot |
+| `temperature_exceeds_rating` | error | a thing is used above its limit |
+| `setting_added` | warning | an override gives a step or preparation a setting that the workflow does not have |
+| `preparation_shortened` | warning | an override gives a preparation less time than the workflow |
+| `recipe_from_other_version` | warning | the person's own recipe was made for another version of the bundle than the plan follows |
 
 A finding has `level`, `code`, an English `message`, `where` and `values`, so that the coach can
 say it in another language without reading numbers out of the sentence.
@@ -233,7 +236,7 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
 | `step_reopened` | a step was recorded as over by mistake: it is current again with its earlier start. Needs a reason; refused once a later step is completed |
 | `beginning_corrected` | the current step began at another time, or nobody knows when. Nothing else changes. Refused for the first step |
 | `preparation_started`, `preparation_done` | recorded; no step change |
-| `observation` | recorded; never advances or resets anything. Also allowed after the end, marked `after_run` |
+| `observation` | recorded; never advances or resets anything. Also allowed after the end, marked `after_run`, as is a reported heat |
 | `deviation_proposed`, `deviation_approved`, `deviation_rejected` | only approval changes later steps |
 | `deviation_reported` | the user already did it; recorded without claiming prior approval |
 | `paused`, `resumed` | the conversation; physical time keeps running |
@@ -272,6 +275,11 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   `temperature_exceeds_rating` in a run is about a report or the plan now above a rating.
 - After `step_reopened`, reported changes for steps that lie ahead again are not applied; they stay
   in the journal.
+- A run that ends while a thing is recorded as heated warns with `heat_left_on`, and so does its status
+  until the thing is reported as off. The end is not refused. Only a reported heat counts: a planned one
+  that nobody reported gives no warning, so the coach asks before the end.
+- Storing a thing without its limit warns with `rating_kept` if an old one stays, and a limit above
+  300 °C with `rating_implausible`, because it may be meant in °F.
 - `finish` needs every step completed or skipped.
 - `run advance` needs `--basis`; a confirmation is never assumed.
 - An incomplete last journal line is moved to `events.torn-<n>` on the next write and reported.
@@ -290,8 +298,8 @@ An event has `id`, `seq`, `type`, `recorded_at`, `occurred_at` (or null), `time_
   journal untouched. The run then counts as abandoned, even if the journal is repaired.
 
 `run status` returns `run_id`, `status`, `state_version`, `phase`, `step_number`, `step_total`,
-`current_step` (with approved changes applied), `next_step`, `preparations_due_now`,
-`preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`. Due and
+`previous_step`, `current_step` (with approved changes applied), `next_step`, `heat_now`,
+`can_finish`, `preparations_due_now`, `preparations_outstanding`, `elapsed`, `open_deviations`, `recent_observations`, `warnings`. Due and
 ready times carry their own precision (`due_precision`, `ready_precision`).
 
 `review form` returns the bundle's evaluation fields, ready to ask one at a time. It is in English

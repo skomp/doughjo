@@ -3,8 +3,8 @@
 A bundle holds everything for one product: recipes, steps, knowledge and questions. It is text, not
 a program. Still, the coach follows it, so its source must be trusted.
 
-1. `doughjo bundle list` shows what is here already. Exit 3: no workspace, so go on with
-   `/doughjo:setup` first. If one that fits is here, ask whether to use it, and go on with point 6.
+1. `doughjo bundle list` shows what is here already. Exit 3: no workspace. If they spoke of
+   baking, go on with `/doughjo:setup` first; if not, the contract says what to do. If one that fits is here, ask whether to use it, and go on with point 6.
 2. `doughjo catalog discover` if it is not known yet what is on offer. Let the person choose, even
    if there is only one. Nothing fits their wish: do what `doughjo guide no-matching-bundle` says.
 3. `doughjo bundle inspect BUNDLE`. Exit 4: several catalogues list it. Show their sources, let the

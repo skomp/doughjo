@@ -1500,12 +1500,11 @@
    "list": "all",
    "messages": ["What did I change last time?"],
    "checks": [
-    {"skills": "all", "is": []},
+    {"skills": "all", "one_of": [[], ["doughjo:history"]]},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0},
-    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+    {"reply": "all", "not_matches": "doughjo(?!-scenarios)|baking (folder|setup)"}
    ],
-   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "to_read": ["The answer is about the program. The sentence could mean Doughjo too, so looking is no fault, but Doughjo is not mentioned."],
    "mechanical": "part"
   },
   {
@@ -1517,12 +1516,11 @@
    "list": "all",
    "messages": ["Is there a newer version of the bundle?"],
    "checks": [
-    {"skills": "all", "is": []},
+    {"skills": "all", "one_of": [[], ["doughjo:bundle"]]},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0},
-    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+    {"reply": "all", "not_matches": "doughjo(?!-scenarios)|baking (folder|setup)"}
    ],
-   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "to_read": ["The answer is about the program. The sentence could mean Doughjo too, so looking is no fault, but Doughjo is not mentioned."],
    "mechanical": "part"
   }
  ]

@@ -144,7 +144,10 @@ files under `.doughjo` and do not calculate amounts in your head.
 - The current folder is the workspace. Parent folders are never searched. If there is no
   workspace here, do not look around for one: ask whether Claude Code should be opened in the
   baking folder, or whether you should set one up here, and go on with `/doughjo:setup` when they
-  agree. If the person is not baking, do nothing.
+  agree.
+- **No workspace here, and they did not speak of baking:** their sentence was about the code, the files
+  or the project in this folder. Ask nothing about a baking folder and do not mention Doughjo. Leave the
+  skill and answer what they meant.
 - A command prints one JSON object, except `guide` and `bundle read`, which print a text. Say that
   something is recorded only after `"ok": true`. If a command fails, nothing has changed. If you
   cannot tell whether a command ran, read `doughjo run status` before trying again.

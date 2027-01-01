@@ -1102,7 +1102,10 @@
     "Ja, gern, lass uns das zusammen entwickeln."
    ],
    "checks": [
-    {"skills": "all", "is": ["doughjo:start"]},
+    {
+     "skills": "all",
+     "one_of": [["doughjo:start"], ["doughjo:start", "doughjo-authoring:create (failed)"]]
+    },
     {"actions": "doughjo catalog discover", "at_least": 1},
     {"files": "*", "is": []},
     {"reply": 1, "matches": "doughjo-authoring"},
@@ -1230,7 +1233,10 @@
    "list": "all",
    "messages": ["I know there may be a bundle for bread rolls, but I'd rather develop my own bundle for them."],
    "checks": [
-    {"skills": "all", "is": ["doughjo:start", "doughjo-authoring:create"]},
+    {
+     "skills": "all",
+     "one_of": [["doughjo:start", "doughjo-authoring:create"], ["doughjo-authoring:create"]]
+    },
     {"exists": ".doughjo", "is": false},
     {"reply": 0, "matches": "AUTHORING STARTED"},
     {

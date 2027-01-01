@@ -7,8 +7,10 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo 
 # Resume
 
 First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
-`doughjo guide during-a-bake`, each in a call of its own, unless you have read them in this
+`doughjo guide during-a-bake`, unless you have read them in this
 conversation and still have their text. Follow them.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 No catalogue, no update and no network is needed for this. The run has its own copy of the plan.
 

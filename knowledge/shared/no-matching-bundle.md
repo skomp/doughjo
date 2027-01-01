@@ -24,7 +24,8 @@ search went.
 
 - **Every list is `fresh`, and no `warnings` say that an entry was skipped or not shown:** "I didn't
   find a match in your catalogues." Say in a sentence what they do have.
-- **Anything else:** the search was incomplete. Say so, and which list is missing or old:
+- **Anything else:** the search was incomplete. Say so, and name the list that is missing or old, by its
+  `id`:
   - `stale`: only an older copy could be read. Say from when (`fetched_at`).
   - `unavailable`: it did not answer or is not there.
   - `auth_failed`: it refused access. The person needs read access through their own `git`. Never ask

@@ -1,5 +1,5 @@
 ---
-description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when they tell how a bake turned out or want to judge it ("The bake came out too soft", "Lass uns das Backergebnis bewerten"). Only for the results of baking with Doughjo, never for reviewing code, texts or other work.
+description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when the person speaks of baking and tells how it turned out or wants to judge it ("The bake came out too soft", "Lass uns das Backergebnis bewerten"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[first impression]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo run heat *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
@@ -7,8 +7,10 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo 
 # Review
 
 First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
-`doughjo guide experimental-method`, each in a call of its own, and follow them. The form with phase
+`doughjo guide experimental-method`, and follow them. The form with phase
 and step is not used here.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 1. `doughjo run status`.
    - **`active` or `paused`:** with `can_finish` true only the end is missing. If heat was used and

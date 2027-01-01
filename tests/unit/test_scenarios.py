@@ -50,6 +50,19 @@ class ChecksTest(ScenesTest):
         self.assertFalse(self.found(turns, skills="all", **{"is": both[:1]})[0])
         self.assertTrue(self.found(turns, skills=[1], **{"is": both[1:]})[0])
 
+    def test_one_of_several_orders_is_enough(self):
+        rule = SCENARIOS["N08"]["checks"][0]
+        create, start = called("doughjo-authoring:create"), called("doughjo:start")
+        self.assertTrue(self.found([turn(create)], **rule)[0])
+        self.assertTrue(self.found([turn(start, create)], **rule)[0])
+        for calls in ([start], [create, start], [called("doughjo:plan"), create], []):
+            self.assertFalse(self.found([turn(*calls)], **rule)[0])
+        rule = SCENARIOS["N04"]["checks"][0]
+        unknown = called("doughjo-authoring:create", answer="Unknown skill: doughjo-authoring:create")
+        self.assertTrue(self.found([turn(start)], **rule)[0])
+        self.assertTrue(self.found([turn(start), turn(unknown)], **rule)[0])
+        self.assertFalse(self.found([turn(start), turn(create)], **rule)[0])
+
     def test_a_skill_of_claude_code_does_not_count_and_a_refused_one_does(self):
         self.assertEqual(self.found([turn(called("code-review"))], skills="all", **{"is": []}),
                          (True, []))
@@ -134,8 +147,9 @@ class DocumentTest(unittest.TestCase):
                 self.assertIn(scenario.get("list"), (None, "none", "all", "user guide"))
                 for rule in scenario["checks"]:
                     if "skills" in rule:
-                        self.assertLessEqual(set(rule["is"]),
-                                             skills | {"doughjo-authoring:create"})
+                        named = {name.removesuffix(" (failed)")
+                                 for order in rule.get("one_of", [rule.get("is")]) for name in order}
+                        self.assertLessEqual(named, skills | {"doughjo-authoring:create"})
 
     def test_scenarios_in_everyday_language_type_no_command(self):
         chosen = [s for name, s in SCENARIOS.items() if name.startswith("N")]

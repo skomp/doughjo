@@ -26,6 +26,8 @@ from tests.unit.test_cli import run_main
 NAMES = ("start", "setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history",
          "learn", "status", "export")
 CONTRACT = "`doughjo guide coaching-contract`"
+ONE_COMMAND = ("**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, "
+               "`echo` or `cd`. The exit code is shown anyway.")
 KNOWN_KEYS = {"description", "argument-hint", "user-invocable", "allowed-tools"}
 # What may run without a prompt: it neither writes a record nor uses the network.
 READING = {
@@ -369,6 +371,14 @@ class SkillsTest(unittest.TestCase):
                 with self.subTest(name, sentence=sentence):
                     self.assertRegex(sentence, baking)
 
+    def test_a_sentence_that_could_mean_a_program_starts_nothing(self):
+        """In live conversations, "What did I change last time?" in a program's folder did."""
+        for name in ("bundle", "plan", "review", "history", "status", "export"):
+            with self.subTest(name):
+                description = frontmatter(SKILLS[name].read_text("utf-8"))["description"]
+                self.assertIn("Use when the person speaks of baking and ", description)
+                self.assertIn("could as well mean code, files or a project", description)
+
     def test_the_contract_names_all_that_needs_a_yes(self):
         rule = section(ROOT / "knowledge/shared/coaching-contract.md", "Yes means yes")
         rule = " ".join(rule.split("\n- ")[1].split())
@@ -418,6 +428,8 @@ class SkillsTest(unittest.TestCase):
                              if line and not line.startswith("#"))
                 self.assertIn("First read", first)
                 self.assertIn(CONTRACT, first)
+                opening = " ".join(body.split("\n\n")[1].split())
+                self.assertIn(ONE_COMMAND, opening)  # the first call comes before the contract
                 for label in ("**Do now:**", "**Check-in:**", "**Jetzt tun**"):
                     self.assertNotIn(label, body)
 

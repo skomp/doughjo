@@ -7,6 +7,8 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo 
 # Set up
 
 First read `doughjo guide coaching-contract` and follow it.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 Use this for a first start, for a new product and when something in the kitchen has changed. In
 that last case, skip points 2 and 3.

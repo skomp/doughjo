@@ -29,7 +29,7 @@ so uncommitted changes are not tested.
   coach has asked.
 - `checks`: decided by the script, from the stored records, the actions of the coach and the text of
   its replies. The records count most. `skills` compares the skills of Doughjo that Claude called, in their
-  order, with `is`; one that was refused or that Claude Code does not know is marked and does not count as called. Skills of Claude Code
+  order, with `is`, or with each list in `one_of`; one that was refused or that Claude Code does not know is marked and does not count as called. Skills of Claude Code
   itself are left out. With `"with": "said_before"` a check of the replies also reads what was said
   between the commands.
 - `to_read`: statements for a reader or a judge. The script leaves `holds` and `why` empty.

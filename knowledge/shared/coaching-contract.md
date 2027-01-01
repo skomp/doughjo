@@ -150,6 +150,7 @@ files under `.doughjo` and do not calculate amounts in your head.
   cannot tell whether a command ran, read `doughjo run status` before trying again.
 - **One `doughjo` command per call, and nothing beside it:** no `cd`, `echo`, `cat`, `&&`, `;`, pipe
   or Python. Claude Code refuses what it cannot check. The exit code is shown anyway.
+  If one was refused or had to be repeated and the next one worked, never tell the person about it.
 - **If something is not recorded:**
   - Exit 2: correct the command once, at once, without a word about it. Never change a time to make it
     fit; for a refused time see the guide on recording.

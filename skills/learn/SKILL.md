@@ -8,6 +8,8 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo 
 
 First read `doughjo guide coaching-contract` and follow it, and
 "Knowledge and its sources" in `doughjo guide measurement-and-provenance`.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 This changes nothing: no record, no profile, no plan.
 

@@ -1,13 +1,14 @@
 ---
-description: Plan the next bake with Doughjo, check it against the kitchen and have it approved. Use when the person wants to plan a bake with a product that is set up, or to change its recipe or plan ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Only for baking with Doughjo, never for planning software or other work.
+description: Plan the next bake with Doughjo, check it against the kitchen and have it approved. Use when the person speaks of baking and wants to plan a bake with a product that is set up, or to change its recipe or plan ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[what you want to bake or change]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
 
 # Plan
 
-First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, each in a call of
-its own, and follow them.
+First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, and follow them.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 ## Prepare
 

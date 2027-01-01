@@ -1,5 +1,5 @@
 ---
-description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON. Use when the person wants to save, print or share one of them ("Can I print the plan of the bake?", "Gib mir mein Backrezept als Datei"). Only for the baking records of Doughjo, never for other data or code.
+description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON. Use when the person speaks of baking and wants to save, print or share one of them ("Can I print the plan of the bake?", "Gib mir mein Backrezept als Datei"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[what to export]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list), Bash(doughjo plan list)
 ---
@@ -7,6 +7,8 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo
 # Export
 
 First read `doughjo guide coaching-contract` and follow it.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 1. Find out what they want and what for: to share it, or to keep it themselves.
    `doughjo recipe list`, `doughjo plan list` and `doughjo history list` show what there is.

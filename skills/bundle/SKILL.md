@@ -1,13 +1,14 @@
 ---
-description: Look at, install, update or select a baking bundle for Doughjo, after showing where it comes from. Use when the person wants to install, update or change a bundle ("Is there a newer version of my baking bundle?", "Installiere das Back-Bundle"). Only for baking bundles of Doughjo, never for software bundles or packages.
+description: Look at, install, update or select a baking bundle for Doughjo, after showing where it comes from. Use when the person speaks of baking and wants to install, update or change a bundle ("Is there a newer version of my baking bundle?", "Installiere das Back-Bundle"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[name of the bundle]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo bundle list), Bash(doughjo bundle inspect *), Bash(doughjo catalog discover --offline)
 ---
 
 # Bundles
 
-First read `doughjo guide coaching-contract` and `doughjo guide installing-a-bundle`, each in a call of
-its own, and follow them.
+First read `doughjo guide coaching-contract` and `doughjo guide installing-a-bundle`, and follow them.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 **Install:** as the second guide says. If something fails, it has the exit codes.
 

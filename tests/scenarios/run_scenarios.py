@@ -296,6 +296,7 @@ def check(scene, turns, rule):
         return hit is None, hit and hit.group(0)[:200]
     shown = "nothing there" if found is MISSING else found
     for name, right in (("is", lambda a, b: a == b), ("is_not", lambda a, b: a != b),
+                        ("one_of", lambda a, b: a in b),
                         ("at_least", lambda a, b: a is not MISSING and a >= b),
                         ("at_most", lambda a, b: a is not MISSING and a <= b)):
         if name in rule:

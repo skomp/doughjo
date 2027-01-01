@@ -7,6 +7,8 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo run status), Bash(doughjo wor
 # Start
 
 First read `doughjo guide coaching-contract` and follow it.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 This only looks. It needs no workspace and makes none: with exit 3 in point 1 or 2, go on with the
 next point.

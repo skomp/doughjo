@@ -7,6 +7,8 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo catalog list), Bash(doughjo c
 # Catalogues
 
 First read `doughjo guide coaching-contract` and follow it.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 A catalogue is a list of bundles and where they are. Being listed is no recommendation, and
 listing installs nothing.

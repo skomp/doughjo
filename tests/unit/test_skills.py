@@ -39,6 +39,9 @@ READING = {
 # These write down what the person reports, and nothing else. A prompt for each is in the way.
 STEPPING = {"run advance", "run at", "run heat", "run prepare", "run note", "run reopen",
             "run changed", "run skip", "run pause", "run resume"}
+# Each needs a yes of its own, and the text says so just before it.
+ASKING = ("workspace init", "bundle install", "bundle update", "bundle select", "catalog add",
+          "catalog remove", "plan approve", "run start", "run abandon", "export")
 # What has a short command, by the type of the event.
 SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "step_skipped",
                "preparation_started", "preparation_done", "deviation_reported"}
@@ -280,8 +283,29 @@ def joined(text: str) -> list:
             or re.search(r"&&|;|\|", re.sub(r"'[^']*'", "", line))]
 
 
+def unasked(text: str) -> list:
+    """The commands in ``ASKING`` without a yes in the 250 characters before them, or before the
+    block they stand in, and below the same heading."""
+    fences = [(m.start(), m.end()) for m in _FENCE.finditer(text)]
+    found = []
+    for command in re.finditer(r"doughjo (%s)\b" % "|".join(ASKING), text):
+        start = next((a for a, b in fences if a < command.start() < b), command.start())
+        before = re.split(r"^#+ .*$", text[:start], flags=re.MULTILINE)[-1]
+        if not re.search(r"\byes\b", before[-250:]):
+            found.append(command[1])
+    return found
+
+
 class CheckersTest(unittest.TestCase):
     """The checks below find what they are there to find."""
+
+    def test_a_command_without_a_yes_is_found(self):
+        self.assertEqual(unasked("Ask. After a yes: `doughjo catalog add --input -`."), [])
+        self.assertEqual(unasked("Then `doughjo catalog add --input -` after a yes."), ["catalog add"])
+        self.assertEqual(unasked("A yes.\n\n## Next\n\n`doughjo export plan PLAN`"), ["export"])
+        block = "```sh\n%sdoughjo run start --at now\n```" % ("# a line\n" * 50)
+        self.assertEqual(unasked("After a yes:\n\n" + block), [])
+        self.assertEqual(unasked("Then:\n\n" + block), ["run start"])
 
     def test_a_broken_command_is_found(self):
         text = "Run\n\n   ```sh\n   doughjo run advance RUN --stp STEP\n   ```\nor `doughjo run\nstat`."
@@ -378,6 +402,22 @@ class SkillsTest(unittest.TestCase):
                 description = frontmatter(SKILLS[name].read_text("utf-8"))["description"]
                 self.assertIn("Use when the person speaks of baking and ", description)
                 self.assertIn("could as well mean code, files or a project", description)
+
+    def test_what_needs_a_yes_asks_for_it_just_before(self):
+        seen = set()
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            text = path.read_text("utf-8")
+            seen |= {name for name in ASKING if f"doughjo {name}" in text}
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(unasked(text), [])
+        self.assertEqual(seen, set(ASKING))
+
+    def test_no_recipe_is_given_instead_of_a_bundle(self):
+        ban = " ".join(section(NO_MATCH, "No recipe instead").split())
+        self.assertIn("**Give no recipe, no amount, no temperature and no procedure for the wish:**", ban)
+        self.assertIn("without the plugin", ban)
+        self.assertIn("Only a clear yes to developing one is a yes", section(NO_MATCH, "Offer, and wait"))
+        self.assertIn("Give no recipe and no procedure", SKILLS["start"].read_text("utf-8"))
 
     def test_the_contract_names_all_that_needs_a_yes(self):
         rule = section(ROOT / "knowledge/shared/coaching-contract.md", "Yes means yes")

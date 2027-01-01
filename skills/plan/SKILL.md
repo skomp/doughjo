@@ -1,5 +1,5 @@
 ---
-description: Plan the next bake with Doughjo, check it against the kitchen and have it approved. Use when the person speaks of baking and wants to plan a bake with a product that is set up, or to change its recipe or plan ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
+description: Plan the next bake with Doughjo and have it approved. Use when the person speaks of baking and wants to plan the next bake, or to change a recipe or plan for next time ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Not for a change to a bake that is going on. Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[what you want to bake or change]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
@@ -14,8 +14,10 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
 
 1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: go on with `/doughjo:setup` first.
    If they wish for a product that the selected bundle is not for, go on with `/doughjo:start` instead.
-   `doughjo run status`: if a run is `active` or `paused`, say so. A new plan can be written, but
-   not started before that run is over.
+   `doughjo run status`: if a run is `active` or `paused` and the wish could be meant for this bake, go on
+   with `/doughjo:bake`. There it is a change to agree on, not a new plan. Only if they clearly mean a
+   later bake, go on here: say that it cannot start before this one is over, and end with the open
+   check-in.
 2. Read the bundle's instructions, all that concerns the time before the plan.
    `doughjo profile get` and `doughjo recipe list`.
 3. If there were bakes before: `doughjo history list`, and `doughjo review show RUN` for the last one.

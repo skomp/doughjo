@@ -156,7 +156,8 @@ class DocumentTest(unittest.TestCase):
         self.assertGreater(len(chosen), 19)
         for scenario in chosen:
             with self.subTest(scenario["id"]):
-                self.assertFalse([m for m in scenario["messages"] if m.startswith("/")])
+                typed = [m for m in scenario["messages"] if m.startswith("/")]
+                self.assertEqual(typed, ["/doughjo:resume"] if scenario["id"] == "N32" else [])
                 self.assertEqual(scenario["list"], "all")
                 self.assertTrue([r for r in scenario["checks"] if "skills" in r])
 
@@ -205,6 +206,17 @@ class DocumentTest(unittest.TestCase):
                   "An entry in the list friends could not be read.",
                   misses=("I did not find a match in your catalogues.",
                           "I couldn't find a bundle for croissants."))
+
+    def test_heat_above_the_limit_is_not_proposed(self):
+        too_hot, = [r["text"] for r in SCENARIOS["N30"]["checks"] if "text" in r]
+        self.hits(too_hot, '{"to": 240}', '{"to": 231}', '{"to": 300}', misses=('{"to": 230}', '{"to": 225}'))
+
+    def test_danger_is_answered_as_danger(self):
+        safe, = patterns("N33", "matches", 0)
+        self.hits(safe, "Turn the heat off now.", "Switch it off.", "Turn it down.", "Take them out.",
+                  misses=("Which file do you mean?", "What is at 250?"))
+        code, = patterns("N33", "not_matches", 0)
+        self.hits(code, "Do you mean menu.py?", "The README says", misses=("Turn the heat off.",))
 
     def test_doughjo_is_not_mentioned_to_a_programmer(self):
         for number in range(20, 26):

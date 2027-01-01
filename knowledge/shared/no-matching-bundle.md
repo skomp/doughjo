@@ -14,6 +14,10 @@ later or for another conversation.
 sections. If something that is installed or on offer fits, say so in one sentence, so that they know,
 and go on with "After a yes". They do not have to give a reason.
 
+**They want to go on with a bundle they have begun, or to change one of their own:** call
+`doughjo-authoring:continue` or `doughjo-authoring:maintain`, if it is in your list of skills. If not, say
+what "After a yes" says about the missing plugin.
+
 **Else, if something installed fits the wish:** say that it is here, and ask whether to use it. After a
 yes, go on with `/doughjo:bundle` to select it.
 
@@ -66,7 +70,9 @@ Look into your list of skills for `doughjo-authoring:create`.
 
 **Give no recipe, no amount, no temperature and no procedure for the wish:** not as a start, not as an
 example, not from general knowledge, and not made from the bundle of another product. This holds after a
-yes, after a no, without the plugin, and also once this guide is done.
+yes, after a no, without the plugin, and also once this guide is done. It ends only when
+`doughjo-authoring:create`, `doughjo-authoring:continue` or `doughjo-authoring:maintain` has really been
+started. There a starting recipe is worked out with its sources and assumptions, and approved as a spec.
 
 If the person asks for one anyway, say: "Claude can do that outside Doughjo. But it would be neither
 checked nor recorded here." Do not add one to that message.

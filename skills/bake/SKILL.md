@@ -1,5 +1,5 @@
 ---
-description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's start baking", "Los geht's mit dem Backen") or reports on a Doughjo bake that is going on ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
+description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's start baking", "Los geht's mit dem Backen") or reports on a Doughjo bake that is going on, or wants to change it ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
 argument-hint: "[what just happened]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
@@ -45,13 +45,13 @@ Danger first, before any command. Then send again what could not be recorded, th
 
    Never guess how much is left. If limit and sheet came up in this conversation already, leave those
    two out. Neither is said again during the bake.
-4. If they want the sheet, write it, say where it is, and ask whether to start:
+4. After a yes to the sheet and its folder, write it, say where it is, and ask whether to start:
 
    ```sh
    doughjo export plan PLAN --revision N --to 'DIR'
    ```
 
-5. When they want to begin:
+5. After a clear yes to starting now:
 
    ```sh
    doughjo run start --plan PLAN --revision N --at now

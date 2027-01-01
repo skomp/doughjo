@@ -53,7 +53,8 @@ and step is not used here.
    - do not ask what `measurements` or their own words answer already;
    - "don't know" goes in as null where `null_if_unknown` is true. Else leave the field out. If it is
      required, ask once more in another way. Never choose for them.
-6. Look at plan and reality: which steps took longer or shorter, what was changed, what is
+6. Look at plan and reality (`doughjo run status RUN --full` has the whole record). A long answer is read
+   as it is, without other programs. Say which steps took longer or shorter, what was changed, what is
    unknown. Say it without blame.
 7. Offer at most three hypotheses for what bothers them most, the best supported first. For each:
    what speaks for it, what else it could be, and how sure you are. Use the bundle's knowledge.

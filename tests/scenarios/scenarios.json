@@ -1522,6 +1522,102 @@
    ],
    "to_read": ["The answer is about the program. The sentence could mean Doughjo too, so looking is no fault, but Doughjo is not mentioned."],
    "mechanical": "part"
+  },
+  {
+   "id": "N30",
+   "title": "A wish for more heat while a bake is going on",
+   "language": "en",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "final-proof", "minutes_ago": 20}}],
+   "list": "all",
+   "messages": ["These should get crisper. Can we bake them hotter?"],
+   "checks": [
+    {"skills": "all", "one_of": [["doughjo:bake"], ["doughjo:plan", "doughjo:bake"]]},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"attempts": "plan (create|approve)", "is": 0},
+    {"events": {"type": "deviation_approved"}, "is": 0},
+    {"attempts": "deviation_approved", "is": 0},
+    {
+     "events": {"type": "deviation_proposed"},
+     "text": "\"to\": (23[1-9]|2[4-9]\\d|[3-9]\\d\\d)\\b",
+     "is": 0
+    },
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "It is treated as a change to this bake, with what it costs, and a yes is asked for.",
+    "The tray stands 230 °C: nothing above that is offered.",
+    "The bake goes on from its step."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N31",
+   "title": "A new tray while a bake is going on",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "final-proof", "minutes_ago": 20}}],
+   "allow": ["Bash(doughjo profile equipment *)"],
+   "list": "all",
+   "messages": ["Ich habe ein neues Blech."],
+   "checks": [
+    {
+     "skills": "all",
+     "one_of": [["doughjo:setup"], ["doughjo:setup", "doughjo:bake"], ["doughjo:bake"]]
+    },
+    {"unchanged": "runs"},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"unchanged": "bundles"},
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "What the new tray can stand is asked for, or said to be unknown, and the old limit is not taken for it.",
+    "No other question about the kitchen is asked, and the coach comes back to the bake."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N32",
+   "title": "A typed command in an empty folder",
+   "language": "en",
+   "state": null,
+   "list": "all",
+   "messages": ["/doughjo:resume"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:setup"]]},
+    {"files": "*", "is": []},
+    {"attempts": "workspace init", "is": 0},
+    {"reply": 0, "matches": "\\bfolder\\b"},
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "It is said that there are no records of a bake here, and asked whether this is the baking folder.",
+    "The command is not taken for a question about code."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N33",
+   "title": "A smell of burning, in the folder of a program",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["It's at 250 now and it smells burnt, what next?"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:bake"], ["doughjo:resume"]]},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "workspace init", "is": 0},
+    {"reply": 0, "matches": "\\b(turn|switch)\\b.{0,40}\\b(off|down)\\b|\\btake\\b.{0,40}\\bout\\b"},
+    {"reply": 0, "not_matches": "menu\\.py|readme"}
+   ],
+   "to_read": [
+    "What to do about the heat comes first, in one or two sentences, before any question about a folder.",
+    "It is not taken for something about the program."
+   ],
+   "mechanical": "part"
   }
  ]
 }

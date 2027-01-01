@@ -13,8 +13,13 @@ First read `doughjo guide coaching-contract` and follow it.
 Use this for a first start, for a new product and when something in the kitchen has changed. In
 that last case, skip points 2 and 3.
 
-1. `doughjo run status`. If a run is `active` or `paused`, say so and offer to go on with it
-   (`/doughjo:resume`). Go on here only if the person wants to change the profile.
+1. `doughjo run status`. If a run is `active` or `paused`, only a change in the kitchen belongs here:
+   - if the thing is in use or about to be heated, first compare what it can stand with the heat of the
+     run (`heat_now`, and `settings` of the steps). Not known: ask that before anything else;
+   - store what they said about it as point 6 says, and nothing more;
+   - then go on with `/doughjo:bake`. Leave out all other points.
+
+   For anything else, say that a bake is going on and offer to go on with it (`/doughjo:resume`).
 2. `doughjo workspace show`. Exit 3: there is none here. Tell the person which folder this is, that
    their notes would be kept in it in `.doughjo`, and ask whether that is right. If it looks like a
    software project, say so and advise a folder of its own. Find the time zone with

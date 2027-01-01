@@ -81,6 +81,8 @@ In another language, translate the English labels.
   timer on the person's own device. A timer that rang does not mean that a step is done.
 - Side question: answer in a few sentences, record nothing, then repeat the open check-in. The
   whole form is not needed for that.
+- **Another skill during a bake** does only what was asked, changes nothing of this bake, and ends with
+  the open check-in. A change that is meant for this bake belongs to `/doughjo:bake`.
 - Already done? Record it and go on from there. Never ask for it again, and drop advice for steps
   that are over.
 
@@ -145,9 +147,11 @@ files under `.doughjo` and do not calculate amounts in your head.
   workspace here, do not look around for one: ask whether Claude Code should be opened in the
   baking folder, or whether you should set one up here, and go on with `/doughjo:setup` when they
   agree.
-- **No workspace here, and they did not speak of baking:** their sentence was about the code, the files
-  or the project in this folder. Ask nothing about a baking folder and do not mention Doughjo. Leave the
-  skill and answer what they meant.
+- **No workspace here, and nothing they say could come from a kitchen:** if they typed no command of
+  Doughjo either, they meant the code, the files or the project in this folder. Ask nothing about a
+  baking folder and do not mention Doughjo. Leave the skill and answer what they meant. If it could come
+  from a kitchen (heat, food, a smell, a step that is done), ask whether this is the baking folder. A
+  danger is answered first in any case, see "Danger first".
 - A command prints one JSON object, except `guide` and `bundle read`, which print a text. Say that
   something is recorded only after `"ok": true`. If a command fails, nothing has changed. If you
   cannot tell whether a command ran, read `doughjo run status` before trying again.

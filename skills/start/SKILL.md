@@ -21,8 +21,8 @@ next point.
      or be looked at in another conversation. Give no recipe and no procedure for it here either.
    - **Exit 7:** the contract says what to do.
 
-**If they ask for a bundle of their own,** points 2 to 4 are only for looking: ask nothing there, and go
-on with point 5.
+**If they ask for a bundle of their own,** a new one, one they have begun or one to change, points 2 to
+4 are only for looking: ask nothing there, and go on with point 5.
 
 2. **What is here already:** `doughjo workspace show` and `doughjo bundle list`. If an id does not say what
    the bundle is for, `doughjo bundle read BUNDLE bundle.json` has its `name`.

@@ -15,7 +15,7 @@ or when you made a mistake.
 | "Set up my baking folder", "I have a new baking tray" | sets up the folder and your kitchen profile, a few questions at a time | `/doughjo:setup` |
 | "Which bundles are there for Doughjo?" | lists what can be installed, adds or removes catalogues | `/doughjo:catalog` |
 | "Is there a newer version of the Brötchen bundle?" | installs, updates or selects a bundle, after showing its source | `/doughjo:bundle` |
-| "Next time I want them crisper" | makes a plan, checks it and asks for your approval | `/doughjo:plan` |
+| "Next time I want to bake them crisper" | makes a plan, checks it and asks for your approval | `/doughjo:plan` |
 | "Let's start baking" | starts an approved plan or goes on with a bake | `/doughjo:bake` |
 | "I'm back, where were we with the bake?" | finds the way back into a bake after a break | `/doughjo:resume` |
 | "How far is my bake?" | shows where the bake stands; changes nothing | `/doughjo:status` |
@@ -31,7 +31,7 @@ sentence. The command always works. You can write more behind it, such as
 
 When one part is done, the coach names the next one and goes on with it if you agree. What needs your
 clear yes is still asked each time: making the folder, trusting a source, a plan, the start of a bake,
-an export, adding or removing a catalogue.
+giving one up, an export, adding or removing a catalogue.
 
 ## If there is no bundle for your wish
 

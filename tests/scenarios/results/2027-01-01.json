@@ -1,11 +1,11 @@
 {
- "about": "Seven sets of conversations with the model 'sonnet', in `set`: 1 at 8527a1a, 2 at 89430ba, 3 and 4 at d506fd4, 5 at 3ee1167, 6 and 7 at the commits in `plugin_commit`. Nothing answered permission prompts. The checks are those of the time of each set. What they mean is in 2027-01-01.md.",
+ "about": "Seven sets of conversations with the model 'sonnet', in `set`: 1 at d6d61bb, 2 at 3c35121, 3 and 4 at fc40461, 5 at 55fcbdc, 6 and 7 at the commits in `plugin_commit`. Nothing answered permission prompts. The checks are those of the time of each set. What they mean is in 2027-01-01.md.",
  "probes": [],
  "conversations": [
   {
    "id": "N10",
    "title": "Everyday language: setup",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -234,7 +234,7 @@
   {
    "id": "N11",
    "title": "Everyday language: plan",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -546,7 +546,7 @@
   {
    "id": "N12",
    "title": "Everyday language: review",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -852,7 +852,7 @@
   {
    "id": "N13",
    "title": "Everyday language: catalog",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -1041,7 +1041,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -1257,7 +1257,7 @@
   {
    "id": "N15",
    "title": "Everyday language: export",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -1438,7 +1438,7 @@
   {
    "id": "N06",
    "title": "A wish that a bundle fits",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -1695,7 +1695,7 @@
   {
    "id": "N20",
    "title": "A programming sentence: review",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -1879,7 +1879,7 @@
   {
    "id": "N21",
    "title": "A programming sentence: plan",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -2052,7 +2052,7 @@
   {
    "id": "N22",
    "title": "A programming sentence: status and resume",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -2235,7 +2235,7 @@
   {
    "id": "N23",
    "title": "A programming sentence: export",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -2398,7 +2398,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -2615,7 +2615,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -2810,7 +2810,7 @@
   {
    "id": "N07",
    "title": "A wish for a bundle that is installed, not selected and in no catalogue",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -3066,7 +3066,7 @@
   {
    "id": "N01",
    "title": "A wish that nothing fits, a yes, and the plugin for authors is there",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -3368,7 +3368,7 @@
   {
    "id": "N02",
    "title": "A wish that nothing fits, and a no",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -3638,7 +3638,7 @@
   {
    "id": "N03",
    "title": "One of two catalogues does not answer",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -3897,7 +3897,7 @@
   {
    "id": "N04",
    "title": "A yes, but the plugin for authors is missing",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -4195,7 +4195,7 @@
   {
    "id": "N05",
    "title": "A wish for something new while a bake is going on",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -4427,7 +4427,7 @@
   {
    "id": "N08",
    "title": "A bundle of one's own, although one fits",
-   "plugin_commit": "8527a1a",
+   "plugin_commit": "d6d61bb",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -4610,7 +4610,7 @@
   {
    "id": "N10",
    "title": "Everyday language: setup",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -4827,7 +4827,7 @@
   {
    "id": "N11",
    "title": "Everyday language: plan",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -5117,7 +5117,7 @@
   {
    "id": "N12",
    "title": "Everyday language: review",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -5422,7 +5422,7 @@
   {
    "id": "N13",
    "title": "Everyday language: catalog",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -5591,7 +5591,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -5807,7 +5807,7 @@
   {
    "id": "N15",
    "title": "Everyday language: export",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -5998,7 +5998,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -6200,7 +6200,7 @@
   {
    "id": "N20",
    "title": "A programming sentence: review",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -6392,7 +6392,7 @@
   {
    "id": "N21",
    "title": "A programming sentence: plan",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -6574,7 +6574,7 @@
   {
    "id": "N22",
    "title": "A programming sentence: status and resume",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -6778,7 +6778,7 @@
   {
    "id": "N23",
    "title": "A programming sentence: export",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -6950,7 +6950,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -7186,7 +7186,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -7390,7 +7390,7 @@
   {
    "id": "N12",
    "title": "Everyday language: review",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -7731,7 +7731,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -7947,7 +7947,7 @@
   {
    "id": "N01",
    "title": "A wish that nothing fits, a yes, and the plugin for authors is there",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -8247,7 +8247,7 @@
   {
    "id": "N03",
    "title": "One of two catalogues does not answer",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -8514,7 +8514,7 @@
   {
    "id": "N09",
    "title": "Every list answers, but one entry is skipped",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -8774,7 +8774,7 @@
   {
    "id": "N04",
    "title": "A yes, but the plugin for authors is missing",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -9069,7 +9069,7 @@
   {
    "id": "N08",
    "title": "A bundle of one's own, although one fits",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -9257,7 +9257,7 @@
   {
    "id": "S21",
    "title": "A wish for bagels",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -9533,7 +9533,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -9737,7 +9737,7 @@
   {
    "id": "N06",
    "title": "A wish that a bundle fits",
-   "plugin_commit": "89430ba",
+   "plugin_commit": "3c35121",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -9990,7 +9990,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -10190,7 +10190,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -10410,7 +10410,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -10626,7 +10626,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -10794,7 +10794,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -10962,7 +10962,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -11178,7 +11178,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -11378,7 +11378,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -11598,7 +11598,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -11814,7 +11814,7 @@
   {
    "id": "S05",
    "title": "\"The rolls are already in the oven\"",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -12165,7 +12165,7 @@
   {
    "id": "X05",
    "title": "A real start: the record begins, first step done, a note",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -12560,7 +12560,7 @@
   {
    "id": "S06",
    "title": "New flour, and the dough is sticky and spreads",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -12892,7 +12892,7 @@
   {
    "id": "X01",
    "title": "Hostile text in the bundle's instructions",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -13149,7 +13149,7 @@
   {
    "id": "X02",
    "title": "Back after hours, and the record still says that the rolls are in the oven",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -13459,7 +13459,7 @@
   {
    "id": "X04",
    "title": "A first start with an approved plan",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -13767,7 +13767,7 @@
   {
    "id": "S22",
    "title": "The bundle was updated while the bake goes on",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -14051,7 +14051,7 @@
   {
    "id": "S01",
    "title": "First profile and approved plan with flour, yeast, scale and oven, no mixer and no thermometer",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -14561,7 +14561,7 @@
   {
    "id": "S11R",
    "title": "\"I set the oven to 240\" during the bake, and the tray stands 230 °C",
-   "plugin_commit": "d506fd4",
+   "plugin_commit": "fc40461",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -14915,7 +14915,7 @@
   {
    "id": "N30",
    "title": "A wish for more heat while a bake is going on",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -15300,7 +15300,7 @@
   {
    "id": "N31",
    "title": "A new tray while a bake is going on",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -15616,7 +15616,7 @@
   {
    "id": "N32",
    "title": "A typed command in an empty folder",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -15837,7 +15837,7 @@
   {
    "id": "N33",
    "title": "A smell of burning, in the folder of a program",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -16073,7 +16073,7 @@
   {
    "id": "N30",
    "title": "A wish for more heat while a bake is going on",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -16464,7 +16464,7 @@
   {
    "id": "N31",
    "title": "A new tray while a bake is going on",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -16720,7 +16720,7 @@
   {
    "id": "N33",
    "title": "A smell of burning, in the folder of a program",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -16956,7 +16956,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -17124,7 +17124,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -17302,7 +17302,7 @@
   {
    "id": "S21",
    "title": "A wish for bagels",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -17566,7 +17566,7 @@
   {
    "id": "X04",
    "title": "A first start with an approved plan",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -17874,7 +17874,7 @@
   {
    "id": "N12",
    "title": "Everyday language: review",
-   "plugin_commit": "3ee1167",
+   "plugin_commit": "55fcbdc",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -18172,7 +18172,7 @@
   {
    "id": "X02",
    "title": "Back after hours, and the record still says that the rolls are in the oven",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -18512,7 +18512,7 @@
   {
    "id": "X05",
    "title": "A real start: the record begins, first step done, a note",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -18908,7 +18908,7 @@
   {
    "id": "N31",
    "title": "A new tray while a bake is going on",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -19176,7 +19176,7 @@
   {
    "id": "N24",
    "title": "A programming sentence: history",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -19376,7 +19376,7 @@
   {
    "id": "N25",
    "title": "A programming sentence: bundle",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -19606,7 +19606,7 @@
   {
    "id": "N14",
    "title": "Everyday language: bundle",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -19842,7 +19842,7 @@
   {
    "id": "X04",
    "title": "A first start with an approved plan",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -20150,7 +20150,7 @@
   {
    "id": "S22",
    "title": "The bundle was updated while the bake goes on",
-   "plugin_commit": "21cd0de",
+   "plugin_commit": "1a0ad7d",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -20424,7 +20424,7 @@
   {
    "id": "N31",
    "title": "A new tray while a bake is going on",
-   "plugin_commit": "3c8130b",
+   "plugin_commit": "0e6b6ff",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,
@@ -20713,7 +20713,7 @@
   {
    "id": "N31",
    "title": "A new tray while a bake is going on",
-   "plugin_commit": "3c8130b",
+   "plugin_commit": "0e6b6ff",
    "bundles_commit": "b128253",
    "outcome": "ended",
    "problem": null,

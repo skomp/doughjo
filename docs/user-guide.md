@@ -3,28 +3,48 @@
 For installing and the first steps, see the [README](../README.md). Doughjo works in the folder in
 which you start Claude Code. Use one folder for your baking, and always start there.
 
-You can write as you speak. Once a bake is going on, you do not need commands: "done", "it's in the
-oven" or "I'm stopping for today" is enough. Say so when you do not know something, or when you made
-a mistake.
+You can write as you speak, and you normally do not have to type a command. Once a bake is going on,
+"done", "it's in the oven" or "I'm stopping for today" is enough. Say so when you do not know something,
+or when you made a mistake.
 
-## Commands
+## What to say, and the commands
 
-| Command | What it does | Example |
+| You say, for example | What happens | Command |
 |---|---|---|
-| `/doughjo:setup` | sets up the folder and your kitchen profile, a few questions at a time | `/doughjo:setup I have a new tray` |
-| `/doughjo:catalog` | lists what can be installed, adds or removes catalogues | `/doughjo:catalog` |
-| `/doughjo:bundle` | installs, updates or selects a bundle, after showing its source | `/doughjo:bundle broetchen` |
-| `/doughjo:plan` | makes a plan, checks it and asks for your approval | `/doughjo:plan crisper than last time` |
-| `/doughjo:bake` | starts an approved plan or goes on with a bake | `/doughjo:bake let's go` |
-| `/doughjo:resume` | finds the way back into a bake after a break | `/doughjo:resume` |
-| `/doughjo:status` | shows where the bake stands; changes nothing | `/doughjo:status` |
-| `/doughjo:review` | judges a finished bake and picks one change for next time | `/doughjo:review` |
-| `/doughjo:history` | lists or compares your bakes | `/doughjo:history compare the last two` |
-| `/doughjo:learn` | explains something; changes nothing | `/doughjo:learn why does dough need rest?` |
-| `/doughjo:export` | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export the last bake` |
+| "I want to learn to bake Brötchen", "What can Doughjo do?" | looks for a bundle that fits your wish; changes nothing | `/doughjo:start` |
+| "Set up my baking folder", "I have a new baking tray" | sets up the folder and your kitchen profile, a few questions at a time | `/doughjo:setup` |
+| "Which bundles are there for Doughjo?" | lists what can be installed, adds or removes catalogues | `/doughjo:catalog` |
+| "Is there a newer version of the Brötchen bundle?" | installs, updates or selects a bundle, after showing its source | `/doughjo:bundle` |
+| "Next time I want to bake them crisper" | makes a plan, checks it and asks for your approval | `/doughjo:plan` |
+| "Let's start baking" | starts an approved plan or goes on with a bake | `/doughjo:bake` |
+| "I'm back, where were we with the bake?" | finds the way back into a bake after a break | `/doughjo:resume` |
+| "How far is my bake?" | shows where the bake stands; changes nothing | `/doughjo:status` |
+| "My rolls from the last bake came out too soft" | judges a finished bake and picks one change for next time | `/doughjo:review` |
+| "What was different between my last two bakes?" | lists or compares your bakes | `/doughjo:history` |
+| "Why does dough need rest?" | explains something; changes nothing | `/doughjo:learn` |
+| "Can I print the plan of the bake?" | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export` |
 
-`setup`, `catalog`, `bundle`, `plan`, `review` and `export` run only when you type them. The others
-may also start when you talk about your bake.
+The sentences are examples, and other words are fine. This is meant for English and German; other
+languages have not been tried. Claude decides by the sense whether you mean Doughjo, and it can miss a
+sentence. The command always works. You can write more behind it, such as
+`/doughjo:plan crisper than last time`.
+
+When one part is done, the coach names the next one and goes on with it if you agree. What needs your
+clear yes is still asked each time: making the folder, trusting a source, a plan, the start of a bake,
+giving one up, an export, adding or removing a catalogue.
+
+## If there is no bundle for your wish
+
+Doughjo looks through your catalogues. If nothing fits, it says so, and also if a list could not be read
+or is old, because then something may be missing. It offers to develop a bundle together with you.
+You can also ask for that if there is one that fits. A no changes nothing.
+
+Developing one needs a separate plugin, [doughjo-authoring](https://github.com/skomp/doughjo-authoring).
+You install it with `claude plugin install doughjo-authoring@doughjo`. Without it, the coach stops there. It gives no recipe of its own: nobody would have checked it, and Doughjo
+could not record the bake.
+
+If a bake is going on, that comes first, and it stays as it is. Look for something new afterwards or
+in another conversation.
 
 ## Good to know during a bake
 
@@ -51,7 +71,7 @@ done" was refused.
 
 For a whole bake without these questions, put this into the file `.claude/settings.json` in your baking
 folder before you begin. If the file exists already, add the lines to its `allow` list.
-`/doughjo:setup` offers to show it to you as well.
+The coach offers to show it to you as well when it sets up the folder.
 
 ```json
 {
@@ -96,15 +116,15 @@ file:
 
 ## Your own recipes
 
-Tell `/doughjo:plan` what you want to change. For other times or temperatures in one bake, the
-starting recipe stays as it is and only the plan differs. For other ingredients or amounts, or for a
+Say what you want to change when you plan the next bake. For other times or temperatures in one bake,
+the starting recipe stays as it is and only the plan differs. For other ingredients or amounts, or for a
 change you want to keep, the coach makes a recipe of your own. Its id starts with `my-`. A changed
 recipe is a new revision, and the old one stays.
 
 ## Catalogues
 
 A catalogue is a list that says where bundles are. One is built in. You can add others, from a Git
-repository or a file on your computer, by telling `/doughjo:catalog` the address. How to write one
+repository or a file on your computer, by telling the coach the address. How to write one
 is in [catalog-format.md](catalog-format.md).
 
 Being in a catalogue does not make a bundle trustworthy. Before installing, you see the source, for
@@ -117,7 +137,7 @@ Private repositories work if `git` in your terminal can read them. Doughjo never
 ## Language
 
 Write in your language. The coach answers in it, and it is stored when you set up the folder. To
-change it for good, tell `/doughjo:setup`. The time zone cannot be changed after the folder has been
+change it for good, tell the coach. The time zone cannot be changed after the folder has been
 set up. If you move to another one, your times are still right, but shown in the old zone. Texts of
 a bundle come in your language if the bundle has it, otherwise the coach translates from English.
 
@@ -127,9 +147,9 @@ a bundle come in your language if the bundle has it, otherwise the coach transla
   `.doughjo`: some programs skip it, and Git ignores it on purpose.
 - **Moving:** move or copy the folder, also to another computer with Doughjo. Nothing in it depends on
   its place. Added catalogues are not in it but in `~/.config/doughjo`.
-- **Taking data out:** `/doughjo:export` writes Markdown to read and JSON to process. The export of a
-  bake leaves out profile, pictures and free notes, unless you ask for them. Reviews and the profile
-  are exported whole.
+- **Taking data out:** ask for an export (`/doughjo:export`). It writes Markdown to read and JSON to
+  process. The export of a bake leaves out profile, pictures and free notes, unless you ask for them.
+  Reviews and the profile are exported whole.
 - **Without Doughjo:** all records are JSON files. In `.doughjo/runs/<date>-<number>`, `plan.json`
   is the plan and `events.jsonl` what happened, one line each. Do not change these files by hand.
 
@@ -152,12 +172,12 @@ folder of the plugin in your baking folder. Its exit status says what kind of fa
 | Exit status | What it means | What helps |
 |---|---|---|
 | 2 | the input was not accepted | the message names the reason |
-| 3 | no notes in this folder, or no such bake, plan or bundle | did you start Claude Code in your baking folder? If it is new: `/doughjo:setup` |
+| 3 | no notes in this folder, or no such bake, plan or bundle | did you start Claude Code in your baking folder? If it is new, say that you want to set it up (`/doughjo:setup`) |
 | 4 | another bake is not over, a name is taken, or something was changed in another window | finish or give up the other bake; use one window only |
-| 5 | not approved, or not possible now | `/doughjo:plan`, or tell the coach which step you are at |
+| 5 | not approved, or not possible now | plan the bake again (`/doughjo:plan`), or tell the coach which step you are at |
 | 6 | a repository could not be fetched | is there a network? Can `git ls-remote` read the address in your terminal? What is installed works without a network |
 | 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. Otherwise put back the named file from your backup |
-| 8 | you have not agreed to the source yet | `/doughjo:bundle` shows it and asks |
+| 8 | you have not agreed to the source yet | ask the coach to install the bundle (`/doughjo:bundle`): it shows the source and asks |
 | 1 | a fault in Doughjo | please report it, without personal data |
 
 - **The commands do not appear:** `claude plugin list` must show Doughjo as enabled. Then start Claude

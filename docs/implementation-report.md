@@ -19,11 +19,16 @@ baking folder and take the kitchen sheet. Nobody has baked with Doughjo yet.
 | Part | What it is |
 |---|---|
 | `core/doughjo`, `bin/doughjo` | the program: catalogues, bundles, profile, recipes, plans, runs, reviews, history, export |
-| `skills/`, `knowledge/shared/` | eleven commands and the rules for the coach |
+| `skills/`, `knowledge/shared/` | twelve skills, each also a command, and the rules for the coach |
 | `doughjo-bundles` (own repository) | the Brötchen bundle 0.1.0 and its catalogue |
 | `tests/` | unit and integration tests, two synthetic bundles, and scenarios for a live model |
 | `examples/synthetic-demo` | a synthetic bake with its records, made by a script |
 | `docs/` | architecture, bundle and catalogue format, user guide, contributing |
+
+The first release had eleven commands. The skill `start`, and that everyday language starts every skill,
+came afterwards. In 83 live conversations on 2027-01-01 every sentence about baking started the right skill,
+and no recipe was given when no bundle fitted. Two sentences that can also mean code still start a skill
+now and then, which then steps back. The [results](../tests/scenarios/results/2027-01-01.md) have the details.
 
 ## Where it differs from the brief
 
@@ -72,7 +77,8 @@ steps of the real Brötchen bundle.
 
 ## Scenarios with a live model
 
-Three sets with `sonnet`, all on 2026-12-31:
+Three sets with `sonnet` on 2026-12-31. Seven more on 2027-01-01, about everyday language and with some
+of the bakes below again, are in [their own file](../tests/scenarios/results/2027-01-01.md):
 
 | Set | Conversations | Doughjo |
 |---|---|---|

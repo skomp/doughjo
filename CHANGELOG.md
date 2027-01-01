@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Every command is now meant to start from everyday language too, in English and German. So far `setup`,
+  `catalog`, `bundle`, `plan`, `review` and `export` had to be typed. Claude decides by the sense and can
+  miss a sentence; the command always works. What needed a clear yes still does.
+- New command `start`: say what you want to bake, and Doughjo looks for a bundle that fits.
+- If none fits, Doughjo says how far it could search and offers to develop a bundle together. That
+  needs the separate plugin `doughjo-authoring`, which is now in this marketplace, too. No recipe is made
+  up instead.
+
 ## 0.1.0 (2026-12-31)
 
 First release.

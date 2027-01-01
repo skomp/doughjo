@@ -8,7 +8,7 @@ please open an issue first.
 | Path | What it is |
 |---|---|
 | `.claude-plugin/` | manifest, and a marketplace file for installing from a checkout |
-| `skills/<name>/SKILL.md` | the commands: what the coach does, in which order |
+| `skills/<name>/SKILL.md` | the skills: when each starts, and what the coach does in which order |
 | `knowledge/shared/` | how the coach speaks and acts, and how to record and to experiment |
 | `bin/doughjo` | starts the command line program |
 | `core/doughjo/` | calculations, rules, records, catalogues |
@@ -56,6 +56,15 @@ doughjo bundle validate PATH
 
 - How the coach speaks and acts is in `knowledge/shared/coaching-contract.md` and only there. A skill
   points to it.
+- A description says what the skill does, "Use when …" with a few things a person would say, in English
+  and German, and that it is only for baking with Doughjo. Each of these sentences has a word about baking
+  in it, so that it does not fit a program too. Claude decides by it alone, so no skill has
+  `disable-model-invocation`.
+- A changed description is tried in both directions in the
+  [scenarios](../tests/scenarios/README.md): sentences that must start the skill, and programming
+  sentences that must not, such as "review my code".
+- The person never has to type a command of Doughjo. A skill says "go on with" the next one, for the
+  coach to do after a yes.
 - No product knowledge. It belongs in a bundle.
 - The tests parse every command and look up every option. In skills and shared knowledge they also run
   every input, JSON in the running text included, and compare names in backticks with real answers

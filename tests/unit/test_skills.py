@@ -23,12 +23,12 @@ from doughjo.errors import EXIT_STATUS, DoughjoError
 from tests import ROOT
 from tests.unit.test_cli import run_main
 
-NAMES = ("setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history", "learn",
-         "status", "export")
-ONLY_BY_HAND = {"setup", "catalog", "bundle", "plan", "review", "export"}
+NAMES = ("start", "setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history",
+         "learn", "status", "export")
 CONTRACT = "`doughjo guide coaching-contract`"
-KNOWN_KEYS = {"description", "argument-hint", "disable-model-invocation", "user-invocable",
-              "allowed-tools"}
+ONE_COMMAND = ("**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, "
+               "`echo` or `cd`. The exit code is shown anyway.")
+KNOWN_KEYS = {"description", "argument-hint", "user-invocable", "allowed-tools"}
 # What may run without a prompt: it neither writes a record nor uses the network.
 READING = {
     "workspace show", "profile get", "calc", "catalog list", "catalog status",
@@ -39,6 +39,9 @@ READING = {
 # These write down what the person reports, and nothing else. A prompt for each is in the way.
 STEPPING = {"run advance", "run at", "run heat", "run prepare", "run note", "run reopen",
             "run changed", "run skip", "run pause", "run resume"}
+# Each needs a yes of its own, and the text says so just before it.
+ASKING = ("workspace init", "bundle install", "bundle update", "bundle select", "catalog add",
+          "catalog remove", "plan approve", "run start", "run abandon", "export")
 # What has a short command, by the type of the event.
 SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "step_skipped",
                "preparation_started", "preparation_done", "deviation_reported"}
@@ -51,6 +54,7 @@ PRODUCT_EXCEPTIONS = {"doughjo"}
 SKILLS = {name: ROOT / "skills" / name / "SKILL.md" for name in NAMES}
 RECORDING = ROOT / "knowledge/shared/measurement-and-provenance.md"
 DURING = ROOT / "knowledge/shared/during-a-bake.md"
+NO_MATCH = ROOT / "knowledge/shared/no-matching-bundle.md"
 KNOWLEDGE = sorted((ROOT / "knowledge").rglob("*.md"))
 GUIDES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs" / "user-guide.md",
           ROOT / "docs" / "contributing.md"]
@@ -279,8 +283,29 @@ def joined(text: str) -> list:
             or re.search(r"&&|;|\|", re.sub(r"'[^']*'", "", line))]
 
 
+def unasked(text: str) -> list:
+    """The commands in ``ASKING`` without a yes in the 250 characters before them, or before the
+    block they stand in, and below the same heading."""
+    fences = [(m.start(), m.end()) for m in _FENCE.finditer(text)]
+    found = []
+    for command in re.finditer(r"doughjo (%s)\b" % "|".join(ASKING), text):
+        start = next((a for a, b in fences if a < command.start() < b), command.start())
+        before = re.split(r"^#+ .*$", text[:start], flags=re.MULTILINE)[-1]
+        if not re.search(r"\byes\b", before[-250:]):
+            found.append(command[1])
+    return found
+
+
 class CheckersTest(unittest.TestCase):
     """The checks below find what they are there to find."""
+
+    def test_a_command_without_a_yes_is_found(self):
+        self.assertEqual(unasked("Ask. After a yes: `doughjo catalog add --input -`."), [])
+        self.assertEqual(unasked("Then `doughjo catalog add --input -` after a yes."), ["catalog add"])
+        self.assertEqual(unasked("A yes.\n\n## Next\n\n`doughjo export plan PLAN`"), ["export"])
+        block = "```sh\n%sdoughjo run start --at now\n```" % ("# a line\n" * 50)
+        self.assertEqual(unasked("After a yes:\n\n" + block), [])
+        self.assertEqual(unasked("Then:\n\n" + block), ["run start"])
 
     def test_a_broken_command_is_found(self):
         text = "Run\n\n   ```sh\n   doughjo run advance RUN --stp STEP\n   ```\nor `doughjo run\nstat`."
@@ -340,7 +365,7 @@ class CheckersTest(unittest.TestCase):
 
 
 class SkillsTest(unittest.TestCase):
-    def test_there_are_exactly_the_eleven_skills(self):
+    def test_there_are_exactly_these_skills(self):
         self.assertEqual({path.name for path in (ROOT / "skills").iterdir()}, set(NAMES))
 
     def test_frontmatter(self):
@@ -348,9 +373,82 @@ class SkillsTest(unittest.TestCase):
             with self.subTest(name):
                 head = frontmatter(path.read_text("utf-8"))
                 self.assertLessEqual(set(head), KNOWN_KEYS)
-                self.assertTrue(0 < len(head["description"]) <= 400)
-                self.assertEqual(head.get("disable-model-invocation"),
-                                 "true" if name in ONLY_BY_HAND else None)
+                self.assertNotIn("disable-model-invocation", head)
+
+    def test_every_description_says_when(self):
+        """Everyday language starts a skill, and the description is all that Claude sees of it."""
+        for name, path in SKILLS.items():
+            with self.subTest(name):
+                description = frontmatter(path.read_text("utf-8"))["description"]
+                self.assertIn("Use when", description)
+                self.assertIn("Doughjo", description)
+                self.assertLessEqual(len(description), 400)
+
+    def test_the_sentences_in_a_description_are_about_baking(self):
+        """One that a programmer could say as well would start the skill in a program's folder."""
+        baking = re.compile(r"\bbak(e|ing)|\bback[a-z-]|gebäck|gebacken|küche|knusprig|\bbowl", re.IGNORECASE)
+        for name, path in SKILLS.items():
+            description = frontmatter(path.read_text("utf-8"))["description"]
+            sentences = re.findall(r'"([^"]+)"', description)
+            self.assertGreater(len(sentences), 1, name)
+            for sentence in sentences:
+                with self.subTest(name, sentence=sentence):
+                    self.assertRegex(sentence, baking)
+
+    def test_a_sentence_that_could_mean_a_program_starts_nothing(self):
+        """In live conversations, "What did I change last time?" in a program's folder did."""
+        for name in ("bundle", "plan", "review", "history", "status", "export"):
+            with self.subTest(name):
+                description = frontmatter(SKILLS[name].read_text("utf-8"))["description"]
+                self.assertIn("Use when the person speaks of baking and ", description)
+                self.assertIn("could as well mean code, files or a project", description)
+
+    def test_what_needs_a_yes_asks_for_it_just_before(self):
+        seen = set()
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            text = path.read_text("utf-8")
+            seen |= {name for name in ASKING if f"doughjo {name}" in text}
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(unasked(text), [])
+        self.assertEqual(seen, set(ASKING))
+
+    def test_no_recipe_is_given_instead_of_a_bundle(self):
+        ban = " ".join(section(NO_MATCH, "No recipe instead").split())
+        self.assertIn("**Give no recipe, no amount, no temperature and no procedure for the wish:**", ban)
+        self.assertIn("without the plugin", ban)
+        self.assertIn("Only a clear yes to developing one is a yes", section(NO_MATCH, "Offer, and wait"))
+        self.assertIn("Give no recipe and no procedure", SKILLS["start"].read_text("utf-8"))
+
+    def test_the_contract_names_all_that_needs_a_yes(self):
+        rule = section(ROOT / "knowledge/shared/coaching-contract.md", "Yes means yes")
+        rule = " ".join(rule.split("\n- ")[1].split())
+        for word in ("folder", "source", "catalogue", "plan", "start", "giving up", "export"):
+            with self.subTest(word):
+                self.assertIn(word, rule)
+        self.assertIn("clear yes", rule)
+
+    def test_no_match_is_said_in_one_place(self):
+        for name, path in SKILLS.items():
+            text = " ".join(path.read_text("utf-8").split())
+            with self.subTest(name):
+                self.assertNotIn("not supported yet", text)
+                if name in ("start", "setup", "catalog"):
+                    self.assertIn("`doughjo guide no-matching-bundle`", text)
+
+    def test_the_guide_for_no_match_covers_every_status(self):
+        text = NO_MATCH.read_text("utf-8")
+        self.assertLessEqual({"fresh", "stale", "unavailable", "invalid", "auth_failed",
+                              "warnings"}, names_in(text))
+        self.assertIn("doughjo-authoring:create", text)
+
+    def test_looking_for_a_product_writes_nothing(self):
+        """``start`` works without a workspace and makes none."""
+        for path in (SKILLS["start"], NO_MATCH):
+            for command in commands(path.read_text("utf-8")):
+                with self.subTest(path.relative_to(ROOT), command=command):
+                    self.assertTrue(any(
+                        command.removeprefix("doughjo ").startswith(reading)
+                        for reading in READING | {"catalog discover", "catalog refresh"}))
 
     def test_what_runs_without_a_prompt(self):
         for name, path in SKILLS.items():
@@ -370,6 +468,8 @@ class SkillsTest(unittest.TestCase):
                              if line and not line.startswith("#"))
                 self.assertIn("First read", first)
                 self.assertIn(CONTRACT, first)
+                opening = " ".join(body.split("\n\n")[1].split())
+                self.assertIn(ONE_COMMAND, opening)  # the first call comes before the contract
                 for label in ("**Do now:**", "**Check-in:**", "**Jetzt tun**"):
                     self.assertNotIn(label, body)
 
@@ -446,11 +546,13 @@ class ReferencesTest(unittest.TestCase):
                     if heading:
                         self.assertIn(heading, anchors(target.read_text("utf-8")))
 
-    def test_the_marketplace_file_names_this_plugin(self):
+    def test_the_marketplace_file_names_both_plugins(self):
         market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
         plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text("utf-8"))
         self.assertEqual([(p["name"], p["source"]) for p in market["plugins"]],
-                         [(plugin["name"], "./")])
+                         [(plugin["name"], "./"),
+                          ("doughjo-authoring",
+                           {"source": "github", "repo": "skomp/doughjo-authoring"})])
         for path in (ROOT / "README.md", ROOT / "docs/user-guide.md"):
             self.assertIn(f"{plugin['name']}@{market['name']}", path.read_text("utf-8"))
 
@@ -859,6 +961,19 @@ class InputsTest(unittest.TestCase):
             "bundle read --plan", "profile get", message.split("\n")[0],
             "export plan", "run start")]
         self.assertEqual(order, sorted(order))
+
+    def test_a_bundle_that_no_catalogue_lists_any_more_is_found(self):
+        """``catalog discover`` does not show it, so the wish has to be compared with both."""
+        with self.fresh():
+            listed = [b["id"] for b in self.type("doughjo catalog discover")["bundles"]]
+            here = [b["bundle"]["id"] for b in self.type("doughjo bundle list")["bundles"]]
+        self.assertNotIn("boil-and-bake", listed)
+        self.assertIn("boil-and-bake", here)
+        for path in (SKILLS["start"], NO_MATCH):
+            with self.subTest(path.relative_to(ROOT)):
+                shown = commands(path.read_text("utf-8"))
+                self.assertLess(shown.index("doughjo bundle list"),
+                                shown.index("doughjo catalog discover"))
 
     def test_a_weight_told_in_a_review_is_found_by_the_comparison(self):
         shown = next(c for c in commands(SKILLS["review"].read_text("utf-8")) if " note " in c)

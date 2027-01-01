@@ -14,11 +14,16 @@ Where the two differ, the differences are listed in **Divergences from the brief
 | JSON files and a JSONL journal, not SQLite | Records stay readable and recoverable without the tool |
 | POSIX only in the first release (`fcntl` locks) | One locking implementation; Windows is a known gap |
 | Fetched repositories are read with `git ls-tree` and `git cat-file`, never checked out | No hooks, filters, submodules or symlinks can take effect |
+| Every skill starts from everyday language as well as by its command; only its description decides | Maintainer, 2026-12-31. No text is loaded at the start of a session, so that programming sessions stay free of it |
+| `start` is the way in for a wish; what to do when no bundle fits is in the guide `no-matching-bundle` only | One place for the rule, used by `start`, `setup`, `catalog` and the guide for installing |
+| Developing a bundle belongs to a separate plugin, `doughjo-authoring`. The runner hands over the wish and the language to its skill `doughjo-authoring:create`, if that is there | People who only bake carry nothing extra. That one plugin's skill can call another's was seen in Claude Code 2.1.358 and is not documented |
 | MIT licence | The maintainer wanted a permissive one; the belay repositories use it too |
 
 ## Layers
 
 1. **Host adapter**: `.claude-plugin/`, `skills/`, `bin/doughjo`. Dialogue only.
+   The skills are `start`, `setup`, `catalog`, `bundle`, `plan`, `bake`, `resume`, `status`, `review`,
+   `history`, `learn` and `export`.
 2. **Core**: `core/doughjo/`. Calculations, legality, revisions, persistence, catalogues.
    No product vocabulary: an operation or measurement name is an identifier from a bundle.
 3. **Bundle**: declarative files in another repository, copied into the workspace on install.

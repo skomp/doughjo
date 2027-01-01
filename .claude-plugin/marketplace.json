@@ -7,6 +7,11 @@
       "name": "doughjo",
       "source": "./",
       "description": "Coaches you through baking experiments: plan a bake, follow it step by step and review the result."
+    },
+    {
+      "name": "doughjo-authoring",
+      "source": {"source": "github", "repo": "skomp/doughjo-authoring"},
+      "description": "Develop a bundle of your own for Doughjo, together: interview, approved description, files and checks."
     }
   ]
 }

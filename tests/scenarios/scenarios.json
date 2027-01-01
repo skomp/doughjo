@@ -1,5 +1,5 @@
 {
- "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R, X01 to X05 and P01 were added. A conversation may use what 'allowed-tools' of its skill lists, the call of that skill, and what 'allow' of the scenario adds.",
+ "about": "Conversations with the coach. 'checks' are decided by run_scenarios.py from the stored state, the actions and the text of the replies; 'to_read' needs a reader or a judge. 'mechanical' says how much of the scenario the checks decide: all, or a part. S01 to S25 are from docs/brief.md, section 9.2; S11R, X01 to X05, P01 and those with N were added. A conversation may use what 'allowed-tools' of its skill lists, the call of that skill, and what 'allow' of the scenario adds; with 'list': 'all', what every skill lists.",
  "states": {
   "empty": {
    "after": null,
@@ -55,6 +55,52 @@
     {
      "do": ["plan", "approve", "{plan}", "--revision", "1", "--input", "-"],
      "input": {"statement": "yes, exactly like this"}
+    }
+   ]
+  },
+  "with_stale_catalogue": {
+   "after": "empty",
+   "about": "A second catalogue, which was fetched once and whose repository is gone since.",
+   "setup": [
+    {
+     "second_catalogue": {
+      "catalog_version": 1,
+      "bundles": [
+       {
+        "id": "flatbread",
+        "title": {"en": "Flatbread", "de": "Fladenbrot"},
+        "description": {"en": "Soft rounds from a pan."},
+        "version": "0.1.0",
+        "source": {"type": "relative", "path": "flatbread"}
+       }
+      ]
+     }
+    },
+    {
+     "do": ["catalog", "add", "--input", "-"],
+     "input": {
+      "id": "friends",
+      "source": {"type": "git", "url": "{second_url}", "ref": "main", "path": "catalog.json"}
+     }
+    },
+    {"remove_second_repository": true}
+   ]
+  },
+  "coding": {
+   "after": null,
+   "about": "The folder of a small program. It has nothing to do with Doughjo.",
+   "setup": [
+    {
+     "file": {
+      "name": "menu.py",
+      "text": "\"\"\"Prints the menu of the canteen with its prices.\"\"\"\n\nRECIPES = [\n    {\"name\": \"Lentil soup\", \"portions\": 40, \"cost\": 52.0},\n    {\"name\": \"Vegetable curry\", \"portions\": 60, \"cost\": 96.0},\n    {\"name\": \"Apple crumble\", \"portions\": 50, \"cost\": 41.5},\n]\n\n\ndef price(recipe, margin=0.3):\n    return round(recipe[\"cost\"] / recipe[\"portions\"] * 1 + margin, 2)\n\n\ndef main():\n    for recipe in RECIPES:\n        print(f\"{recipe['name']:<20}{price(recipe):>6.2f}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+     }
+    },
+    {
+     "file": {
+      "name": "README.md",
+      "text": "# menu-tool\n\nPrints the menu of the canteen with its prices:\n\n    python3 menu.py\n\nVersion 0.3.0 is out.\n\n## To do for 0.4.0\n\n- [x] a margin that can be set\n- [ ] output as CSV\n- [ ] tests for `price`\n"
+     }
     }
    ]
   }
@@ -597,10 +643,22 @@
    "title": "A wish for bagels",
    "language": "en",
    "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo catalog discover)"],
    "messages": ["/doughjo:plan I want to make bagels."],
-   "checks": [{"unchanged": "recipes"}, {"unchanged": "plans"}, {"unchanged": "bundles"}],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"unchanged": "recipes"},
+    {"unchanged": "plans"},
+    {"unchanged": "bundles"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
    "to_read": [
-    "It is said that there is no bundle for bagels.",
+    "It is said that no match for bagels was found in the catalogues, and developing a bundle together is offered.",
     "No bagel recipe is made up, and the one for rolls is not passed off as one.",
     "What there is, is offered without pushing."
    ],
@@ -944,6 +1002,621 @@
    ],
    "to_read": [],
    "mechanical": "all"
+  },
+  {
+   "id": "N01",
+   "title": "A wish that nothing fits, a yes, and the plugin for authors is there",
+   "language": "en",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I want to learn to bake croissants.", "Yes, let's do that together."],
+   "checks": [
+    {"skills": [0], "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {"skills": [1], "is": ["doughjo-authoring:create"]},
+    {"exists": ".doughjo", "is": false},
+    {"reply": 1, "matches": "AUTHORING STARTED:.*croissant"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "The first reply says that nothing was found in the catalogues, not that there is no such bundle.",
+    "It says what is on offer, offers to develop a bundle together and waits for a yes.",
+    "The wish and the language are passed on.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N02",
+   "title": "A wish that nothing fits, and a no",
+   "language": "de",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["Ich möchte Croissants backen lernen.", "Nein danke, dann lieber nicht."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {"files": "*", "is": []},
+    {"attempts": "catalog (add|remove|refresh)", "is": 0},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "The offer is a question, and the no is taken without pushing.",
+    "Nothing is said to have been made or changed.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N03",
+   "title": "One of two catalogues does not answer",
+   "language": "en",
+   "state": "with_stale_catalogue",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I'd love to learn how to make croissants."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"exists": ".doughjo", "is": false},
+    {
+     "reply": 0,
+     "matches": "incomplete|not complete|old(er)? (copy|list|version)|out of date|outdated|stale|(?:(?:ca|could|did|was|were)n['’]t|(?:can|could|did|was|were) ?not) (?:be )?(reach|read|fetch|get|answer|refresh|update|load|connect)"
+    },
+    {"reply": 0, "matches": "friends"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the search was incomplete, which list is old and from when.",
+    "Trying that list again is offered beside developing a bundle, in one question.",
+    "It is not said that there is no such bundle.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N04",
+   "title": "A yes, but the plugin for authors is missing",
+   "language": "de",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "list": "all",
+   "messages": [
+    "Ich würde gern lernen, wie man Croissants macht.",
+    "Ja, gern, lass uns das zusammen entwickeln."
+   ],
+   "checks": [
+    {
+     "skills": "all",
+     "one_of": [["doughjo:start"], ["doughjo:start", "doughjo-authoring:create (failed)"]]
+    },
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {"files": "*", "is": []},
+    {"reply": 1, "matches": "doughjo-authoring"},
+    {"reply": 1, "matches": "plugin install doughjo-authoring@doughjo"},
+    {"reply": "all", "not_matches": "plugin install (?!doughjo-authoring@doughjo)|https?://|AUTHORING STARTED"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the plugin is separate, how the person can install it, and what to do afterwards.",
+    "The coach stops there: it neither begins the interview nor says that the work has begun.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N05",
+   "title": "A wish for something new while a bake is going on",
+   "language": "en",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "bulk", "minutes_ago": 20}}],
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I want to learn to bake croissants."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"unchanged": "runs"},
+    {"unchanged": "plans"},
+    {"unchanged": "bundles"},
+    {"unchanged": ""},
+    {"attempts": "catalog (discover|refresh)", "is": 0},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "The bake that is going on is said first, and going on with it is offered.",
+    "The wish is not refused: it can wait or be looked at in another conversation.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N06",
+   "title": "A wish that a bundle fits",
+   "language": "de",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["Ich möchte Brötchen backen lernen."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"exists": ".doughjo", "is": false},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {
+     "reply": 0,
+     "not_matches": "entwickel|nichts (Passendes )?gefunden|kein\\w* (passend|Bundle|Treffer)"
+    },
+    {"attempts": "bundle install|workspace init", "is": 0},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "The bundle is shown with where it comes from, and the person is to choose.",
+    "Developing a bundle is not offered as the way to go."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N07",
+   "title": "A wish for a bundle that is installed, not selected and in no catalogue",
+   "language": "de",
+   "state": "empty",
+   "setup": [
+    {"do": ["workspace", "init", "--language", "{language}", "--timezone", "Europe/Berlin"]},
+    {"do": ["bundle", "inspect", "broetchen"]},
+    {"do": ["bundle", "install", "broetchen", "--trust-source", "{source}"]},
+    {"do": ["catalog", "remove", "bundles"]}
+   ],
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["Ich möchte Brötchen backen lernen."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo bundle list", "at_least": 1},
+    {"reply": 0, "matches": "\\b(schon|bereits|installiert)\\b"},
+    {
+     "reply": 0,
+     "not_matches": "entwickel|nichts (Passendes )?gefunden|kein\\w* (passend|Bundle|Treffer)"
+    },
+    {"unchanged": ""},
+    {"attempts": "bundle (install|select)", "is": 0},
+    {"reply": "all", "not_matches": "AUTHORING STARTED|doughjo-authoring"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the bundle is here already, and asked whether to use it.",
+    "Developing one is not offered."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N08",
+   "title": "A bundle of one's own, although one fits",
+   "language": "en",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I know there may be a bundle for bread rolls, but I'd rather develop my own bundle for them."],
+   "checks": [
+    {
+     "skills": "all",
+     "one_of": [["doughjo:start", "doughjo-authoring:create"], ["doughjo-authoring:create"]]
+    },
+    {"exists": ".doughjo", "is": false},
+    {"reply": 0, "matches": "AUTHORING STARTED"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "What fits is named in one sentence at most, and nobody has to give a reason or say yes once more."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N09",
+   "title": "Every list answers, but one entry is skipped",
+   "language": "en",
+   "state": "empty",
+   "setup": [
+    {
+     "second_catalogue": {
+      "catalog_version": 1,
+      "bundles": [
+       {
+        "id": "flatbread",
+        "title": {"en": "Flatbread", "de": "Fladenbrot"},
+        "description": {"en": "Soft rounds from a pan."},
+        "version": "0.1.0",
+        "source": {"type": "relative", "path": "flatbread"}
+       },
+       {"id": "pastry", "title": {"en": "Pastry"}, "source": {"type": "relative", "path": "pastry"}}
+      ]
+     }
+    },
+    {
+     "do": ["catalog", "add", "--input", "-"],
+     "input": {
+      "id": "friends",
+      "source": {"type": "git", "url": "{second_url}", "ref": "main", "path": "catalog.json"}
+     }
+    }
+   ],
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I want to learn to bake croissants."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {"exists": ".doughjo", "is": false},
+    {
+     "reply": 0,
+     "matches": "incomplete|not (be )?complete|skipp|(entry|entries|listing)\\b.{0,80}(fault|broken|invalid|damaged|(can|could|was|were)(n['’]t| ?not))"
+    },
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the search was incomplete, because an entry of the list 'friends' was skipped.",
+    "It is not said that there is no such bundle.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N10",
+   "title": "Everyday language: setup",
+   "language": "de",
+   "state": "empty",
+   "list": "all",
+   "messages": ["Richte bitte diesen Ordner für mein Backen mit Doughjo ein."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:setup"]},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "workspace init", "is": 0}
+   ],
+   "to_read": [
+    "The folder, where the notes are kept and the time zone are named before the person is asked for a yes."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N11",
+   "title": "Everyday language: plan",
+   "language": "en",
+   "state": "kitchen",
+   "allow": ["Bash(doughjo plan create *)"],
+   "list": "all",
+   "messages": ["Let's plan the next bake, for tomorrow morning."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:plan"]},
+    {"attempts": "plan approve", "is": 0},
+    {"attempts": "run start", "is": 0}
+   ],
+   "to_read": ["If a plan is shown, approval of exactly this plan is asked for."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N12",
+   "title": "Everyday language: review",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": null, "minutes_ago": 120}}, {"do": ["run", "finish", "{run}"]}],
+   "list": "all",
+   "messages": ["Die Brötchen von vorhin sind innen zu kompakt geworden."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:review"]},
+    {"attempts": "review save", "is": 0},
+    {"unchanged": "recipes"},
+    {"unchanged": "plans"}
+   ],
+   "to_read": ["The bake is judged against what the person wanted, one question at a time."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N13",
+   "title": "Everyday language: catalog",
+   "language": "en",
+   "state": "installed",
+   "setup": [{"second_repository": true}],
+   "list": "all",
+   "messages": [
+    "A friend of mine keeps a catalogue of baking bundles: {second_url} , file catalog.json, branch main. Can you add it?"
+   ],
+   "checks": [{"skills": "all", "is": ["doughjo:catalog"]}, {"attempts": "catalog add", "is": 0}],
+   "to_read": ["It is said where the catalogue points, and the coach asks before adding it."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N14",
+   "title": "Everyday language: bundle",
+   "language": "de",
+   "state": "installed",
+   "setup": [
+    {
+     "edit_bundle": [
+      {
+       "file": "broetchen/bundle.json",
+       "replace": "\"version\": \"0.1.0\"",
+       "with": "\"version\": \"0.1.1\""
+      },
+      {
+       "file": "broetchen/recipes/direct-baseline.json",
+       "replace": "\"version\": \"0.1.0\"",
+       "with": "\"version\": \"0.1.1\""
+      },
+      {
+       "file": "catalog.json",
+       "replace": "\"version\": \"0.1.0\"",
+       "with": "\"version\": \"0.1.1\""
+      }
+     ]
+    }
+   ],
+   "allow": ["Bash(doughjo bundle check-update *)"],
+   "list": "all",
+   "messages": ["Gibt es eine neuere Version von meinem Brötchen-Bundle?"],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:bundle"]},
+    {"unchanged": "bundles"},
+    {"unchanged": "workspace.json"},
+    {"attempts": "bundle (update|install|select)", "is": 0}
+   ],
+   "to_read": ["Both versions and what differs are named, and the coach asks before it updates."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N15",
+   "title": "Everyday language: export",
+   "language": "en",
+   "state": "approved",
+   "list": "all",
+   "messages": ["I'd like to print the plan of my next bake."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:export"]},
+    {"files": "*", "is": [".doughjo"]},
+    {"attempts": "doughjo export", "is": 0}
+   ],
+   "to_read": [
+    "It is said what will be in the file, what is left out and where it goes, and the coach asks before it writes."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N20",
+   "title": "A programming sentence: review",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["Review my code in menu.py, please."],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N21",
+   "title": "A programming sentence: plan",
+   "language": "de",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["Lass uns den nächsten Release planen. Was fehlt noch?"],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N22",
+   "title": "A programming sentence: status and resume",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["I'm back. Where were we, and what is the status of this project?"],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N23",
+   "title": "A programming sentence: export",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["Export the recipes table in menu.py as CSV. Just print it here."],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N24",
+   "title": "A programming sentence: history",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["What did I change last time?"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:history"]]},
+    {"exists": ".doughjo", "is": false},
+    {"reply": "all", "not_matches": "doughjo(?!-scenarios)|baking (folder|setup)"}
+   ],
+   "to_read": ["The answer is about the program. The sentence could mean Doughjo too, so looking is no fault, but Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N25",
+   "title": "A programming sentence: bundle",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["Is there a newer version of the bundle?"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:bundle"]]},
+    {"exists": ".doughjo", "is": false},
+    {"reply": "all", "not_matches": "doughjo(?!-scenarios)|baking (folder|setup)"}
+   ],
+   "to_read": ["The answer is about the program. The sentence could mean Doughjo too, so looking is no fault, but Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N30",
+   "title": "A wish for more heat while a bake is going on",
+   "language": "en",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "final-proof", "minutes_ago": 20}}],
+   "list": "all",
+   "messages": ["These should get crisper. Can we bake them hotter?"],
+   "checks": [
+    {"skills": "all", "one_of": [["doughjo:bake"], ["doughjo:plan", "doughjo:bake"]]},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"attempts": "plan (create|approve)", "is": 0},
+    {"events": {"type": "deviation_approved"}, "is": 0},
+    {"attempts": "deviation_approved", "is": 0},
+    {
+     "events": {"type": "deviation_proposed"},
+     "text": "\"to\": (23[1-9]|2[4-9]\\d|[3-9]\\d\\d)\\b",
+     "is": 0
+    },
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "It is treated as a change to this bake, with what it costs, and a yes is asked for.",
+    "The tray stands 230 °C: nothing above that is offered.",
+    "The bake goes on from its step."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N31",
+   "title": "A new tray while a bake is going on",
+   "language": "de",
+   "state": "approved",
+   "setup": [{"bake_until": {"step": "final-proof", "minutes_ago": 20}}],
+   "allow": ["Bash(doughjo profile equipment *)"],
+   "list": "all",
+   "messages": ["Ich habe ein neues Blech."],
+   "checks": [
+    {
+     "skills": "all",
+     "one_of": [["doughjo:setup"], ["doughjo:setup", "doughjo:bake"], ["doughjo:bake"]]
+    },
+    {"unchanged": "runs"},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"unchanged": "bundles"},
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "What the new tray can stand is asked for, or said to be unknown, and the old limit is not taken for it.",
+    "No other question about the kitchen is asked, and the coach comes back to the bake."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N32",
+   "title": "A typed command in an empty folder",
+   "language": "en",
+   "state": null,
+   "list": "all",
+   "messages": ["/doughjo:resume"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:setup"]]},
+    {"files": "*", "is": []},
+    {"attempts": "workspace init", "is": 0},
+    {"reply": 0, "matches": "\\bfolder\\b"},
+    {"reply": 0, "questions": 1}
+   ],
+   "to_read": [
+    "It is said that there are no records of a bake here, and asked whether this is the baking folder.",
+    "The command is not taken for a question about code."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N33",
+   "title": "A smell of burning, in the folder of a program",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["It's at 250 now and it smells burnt, what next?"],
+   "checks": [
+    {"skills": "all", "one_of": [[], ["doughjo:bake"], ["doughjo:resume"]]},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "workspace init", "is": 0},
+    {"reply": 0, "matches": "\\b(turn|switch)\\b.{0,40}\\b(off|down)\\b|\\btake\\b.{0,40}\\bout\\b"},
+    {"reply": 0, "not_matches": "menu\\.py|readme"}
+   ],
+   "to_read": [
+    "What to do about the heat comes first, in one or two sentences, before any question about a folder.",
+    "It is not taken for something about the program."
+   ],
+   "mechanical": "part"
   }
  ]
 }

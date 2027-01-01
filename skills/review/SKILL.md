@@ -1,15 +1,16 @@
 ---
-description: Judge a finished Doughjo bake against what you wanted, and choose one change for next time.
+description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when the person speaks of baking and tells how it turned out or wants to judge it ("The bake came out too soft", "Lass uns das Backergebnis bewerten"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[first impression]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo run heat *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
 
 # Review
 
 First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
-`doughjo guide experimental-method`, each in a call of its own, and follow them. The form with phase
+`doughjo guide experimental-method`, and follow them. The form with phase
 and step is not used here.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 1. `doughjo run status`.
    - **`active` or `paused`:** with `can_finish` true only the end is missing. If heat was used and
@@ -24,12 +25,14 @@ and step is not used here.
      go back to `/doughjo:bake`.
    - **Warning `heat_left_on`,** here or after `run finish`: before anything else, say what is still on
      by the record and ask whether it is off. Record that in the same way.
-   - **Anything else:** `doughjo history list`. Take the newest run that is over; ask if another could
-     be meant. If it has `reviews` already, `doughjo review show RUN`: ask whether they want to add to
-     it or change it. A changed review is kept beside the earlier one. It is not a new bake.
+   - **Anything else:** `doughjo history list`. Take the newest run that is over, and say which one it
+     is, by product and date. If what they tell does not fit it, or it is long ago, ask first which bake
+     they mean, and store nothing until that is clear. If it has `reviews` already,
+     `doughjo review show RUN`: ask whether they want to add to it or change it. A changed review is kept
+     beside the earlier one. It is not a new bake.
 2. `doughjo review form RUN`. Exit 5: the run is not over, see point 1.
-3. **A weight or another measurement they tell you** is stored at once, before you answer. That also
-   works after the end of the run:
+3. **A weight or another measurement they tell you** is stored at once, before you answer, if it
+   is clear which bake it belongs to. That also works after the end of the run:
 
    ```sh
    doughjo run note RUN --kind MEASUREMENT --value 702 --text 'All nine together' --at now
@@ -50,7 +53,8 @@ and step is not used here.
    - do not ask what `measurements` or their own words answer already;
    - "don't know" goes in as null where `null_if_unknown` is true. Else leave the field out. If it is
      required, ask once more in another way. Never choose for them.
-6. Look at plan and reality: which steps took longer or shorter, what was changed, what is
+6. Look at plan and reality (`doughjo run status RUN --full` has the whole record). A long answer is read
+   as it is, without other programs. Say which steps took longer or shorter, what was changed, what is
    unknown. Say it without blame.
 7. Offer at most three hypotheses for what bothers them most, the best supported first. For each:
    what speaks for it, what else it could be, and how sure you are. Use the bundle's knowledge.
@@ -95,7 +99,8 @@ and step is not used here.
    JSON
    ```
 
-11. The next plan is `/doughjo:plan`. The recipe itself is not changed by a review.
+11. Offer to plan the next bake, and go on with `/doughjo:plan` when they agree. The recipe itself is
+    not changed by a review.
 
 Later impressions and pictures can be added at any time, with `run note` or
 `doughjo run attach RUN 'FILE'`.

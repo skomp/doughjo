@@ -1,20 +1,23 @@
 ---
-description: Plan the next bake with Doughjo, check it against the kitchen and have it approved.
+description: Plan the next bake with Doughjo and have it approved. Use when the person speaks of baking and wants to plan the next bake, or to change a recipe or plan for next time ("Let's plan the bake for tomorrow", "Beim nächsten Mal knuspriger"). Not for a change to a bake that is going on. Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[what you want to bake or change]"
-disable-model-invocation: true
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo recipe list), Bash(doughjo recipe get *), Bash(doughjo recipe validate *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo plan validate *), Bash(doughjo history list), Bash(doughjo review show *), Bash(doughjo findings list), Bash(doughjo calc *)
 ---
 
 # Plan
 
-First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, each in a call of
-its own, and follow them.
+First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, and follow them.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 ## Prepare
 
-1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: `/doughjo:setup` comes first.
-   `doughjo run status`: if a run is `active` or `paused`, say so. A new plan can be written, but
-   not started before that run is over.
+1. `doughjo workspace show`. Exit 3 or `selected_bundle` null: go on with `/doughjo:setup` first.
+   If they wish for a product that the selected bundle is not for, go on with `/doughjo:start` instead.
+   `doughjo run status`: if a run is `active` or `paused` and the wish could be meant for this bake, go on
+   with `/doughjo:bake`. There it is a change to agree on, not a new plan. Only if they clearly mean a
+   later bake, go on here: say that it cannot start before this one is over, and end with the open
+   check-in.
 2. Read the bundle's instructions, all that concerns the time before the plan.
    `doughjo profile get` and `doughjo recipe list`.
 3. If there were bakes before: `doughjo history list`, and `doughjo review show RUN` for the last one.
@@ -141,6 +144,7 @@ So that someone can judge it without knowing the recipe. Keep this order:
    ```
 
    Never guess how much is left. Changes agreed later are not on the sheet.
-6. Then: `/doughjo:bake` starts it, now or another day. Say what to buy or lay out before.
+6. Say what to buy or lay out before, and that the bake can start now or another day: they only have to
+   say so. When they want to start, go on with `/doughjo:bake`.
 
 Never approve on the person's behalf, start a run here, or present a plan as proven.

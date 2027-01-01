@@ -1,13 +1,14 @@
 ---
-description: List or compare past Doughjo bakes. Use when the person asks what was different between their bakes or what they have learned so far.
+description: List or compare past Doughjo bakes. Use when the person speaks of baking and asks what they have baked, what was different between their bakes or what they have learned so far ("What did I change since my last bake?", "Was habe ich schon gebacken?"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[which bakes]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo history list), Bash(doughjo history compare *), Bash(doughjo review show *), Bash(doughjo findings list)
 ---
 
 # History
 
-First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, each in a call of
-its own, and follow them. This only reads.
+First read `doughjo guide coaching-contract` and `doughjo guide experimental-method`, and follow them. This only reads.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 **What have I baked?** `doughjo history list`: date, what it was, finished or given up, reviewed or not.
 Name a bake by its date, not by its id. A run under `damaged` cannot be read: say so.

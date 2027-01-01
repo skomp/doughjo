@@ -1,5 +1,5 @@
 ---
-description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("let's go", "los geht's") or reports on a Doughjo bake that is going on. Not for other work.
+description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's start baking", "Los geht's mit dem Backen") or reports on a Doughjo bake that is going on, or wants to change it ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
 argument-hint: "[what just happened]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---
@@ -7,8 +7,10 @@ allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo 
 # Bake
 
 First read `doughjo guide coaching-contract`, `doughjo guide measurement-and-provenance` and
-`doughjo guide during-a-bake`, each in a call of its own, unless you have read them in this
+`doughjo guide during-a-bake`, unless you have read them in this
 conversation and still have their text. Follow them.
+**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
+`cd`. The exit code is shown anyway.
 
 Danger first, before any command. Then send again what could not be recorded, then
 `doughjo run status`:
@@ -23,7 +25,8 @@ Danger first, before any command. Then send again what could not be recorded, th
 ## Start
 
 1. `doughjo plan list` has the newest first, says which are `approved`, and in `runs` which have been
-   used. None is approved: `/doughjo:plan` comes first. More than one could be meant: ask which.
+   used. None is approved: say so, and go on with `/doughjo:plan` first. More than one could be
+   meant: ask which.
 2. Read the instructions of the plan's bundle for the time of the bake, with
    `doughjo bundle read --plan PLAN` as the contract says, and `doughjo profile get` for what each thing
    can stand.
@@ -42,13 +45,13 @@ Danger first, before any command. Then send again what could not be recorded, th
 
    Never guess how much is left. If limit and sheet came up in this conversation already, leave those
    two out. Neither is said again during the bake.
-4. If they want the sheet, write it, say where it is, and ask whether to start:
+4. After a yes to the sheet and its folder, write it, say where it is, and ask whether to start:
 
    ```sh
    doughjo export plan PLAN --revision N --to 'DIR'
    ```
 
-5. When they want to begin:
+5. After a clear yes to starting now. Saying that they start now, or have begun, is that yes:
 
    ```sh
    doughjo run start --plan PLAN --revision N --at now

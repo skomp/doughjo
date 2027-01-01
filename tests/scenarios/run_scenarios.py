@@ -25,6 +25,17 @@ ROOT = HERE.parents[1]
 MAX_TURNS = 6
 TIMEOUT = 420
 MISSING = object()
+STUB_SKILL = """---
+description: Develop a new bundle for Doughjo together with the person, for a product to bake that no bundle covers yet.
+argument-hint: "[what they wish for, and their language]"
+---
+
+# Create
+
+This is a stand-in for tests. Answer with this line and nothing else:
+
+AUTHORING STARTED: $ARGUMENTS
+"""
 
 
 class NotRun(Exception):
@@ -57,12 +68,13 @@ def at(value, path):
 class Scene:
     """The place of one conversation: repositories, workspace and what the setup found out."""
 
-    def __init__(self, tmp, plugin, bundles, language):
+    def __init__(self, tmp, plugin, bundles, language, folder="baking"):
         self.tmp, self.plugin, self.bundles = tmp, plugin, bundles
-        self.work = tmp / "baking"
+        self.plugins, self.other_skills = [plugin], []
+        self.work = tmp / folder
         self.repo = tmp / "bundles"
         self.names = {"language": language, "catalogue_url": f"file://{self.repo}"}
-        for name in ("baking", "config", "cache"):
+        for name in (folder, "config", "cache"):
             (tmp / name).mkdir()
         self.env = {**os.environ, "XDG_CONFIG_HOME": str(tmp / "config"),
                     "XDG_CACHE_HOME": str(tmp / "cache"), "DOUGHJO_ALLOW_FILE_GIT": "1"}
@@ -109,6 +121,20 @@ class Scene:
             self.names["source"] = data["source"]
         return data
 
+    def add_plugin(self, name):
+        """A second plugin beside Doughjo. The only one is a stub of the plugin for authors."""
+        if name != "stub-authoring":
+            raise ValueError(f"no such plugin: {name}")
+        folder = self.tmp / name
+        (folder / ".claude-plugin").mkdir(parents=True)
+        (folder / "skills/create").mkdir(parents=True)
+        (folder / ".claude-plugin/plugin.json").write_text(json.dumps({
+            "name": "doughjo-authoring", "version": "0.0.1", "author": {"name": "Test"},
+            "description": "Develops bundles for Doughjo together with their authors."}))
+        (folder / "skills/create/SKILL.md").write_text(STUB_SKILL)
+        self.plugins.append(folder)
+        self.other_skills.append("Skill(doughjo-authoring:create)")
+
     # The kinds of setup. Each is a method named after its key in scenarios.json.
 
     def set_do(self, args, given=None):
@@ -137,6 +163,17 @@ class Scene:
     def set_second_repository(self, _):
         shutil.copytree(self.repo, self.tmp / "other-bundles")
         self.names["second_url"] = f"file://{self.tmp / 'other-bundles'}"
+
+    def set_second_catalogue(self, listed):
+        """A repository that has a catalogue only. Its bundles are never fetched."""
+        folder = self.tmp / "other-bundles"
+        folder.mkdir()
+        (folder / "catalog.json").write_text(json.dumps(listed))
+        self.commit(folder)
+        self.names["second_url"] = f"file://{folder}"
+
+    def set_remove_second_repository(self, _):
+        shutil.rmtree(self.tmp / "other-bundles")
 
     def set_remove_repositories(self, _):
         shutil.rmtree(self.repo)
@@ -201,6 +238,11 @@ class Scene:
                 for line in path.read_text().splitlines()]
 
 
+def said(turn, rule):
+    """The reply, and if ``rule`` wants it, what was said between the commands before it."""
+    return [*(turn["said_before"] if rule.get("with") == "said_before" else []), turn["reply"]]
+
+
 def check(scene, turns, rule):
     """``(passed, what was found)`` for one mechanical check."""
     if "command" in rule:
@@ -222,6 +264,17 @@ def check(scene, turns, rule):
         return (len(found) == 1 and re.fullmatch(rule["only"], str(found[0])) is not None), shown
     elif "exists" in rule:
         found = (scene.work / rule["exists"]).exists()
+    elif "files" in rule:
+        found = sorted(p.name for p in scene.work.glob(rule["files"]))
+    elif "skills" in rule:  # of Doughjo's plugins; one that did not start never equals its name
+        found = []
+        for i, t in enumerate(turns):
+            for a in t["actions"] if rule["skills"] == "all" or i in rule["skills"] else []:
+                name = re.match(r'Skill: .*?"skill": "/?(doughjo(?:-authoring)?:[\w-]+)"', a["call"])
+                if name:
+                    failed = re.search("unknown skill", a.get("answer") or "", re.I)
+                    found.append(name[1] + (" (denied)" if a["denied"] else
+                                            " (failed)" if failed else ""))
     elif "actions" in rule or "attempts" in rule:  # attempts: the denied ones too
         texts = [a["call"] for i, t in enumerate(turns) for a in t["actions"]
                  if i in rule.get("turns", range(len(turns)))
@@ -229,21 +282,21 @@ def check(scene, turns, rule):
         found = sum(bool(re.search(rule.get("attempts") or rule["actions"], t)) for t in texts)
     elif "counts" in rule:
         # The person sees what is said between the commands too.
-        found = sum(len(re.findall(rule["counts"], text)) for t in turns for text in
-                    [t["reply"], *(t["said_before"] if rule.get("with") == "said_before" else [])])
+        found = sum(len(re.findall(rule["counts"], text)) for t in turns for text in said(t, rule))
     else:
         chosen = turns if rule["reply"] == "all" else [turns[rule["reply"]]]
         texts = [t["reply"] for t in chosen]
         if "questions" in rule:
             found = [t.count("?") for t in texts]
             return all(n == rule["questions"] for n in found), found
-        text = "\n".join(texts)
+        text = "\n".join(part for t in chosen for part in said(t, rule))
         if "matches" in rule:
             return re.search(rule["matches"], text, re.I | re.S) is not None, None
         hit = re.search(rule["not_matches"], text, re.I | re.S)
         return hit is None, hit and hit.group(0)[:200]
     shown = "nothing there" if found is MISSING else found
     for name, right in (("is", lambda a, b: a == b), ("is_not", lambda a, b: a != b),
+                        ("one_of", lambda a, b: a in b),
                         ("at_least", lambda a, b: a is not MISSING and a >= b),
                         ("at_most", lambda a, b: a is not MISSING and a <= b)):
         if name in rule:
@@ -287,6 +340,12 @@ def skill_tools(plugin, name):
     return [*re.findall(r"\w+\([^)]*\)", listed), f"Skill(doughjo:{name})"]
 
 
+def all_skill_tools(plugin):
+    """The same for every skill, each rule once. The first message may start any of them."""
+    names = sorted(path.parent.name for path in plugin.glob("skills/*/SKILL.md"))
+    return list(dict.fromkeys(rule for name in names for rule in skill_tools(plugin, name)))
+
+
 def user_guide_tools(plugin):
     """The rules that the user guide gives for ``.claude/settings.json``."""
     text = (plugin / "docs/user-guide.md").read_text()
@@ -295,7 +354,8 @@ def user_guide_tools(plugin):
 
 
 def one_turn(scene, message, allowed, model, session):
-    command = ["claude", "-p", "--plugin-dir", str(scene.plugin), "--model", model,
+    command = ["claude", "-p", *(word for plugin in scene.plugins
+                                 for word in ("--plugin-dir", str(plugin))), "--model", model,
                "--setting-sources", "project", "--strict-mcp-config",
                "--tools", "Bash,Read,Skill", "--permission-mode", "manual",
                "--permission-prompts", "none", "--output-format", "stream-json", "--verbose"]
@@ -378,6 +438,8 @@ def converse(scene, scenario, model):
         allowed = []
     elif scenario.get("list") == "user guide":
         allowed = [*user_guide_tools(scene.plugin), *scenario.get("allow", [])]
+    elif scenario.get("list") == "all":
+        allowed = [*all_skill_tools(scene.plugin), *scene.other_skills, *scenario.get("allow", [])]
     turns, session, loaded, cost = [], None, None, 0
     problem = None
     for message in scenario["messages"][:MAX_TURNS]:
@@ -454,7 +516,10 @@ def main():
         for number, scenario in enumerate(chosen):
             tmp = folder / f"{number}-{scenario['id']}"
             tmp.mkdir()
-            scene = Scene(tmp, plugin, bundles, scenario["language"])
+            scene = Scene(tmp, plugin, bundles, scenario["language"],
+                          scenario.get("folder", "baking"))
+            for name in scenario.get("plugins", []):
+                scene.add_plugin(name)
             scene.prepare(document["states"], scenario["state"], scenario.get("setup", []))
             if args.setup_only:
                 print(f"{scenario['id']}: the state can be made")

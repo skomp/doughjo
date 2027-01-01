@@ -26,8 +26,9 @@ baking folder and take the kitchen sheet. Nobody has baked with Doughjo yet.
 | `docs/` | architecture, bundle and catalogue format, user guide, contributing |
 
 The first release had eleven commands. The skill `start`, and that everyday language starts every skill,
-came afterwards. Not tried with a live model yet: whether a sentence starts the right skill, whether
-programming sentences start none, and whether the coach gives no recipe when no bundle fits.
+came afterwards. In 61 live conversations on 2027-01-01 every sentence about baking started the right skill,
+and no recipe was given when no bundle fitted. Two sentences that can also mean code still start a skill
+now and then, which then steps back. The [results](../tests/scenarios/results/2027-01-01.md) have the details.
 
 ## Where it differs from the brief
 
@@ -76,7 +77,8 @@ steps of the real Brötchen bundle.
 
 ## Scenarios with a live model
 
-Three sets with `sonnet`, all on 2026-12-31:
+Three sets with `sonnet` on 2026-12-31. Four more on 2027-01-01, about everyday language and with nine of
+the bakes below again, are in [their own file](../tests/scenarios/results/2027-01-01.md):
 
 | Set | Conversations | Doughjo |
 |---|---|---|

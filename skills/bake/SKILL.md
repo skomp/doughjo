@@ -51,7 +51,7 @@ Danger first, before any command. Then send again what could not be recorded, th
    doughjo export plan PLAN --revision N --to 'DIR'
    ```
 
-5. After a clear yes to starting now:
+5. After a clear yes to starting now. Saying that they start now, or have begun, is that yes:
 
    ```sh
    doughjo run start --plan PLAN --revision N --at now

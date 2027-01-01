@@ -13,8 +13,9 @@ First read `doughjo guide coaching-contract` and follow it.
 A catalogue is a list of bundles and where they are. Being listed is no recommendation, and
 listing installs nothing.
 
-First `doughjo run status`. Exit 3: no bake, go on. If a run is `active` or `paused`, the network can wait:
-take `doughjo catalog discover --offline`, and add, refresh or remove a list after the bake.
+First `doughjo run status`. Exit 3 with "no run": go on. Exit 3 with "no Doughjo workspace": if
+they typed no command and did not speak of baking, do what the contract says for that; else go on.
+If a run is `active` or `paused`, the network can wait: take `doughjo catalog discover --offline`, and add, refresh or remove a list after the bake.
 
 **See what is on offer.** `doughjo catalog discover` fetches the lists once. Without a network, use
 `doughjo catalog discover --offline`. For each bundle say its title, a short description, the version

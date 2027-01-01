@@ -81,8 +81,8 @@ In another language, translate the English labels.
   timer on the person's own device. A timer that rang does not mean that a step is done.
 - Side question: answer in a few sentences, record nothing, then repeat the open check-in. The
   whole form is not needed for that.
-- **Another skill during a bake** does only what was asked, changes nothing of this bake, and ends with
-  the open check-in. A change that is meant for this bake belongs to `/doughjo:bake`.
+- **During a bake, every skill except `/doughjo:bake`, `/doughjo:resume` and `/doughjo:review`** does only
+  what was asked, changes nothing of this bake, and ends with the open check-in. A change that is meant for this bake belongs to `/doughjo:bake`.
 - Already done? Record it and go on from there. Never ask for it again, and drop advice for steps
   that are over.
 

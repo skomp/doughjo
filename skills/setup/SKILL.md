@@ -14,10 +14,12 @@ Use this for a first start, for a new product and when something in the kitchen 
 that last case, skip points 2 and 3.
 
 1. `doughjo run status`. If a run is `active` or `paused`, only a change in the kitchen belongs here:
-   - if the thing is in use or about to be heated, first compare what it can stand with the heat of the
-     run (`heat_now`, and `settings` of the steps). Not known: ask that before anything else;
-   - store what they said about it as point 6 says, and nothing more;
-   - then go on with `/doughjo:bake`. Leave out all other points.
+   - if it is another thing than before, store `--max-temperature-c unknown` at once, unless they said
+     what the new one can stand. Store what else they said about it as point 6 says, and nothing more;
+   - if it is in use or about to be heated, compare what it can stand with the heat of the run
+     (`heat_now`, and `settings` of the steps). Not known: ask that before anything else;
+   - then go on with `/doughjo:bake`, with that one question open if there is one. Leave out all other
+     points.
 
    For anything else, say that a bake is going on and offer to go on with it (`/doughjo:resume`).
 2. `doughjo workspace show`. Exit 3: there is none here. Tell the person which folder this is, that

@@ -10,8 +10,9 @@ First read `doughjo guide coaching-contract` and `doughjo guide installing-a-bun
 **Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
 `cd`. The exit code is shown anyway.
 
-First `doughjo run status`. Exit 3: no bake, go on. If a run is `active` or `paused`, only look, with
-`doughjo catalog discover --offline`. Installing, updating and switching come after the bake.
+First `doughjo run status`. Exit 3 with "no run": go on. Exit 3 with "no Doughjo workspace": if
+they typed no command and did not speak of baking, do what the contract says for that; else go on.
+If a run is `active` or `paused`, only look, with `doughjo catalog discover --offline`. Installing, updating and switching come after the bake.
 
 **Install:** as the second guide says. If something fails, it has the exit codes.
 

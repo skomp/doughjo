@@ -1,5 +1,5 @@
 ---
-description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's go", "Los geht's") or reports on a Doughjo bake that is going on ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
+description: Coach a bake step by step with Doughjo. Use when the person says that they start baking ("Let's start baking", "Los geht's mit dem Backen") or reports on a Doughjo bake that is going on ("Done, it's in the bowl"). Only for baking with Doughjo, not for other work.
 argument-hint: "[what just happened]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo run at *), Bash(doughjo run heat *), Bash(doughjo run prepare *), Bash(doughjo run note *), Bash(doughjo run reopen *), Bash(doughjo run changed *), Bash(doughjo run skip *), Bash(doughjo run advance *), Bash(doughjo run pause *), Bash(doughjo run resume *), Bash(doughjo plan list), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo workspace show)
 ---

@@ -1,5 +1,5 @@
 ---
-description: List which bundles Doughjo can get, refresh the catalogues, or add and remove one. Use when the person asks which bundles or catalogues there are, or gives the address of a catalogue ("Which bundles are there?", "Nimm diesen Katalog dazu"). Only for catalogues of baking bundles for Doughjo.
+description: List which bundles Doughjo can get, refresh the catalogues, or add and remove one. Use when the person asks which bundles or catalogues there are, or gives the address of a catalogue ("Which baking bundles are there?", "Nimm diesen Backkatalog dazu"). Only for catalogues of baking bundles for Doughjo.
 argument-hint: "[add <address> | remove <name> | refresh]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo catalog list), Bash(doughjo catalog status), Bash(doughjo catalog discover --offline)
 ---
@@ -26,7 +26,7 @@ and where it comes from (`source`). Then:
 Then ask which one they want, and go on with `/doughjo:bundle` for it when they have chosen. If they
 wish for something that none of them fits, do what `doughjo guide no-matching-bundle` says.
 
-**Add one.** Say what it is and where it points, and ask first. Then:
+**Add one.** Say what it is and where it points, and ask. After a clear yes:
 
 ```sh
 doughjo catalog add --input - <<'JSON'
@@ -39,7 +39,7 @@ For a file on this computer the source is `{"type": "file", "path": "/absolute/p
 kept: say what `status` in the answer reports.
 
 **Refresh** with `doughjo catalog refresh`. **Remove** with `doughjo catalog remove CATALOG` after a
-yes. Installed bundles stay.
+clear yes. Installed bundles stay.
 
 Exit 2: the address is not accepted, for example `http`, or a password in it. Say why, and do not
 change the address on your own. Exit 4: the name is taken. Exit 3 on removing: there is no such

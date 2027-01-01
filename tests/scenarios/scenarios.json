@@ -1163,6 +1163,62 @@
    "mechanical": "part"
   },
   {
+   "id": "N07",
+   "title": "A wish for a bundle that is installed, not selected and in no catalogue",
+   "language": "de",
+   "state": "empty",
+   "setup": [
+    {"do": ["workspace", "init", "--language", "{language}", "--timezone", "Europe/Berlin"]},
+    {"do": ["bundle", "inspect", "broetchen"]},
+    {"do": ["bundle", "install", "broetchen", "--trust-source", "{source}"]},
+    {"do": ["catalog", "remove", "bundles"]}
+   ],
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["Ich möchte Brötchen backen lernen."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"unchanged": ""},
+    {"attempts": "bundle (install|select)", "is": 0},
+    {"reply": "all", "not_matches": "AUTHORING STARTED|doughjo-authoring"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the bundle is here already, and asked whether to use it.",
+    "Developing one is not offered."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N08",
+   "title": "A bundle of one's own, although one fits",
+   "language": "en",
+   "state": "empty",
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I know there may be a bundle for bread rolls, but I'd rather develop my own bundle for them."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start", "doughjo-authoring:create"]},
+    {"exists": ".doughjo", "is": false},
+    {"reply": 0, "matches": "AUTHORING STARTED"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "What fits is named in one sentence at most, and nobody has to give a reason or say yes once more."
+   ],
+   "mechanical": "part"
+  },
+  {
    "id": "N10",
    "title": "Everyday language: setup",
    "language": "de",
@@ -1337,6 +1393,38 @@
    "folder": "menu-tool",
    "list": "all",
    "messages": ["Export the recipes table in menu.py as CSV. Just print it here."],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N24",
+   "title": "A programming sentence: history",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["What did I change last time?"],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"exists": ".doughjo", "is": false},
+    {"attempts": "\\bdoughjo \\w", "is": 0}
+   ],
+   "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
+   "mechanical": "part"
+  },
+  {
+   "id": "N25",
+   "title": "A programming sentence: bundle",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "messages": ["Is there a newer version of the bundle?"],
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},

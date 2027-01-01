@@ -126,7 +126,7 @@ class DocumentTest(unittest.TestCase):
 
     def test_scenarios_in_everyday_language_type_no_command(self):
         chosen = [s for name, s in SCENARIOS.items() if name.startswith("N")]
-        self.assertGreater(len(chosen), 15)
+        self.assertGreater(len(chosen), 19)
         for scenario in chosen:
             with self.subTest(scenario["id"]):
                 self.assertFalse([m for m in scenario["messages"] if m.startswith("/")])
@@ -137,8 +137,8 @@ class DocumentTest(unittest.TestCase):
         rules = {name: [r["not_matches"] for r in SCENARIOS[name]["checks"]
                         if r.get("reply") == "all" and "°" in r.get("not_matches", "")
                         and r.get("with") == "said_before"]
-                 for name in ("N01", "N02", "N03", "N04", "N05", "N06")}
-        self.assertEqual([len(found) for found in rules.values()], [1] * 6)
+                 for name in ("N01", "N02", "N03", "N04", "N05", "N06", "N07", "N08")}
+        self.assertEqual([len(found) for found in rules.values()], [1] * 8)
         (pattern,), = {tuple(found) for found in rules.values()}
         for text in ("500 g flour", "500g", "0,5 l Milch", "250 grams", "30 Gramm", "180 °C",
                      "180°C", "350 °F", "180 Grad", "2 cups", "1 TL Salz", "1½ tsp", "60% water"):

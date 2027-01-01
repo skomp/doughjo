@@ -1,5 +1,5 @@
 ---
-description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when they tell how a bake turned out or want to judge it ("They came out too soft", "Lass uns das Ergebnis bewerten"). Only for the results of baking with Doughjo, never for reviewing code, texts or other work.
+description: Judge a finished Doughjo bake against what the person wanted, and choose one change for next time. Use when they tell how a bake turned out or want to judge it ("The bake came out too soft", "Lass uns das Backergebnis bewerten"). Only for the results of baking with Doughjo, never for reviewing code, texts or other work.
 argument-hint: "[first impression]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo run status *), Bash(doughjo history list), Bash(doughjo run note *), Bash(doughjo run heat *), Bash(doughjo review form *), Bash(doughjo review show *), Bash(doughjo plan get *), Bash(doughjo findings list)
 ---
@@ -23,12 +23,14 @@ and step is not used here.
      go back to `/doughjo:bake`.
    - **Warning `heat_left_on`,** here or after `run finish`: before anything else, say what is still on
      by the record and ask whether it is off. Record that in the same way.
-   - **Anything else:** `doughjo history list`. Take the newest run that is over; ask if another could
-     be meant. If it has `reviews` already, `doughjo review show RUN`: ask whether they want to add to
-     it or change it. A changed review is kept beside the earlier one. It is not a new bake.
+   - **Anything else:** `doughjo history list`. Take the newest run that is over, and say which one it
+     is, by product and date. If what they tell does not fit it, or it is long ago, ask first which bake
+     they mean, and store nothing until that is clear. If it has `reviews` already,
+     `doughjo review show RUN`: ask whether they want to add to it or change it. A changed review is kept
+     beside the earlier one. It is not a new bake.
 2. `doughjo review form RUN`. Exit 5: the run is not over, see point 1.
-3. **A weight or another measurement they tell you** is stored at once, before you answer. That also
-   works after the end of the run:
+3. **A weight or another measurement they tell you** is stored at once, before you answer, if it
+   is clear which bake it belongs to. That also works after the end of the run:
 
    ```sh
    doughjo run note RUN --kind MEASUREMENT --value 702 --text 'All nine together' --at now

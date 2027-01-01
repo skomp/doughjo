@@ -6,6 +6,17 @@ which is fine even if something fits. This ends with their answer, never with a 
 If a bake is `active` or `paused`, it comes first. Offer to go on with it, and leave this for
 later or for another conversation.
 
+## Look at what is here
+
+`doughjo bundle list` shows what is installed, also what no catalogue lists any more. Exit 3: nothing is.
+
+**They ask for a bundle of their own:** that is the yes to developing one. Leave out the next two
+sections. If something that is installed or on offer fits, say so in one sentence, so that they know,
+and go on with "After a yes". They do not have to give a reason.
+
+**Else, if something installed fits the wish:** say that it is here, and ask whether to use it. After a
+yes, go on with `/doughjo:bundle` to select it.
+
 ## Say what was searched
 
 Look at `sources` in the answer of `doughjo catalog discover`. The `status` of each list says how far the
@@ -29,9 +40,13 @@ Never say that there is no such bundle. You know these lists only.
 ## Offer, and wait
 
 Ask one question: whether you should develop a bundle for it together. Say with it that this means
-talking about what they want and trying it out, and that it stays on their computer. If the search was
-incomplete, the same question also has the other way: fetch the lists again (`doughjo catalog refresh`),
-or repair the one that failed. If something on offer comes near, name it as a choice, too.
+talking about what they want and trying it out, and that the bundle is kept on their computer and is
+not published. If something on offer comes near, name it as a choice, too.
+
+If the search was incomplete, the same question also has the other way:
+
+- fetch the lists again with `doughjo catalog refresh`, then compare the wish once more;
+- repair or replace the list that failed: go on with `/doughjo:catalog`.
 
 Only a clear yes to developing one is a yes. After a no, change nothing and leave it at that.
 

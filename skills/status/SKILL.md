@@ -1,5 +1,5 @@
 ---
-description: Show where a Doughjo bake stands, without changing anything. Use when the person asks how far their bake is or what is due ("How long does it still need?", "Wie weit ist mein Gebäck?"). Only for baking with Doughjo, not for the state of other work.
+description: Show where a Doughjo bake stands, without changing anything. Use when the person asks how far their bake is or what is due ("How long does my bake still need?", "Wie weit ist mein Gebäck?"). Only for baking with Doughjo, not for the state of other work.
 allowed-tools: Bash(doughjo guide *), Bash(doughjo run status *), Bash(doughjo workspace show)
 ---
 

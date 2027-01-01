@@ -125,15 +125,15 @@ Both ways have been tried on Linux. The conversations with the coach that were t
 3. "Let's plan the first bake." Read the plan, ask, change it, then say yes.
 4. Look at `/usage`, and take the kitchen sheet in case
    [the assistant stops](#your-assistant-can-stop-in-the-middle-of-a-bake).
-   Then say "Let's go". From then on, just say what you have done.
+   Then say "Let's start baking". From then on, just say what you have done.
 5. When the last step is done, the coach ends the bake. Once the rolls have cooled, say how they turned
    out.
 
 If you come back later: "I'm back, where were we with the bake?"
 
-You never have to type a command, but each of these has one as a shortcut: `/doughjo:start`,
-`/doughjo:setup`, `/doughjo:plan`, `/doughjo:bake`, `/doughjo:review` and `/doughjo:resume`. If Claude
-does not take your sentence as one for Doughjo, use the command. All of them are in the
+You normally do not have to type a command. Claude decides by the sense of what you write, and it can
+miss a sentence. The command always works: `/doughjo:start`, `/doughjo:setup`, `/doughjo:plan`,
+`/doughjo:bake`, `/doughjo:review` and `/doughjo:resume`. All of them are in the
 [user guide](docs/user-guide.md).
 
 Claude Code asks before it runs a command that writes something. The user guide shows how to allow
@@ -172,6 +172,8 @@ Everything is JSON or text that you can read without Doughjo. `.doughjo` tells G
   Doughjo yet. Its times are rough, above all in a cool or a warm kitchen.
 - How well the coach keeps to its rules depends on the model. The record, the arithmetic and the
   checks are ordinary tested code; the conversation is not.
+- Whether Claude recognises a sentence as one for Doughjo depends on the model, too. This is meant for
+  English and German. Other languages have not been tried.
 - The built-in catalogue takes the Brötchen bundle from the `main` branch of
   [doughjo-bundles](https://github.com/skomp/doughjo-bundles), so the first installation needs the
   network. A bundle from another place can be added as a [catalogue](docs/user-guide.md#catalogues).

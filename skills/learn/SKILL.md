@@ -1,5 +1,5 @@
 ---
-description: Explain why something in baking works as it does, from the knowledge of the installed Doughjo bundle. Use when the person asks why, or how to tell, about their bake ("Why does it have to rest?", "Woran sehe ich, dass es fertig ist?"). Only for baking with a bundle that is there. A wish to learn to make a product belongs to doughjo:start.
+description: Explain why something in baking works as it does, from the knowledge of the installed Doughjo bundle. Use when the person asks why, or how to tell, about their bake ("Why did it crack while baking?", "Woran sehe ich, dass es fertig gebacken ist?"). Only for baking with a bundle that is there. A wish to learn to make a product belongs to doughjo:start.
 argument-hint: "[your question]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo calc *)
 ---

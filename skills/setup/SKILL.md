@@ -1,5 +1,5 @@
 ---
-description: Set up Doughjo in this folder, or bring the kitchen profile up to date, with a few questions. Use when the person wants to begin with a product Doughjo has, to change to another one, or says that something in their kitchen is new ("Set up my baking folder", "Ich habe eine neue Waage"). Only for baking with Doughjo, not for setting up software.
+description: Set up Doughjo in this folder, or bring the kitchen profile up to date, with a few questions. Use when the person wants to begin with a product Doughjo has, to change to another one, or says that something in their kitchen is new ("Set up my baking folder", "Ich habe eine neue Küchenwaage"). Only for baking with Doughjo, not for setting up software.
 argument-hint: "[what has changed]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
 ---
@@ -48,6 +48,8 @@ that last case, skip points 2 and 3.
    JSON
    ```
 
+   - **Only mentioned in passing,** and no answer to a question of yours: say what you would note, and ask
+     once before you store it.
    - The first is for a thing in the kitchen, with the name the bundle's instructions use. What it can
      stand is a number in °C or `unknown`. Leave out what was not said. With the warning
      `equipment_not_in_bundle` no plan looks at it: if one of `known` is meant, store it under that name.

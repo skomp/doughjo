@@ -1,5 +1,5 @@
 ---
-description: List or compare past Doughjo bakes. Use when the person asks what they have baked, what was different between their bakes or what they have learned so far ("What did I change last time?", "Was habe ich schon gebacken?"). Only for baking with Doughjo, not for the history of code or files.
+description: List or compare past Doughjo bakes. Use when the person asks what they have baked, what was different between their bakes or what they have learned so far ("What did I change since my last bake?", "Was habe ich schon gebacken?"). Only for baking with Doughjo, not for the history of code or files.
 argument-hint: "[which bakes]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo history list), Bash(doughjo history compare *), Bash(doughjo review show *), Bash(doughjo findings list)
 ---

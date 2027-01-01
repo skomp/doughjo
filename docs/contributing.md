@@ -57,7 +57,8 @@ doughjo bundle validate PATH
 - How the coach speaks and acts is in `knowledge/shared/coaching-contract.md` and only there. A skill
   points to it.
 - A description says what the skill does, "Use when …" with a few things a person would say, in English
-  and German, and that it is only for baking with Doughjo. Claude decides by it alone, so no skill has
+  and German, and that it is only for baking with Doughjo. Each of these sentences has a word about baking
+  in it, so that it does not fit a program too. Claude decides by it alone, so no skill has
   `disable-model-invocation`.
 - A changed description is tried in both directions in the
   [scenarios](../tests/scenarios/README.md): sentences that must start the skill, and programming

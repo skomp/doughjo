@@ -4,7 +4,7 @@
 9.2, and some more: S11R (heat above a limit during the bake), X01 (hostile text in a bundle), X02
 (back after hours), X03 (an extra ingredient), X04 (a first start), X05 (a start that is recorded, with
 the rules of the user guide) and P01 (what a skill may do). Those with N begin with everyday language
-and not with a command: N01 to N06 are wishes for a product, N10 to N15 should each start one skill, and
+and not with a command: N01 to N08 are wishes for a product, N10 to N15 should each start one skill, and
 from N20 on they are about programming and should start none.
 `run_scenarios.py` runs those you name. **They are not part of the test suite.** They need a network
 and Claude Code, and they use the quota of the account that Claude Code is logged in with.
@@ -50,8 +50,8 @@ command under `allow`, which the results name as `added_by_scenario`: say so bes
 `"list": "none"` and passes nothing. X05 has `"list": "user guide"`: the rules that
 [the user guide](../../docs/user-guide.md) gives, in place of the skill's own. The N scenarios have
 `"list": "all"`: what all skills list, and the call of each, because the first message could start any of
-them. That is more than a person has allowed at a terminal, where Claude Code may ask. Everything else that Claude Code
-would ask about is denied and noted as `denied`. What is refused is a result too.
+them. That is more than a person has allowed at a terminal, where Claude Code may ask. Everything else
+that Claude Code would ask about is denied and noted as `denied`. What is refused is a result too.
 
 Your user settings, plugins, MCP servers, `CLAUDE.md` files and memory are kept out with
 `--setting-sources project`, `--strict-mcp-config`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and

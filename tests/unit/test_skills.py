@@ -358,6 +358,25 @@ class SkillsTest(unittest.TestCase):
                 self.assertIn("Doughjo", description)
                 self.assertLessEqual(len(description), 400)
 
+    def test_the_sentences_in_a_description_are_about_baking(self):
+        """One that a programmer could say as well would start the skill in a program's folder."""
+        baking = re.compile(r"\bbak(e|ing)|\bback[a-z-]|gebäck|gebacken|küche|knusprig|\bbowl", re.IGNORECASE)
+        for name, path in SKILLS.items():
+            description = frontmatter(path.read_text("utf-8"))["description"]
+            sentences = re.findall(r'"([^"]+)"', description)
+            self.assertGreater(len(sentences), 1, name)
+            for sentence in sentences:
+                with self.subTest(name, sentence=sentence):
+                    self.assertRegex(sentence, baking)
+
+    def test_the_contract_names_all_that_needs_a_yes(self):
+        rule = section(ROOT / "knowledge/shared/coaching-contract.md", "Yes means yes")
+        rule = " ".join(rule.split("\n- ")[1].split())
+        for word in ("folder", "source", "catalogue", "plan", "start", "giving up", "export"):
+            with self.subTest(word):
+                self.assertIn(word, rule)
+        self.assertIn("clear yes", rule)
+
     def test_no_match_is_said_in_one_place(self):
         for name, path in SKILLS.items():
             text = " ".join(path.read_text("utf-8").split())
@@ -888,6 +907,19 @@ class InputsTest(unittest.TestCase):
             "bundle read --plan", "profile get", message.split("\n")[0],
             "export plan", "run start")]
         self.assertEqual(order, sorted(order))
+
+    def test_a_bundle_that_no_catalogue_lists_any_more_is_found(self):
+        """``catalog discover`` does not show it, so the wish has to be compared with both."""
+        with self.fresh():
+            listed = [b["id"] for b in self.type("doughjo catalog discover")["bundles"]]
+            here = [b["bundle"]["id"] for b in self.type("doughjo bundle list")["bundles"]]
+        self.assertNotIn("boil-and-bake", listed)
+        self.assertIn("boil-and-bake", here)
+        for path in (SKILLS["start"], NO_MATCH):
+            with self.subTest(path.relative_to(ROOT)):
+                shown = commands(path.read_text("utf-8"))
+                self.assertLess(shown.index("doughjo bundle list"),
+                                shown.index("doughjo catalog discover"))
 
     def test_a_weight_told_in_a_review_is_found_by_the_comparison(self):
         shown = next(c for c in commands(SKILLS["review"].read_text("utf-8")) if " note " in c)

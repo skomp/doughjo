@@ -1,5 +1,5 @@
 ---
-description: Look at, install, update or select a baking bundle for Doughjo, after showing where it comes from. Use when the person wants to install, update or change a bundle ("Is there a newer version of the bundle?", "Installiere das Bundle"). Only for baking bundles of Doughjo, never for software bundles or packages.
+description: Look at, install, update or select a baking bundle for Doughjo, after showing where it comes from. Use when the person wants to install, update or change a bundle ("Is there a newer version of my baking bundle?", "Installiere das Back-Bundle"). Only for baking bundles of Doughjo, never for software bundles or packages.
 argument-hint: "[name of the bundle]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo bundle list), Bash(doughjo bundle inspect *), Bash(doughjo catalog discover --offline)
 ---
@@ -10,6 +10,10 @@ First read `doughjo guide coaching-contract` and `doughjo guide installing-a-bun
 its own, and follow them.
 
 **Install:** as the second guide says. If something fails, it has the exit codes.
+
+**Use one that is here** (`doughjo bundle list`), also if no catalogue lists it any more: say that new
+plans will use it, and ask, unless they have just agreed to that. Then `doughjo bundle select BUNDLE`, and
+go on with `/doughjo:setup` for its questions.
 
 ## Update
 

@@ -3,30 +3,31 @@
 For installing and the first steps, see the [README](../README.md). Doughjo works in the folder in
 which you start Claude Code. Use one folder for your baking, and always start there.
 
-You can write as you speak, and you never have to type a command. Once a bake is going on, "done",
-"it's in the oven" or "I'm stopping for today" is enough. Say so when you do not know something, or when
-you made a mistake.
+You can write as you speak, and you normally do not have to type a command. Once a bake is going on,
+"done", "it's in the oven" or "I'm stopping for today" is enough. Say so when you do not know something,
+or when you made a mistake.
 
 ## What to say, and the commands
 
 | You say, for example | What happens | Command |
 |---|---|---|
 | "I want to learn to bake Brötchen", "What can Doughjo do?" | looks for a bundle that fits your wish; changes nothing | `/doughjo:start` |
-| "I have a new tray" | sets up the folder and your kitchen profile, a few questions at a time | `/doughjo:setup` |
+| "Set up my baking folder", "I have a new baking tray" | sets up the folder and your kitchen profile, a few questions at a time | `/doughjo:setup` |
 | "Which bundles are there for Doughjo?" | lists what can be installed, adds or removes catalogues | `/doughjo:catalog` |
 | "Is there a newer version of the Brötchen bundle?" | installs, updates or selects a bundle, after showing its source | `/doughjo:bundle` |
 | "Next time I want them crisper" | makes a plan, checks it and asks for your approval | `/doughjo:plan` |
-| "Let's go, I'm starting to bake" | starts an approved plan or goes on with a bake | `/doughjo:bake` |
+| "Let's start baking" | starts an approved plan or goes on with a bake | `/doughjo:bake` |
 | "I'm back, where were we with the bake?" | finds the way back into a bake after a break | `/doughjo:resume` |
 | "How far is my bake?" | shows where the bake stands; changes nothing | `/doughjo:status` |
-| "The rolls came out too soft" | judges a finished bake and picks one change for next time | `/doughjo:review` |
+| "My rolls from the last bake came out too soft" | judges a finished bake and picks one change for next time | `/doughjo:review` |
 | "What was different between my last two bakes?" | lists or compares your bakes | `/doughjo:history` |
 | "Why does dough need rest?" | explains something; changes nothing | `/doughjo:learn` |
 | "Can I print the plan of the bake?" | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export` |
 
-The sentences are examples. Any language and other words will do. Claude decides by the sense whether
-you mean Doughjo. If it does not notice, say "with Doughjo" or type the command. You can write more
-behind a command, such as `/doughjo:plan crisper than last time`.
+The sentences are examples, and other words are fine. This is meant for English and German; other
+languages have not been tried. Claude decides by the sense whether you mean Doughjo, and it can miss a
+sentence. The command always works. You can write more behind it, such as
+`/doughjo:plan crisper than last time`.
 
 When one part is done, the coach names the next one and goes on with it if you agree. What needs your
 clear yes is still asked each time: making the folder, trusting a source, a plan, the start of a bake,

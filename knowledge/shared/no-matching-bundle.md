@@ -61,10 +61,11 @@ Look into your list of skills for `doughjo-authoring:create`.
 
 - **It is there:** call it, with the wish in the person's words and their language. It leads from here.
 - **It is not there, or the call fails:** say that this needs a separate plugin, `doughjo-authoring`,
-  which is not published yet: only somebody who has a copy of it can load it, and its README says how.
-  Afterwards they type `/reload-plugins` or open a new conversation, and say their wish again. Then
-  stop. You know no address and no command for it, so name none. Do not install it, and do not begin
-  the work yourself as if it were there.
+  and that they can install it themselves, in a terminal:
+  `claude plugin marketplace update doughjo`, then `claude plugin install doughjo-authoring@doughjo`.
+  If the first one does not know `doughjo`: `claude plugin marketplace add skomp/doughjo`. Afterwards they
+  type `/reload-plugins` or open a new conversation, and say their wish again. Then stop. Name no other
+  address or command. Do not install it, and do not begin the work yourself as if it were there.
 
 ## No recipe instead
 

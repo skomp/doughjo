@@ -39,8 +39,8 @@ Doughjo looks through your catalogues. If nothing fits, it says so, and also if 
 or is old, because then something may be missing. It offers to develop a bundle together with you.
 You can also ask for that if there is one that fits. A no changes nothing.
 
-Developing one needs a separate plugin, `doughjo-authoring`, which has not been published yet. Without
-it, the coach stops there. It gives no recipe of its own: nobody would have checked it, and Doughjo
+Developing one needs a separate plugin, [doughjo-authoring](https://github.com/skomp/doughjo-authoring).
+You install it with `claude plugin install doughjo-authoring@doughjo`. Without it, the coach stops there. It gives no recipe of its own: nobody would have checked it, and Doughjo
 could not record the bake.
 
 If a bake is going on, that comes first, and it stays as it is. Look for something new afterwards or

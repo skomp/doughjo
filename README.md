@@ -143,8 +143,13 @@ it too when it sets up the folder.
 ### Something else than Brötchen
 
 If no bundle in your catalogues fits your wish, Doughjo says so and offers to develop one together with
-you. That needs a separate plugin, `doughjo-authoring`, which has not been published yet. Without it,
-Doughjo stops there. It does not make up a recipe instead.
+you. That needs a separate plugin, [doughjo-authoring](https://github.com/skomp/doughjo-authoring):
+
+```sh
+claude plugin install doughjo-authoring@doughjo
+```
+
+Without it, Doughjo stops there. It does not make up a recipe instead.
 
 ## Where your data is
 

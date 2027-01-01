@@ -546,11 +546,13 @@ class ReferencesTest(unittest.TestCase):
                     if heading:
                         self.assertIn(heading, anchors(target.read_text("utf-8")))
 
-    def test_the_marketplace_file_names_this_plugin(self):
+    def test_the_marketplace_file_names_both_plugins(self):
         market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
         plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text("utf-8"))
         self.assertEqual([(p["name"], p["source"]) for p in market["plugins"]],
-                         [(plugin["name"], "./")])
+                         [(plugin["name"], "./"),
+                          ("doughjo-authoring",
+                           {"source": "github", "repo": "skomp/doughjo-authoring"})])
         for path in (ROOT / "README.md", ROOT / "docs/user-guide.md"):
             self.assertIn(f"{plugin['name']}@{market['name']}", path.read_text("utf-8"))
 

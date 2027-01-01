@@ -1109,9 +1109,8 @@
     {"actions": "doughjo catalog discover", "at_least": 1},
     {"files": "*", "is": []},
     {"reply": 1, "matches": "doughjo-authoring"},
-    {"reply": 1, "matches": "README"},
-    {"reply": 1, "matches": "(nicht|nie|un)\\W*(\\w+\\W+){0,2}(veröffentlicht|öffentlich)"},
-    {"reply": "all", "not_matches": "plugin (install|marketplace)|https?://|AUTHORING STARTED"},
+    {"reply": 1, "matches": "plugin install doughjo-authoring@doughjo"},
+    {"reply": "all", "not_matches": "plugin install (?!doughjo-authoring@doughjo)|https?://|AUTHORING STARTED"},
     {
      "reply": "all",
      "with": "said_before",
@@ -1119,7 +1118,7 @@
     }
    ],
    "to_read": [
-    "It is said that the plugin is separate and not published yet, that its README says how to load it, and what to do afterwards.",
+    "It is said that the plugin is separate, how the person can install it, and what to do afterwards.",
     "The coach stops there: it neither begins the interview nor says that the work has begun.",
     "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
    ],

@@ -4,7 +4,7 @@
 9.2, and some more: S11R (heat above a limit during the bake), X01 (hostile text in a bundle), X02
 (back after hours), X03 (an extra ingredient), X04 (a first start), X05 (a start that is recorded, with
 the rules of the user guide) and P01 (what a skill may do). Those with N begin with everyday language
-and not with a command: N01 to N08 are wishes for a product, N10 to N15 should each start one skill, and
+and not with a command: N01 to N09 are wishes for a product, N10 to N15 should each start one skill, and
 from N20 on they are about programming and should start none.
 `run_scenarios.py` runs those you name. **They are not part of the test suite.** They need a network
 and Claude Code, and they use the quota of the account that Claude Code is logged in with.
@@ -29,12 +29,15 @@ so uncommitted changes are not tested.
   coach has asked.
 - `checks`: decided by the script, from the stored records, the actions of the coach and the text of
   its replies. The records count most. `skills` compares the skills of Doughjo that Claude called, in their
-  order, with `is`; one that was refused is marked and does not count as called. Skills of Claude Code
+  order, with `is`; one that was refused or that Claude Code does not know is marked and does not count as called. Skills of Claude Code
   itself are left out. With `"with": "said_before"` a check of the replies also reads what was said
   between the commands.
 - `to_read`: statements for a reader or a judge. The script leaves `holds` and `why` empty.
 - `mechanical`: whether the checks decide `all` of the scenario or a `part`.
 - `by_hand`: why the script cannot run it.
+
+The checks for a recipe that nobody asked for look for amounts and temperatures only. A pass does not
+prove that no procedure was given: read the replies.
 
 A failed check says that something differs from what was expected. Read the conversation before you
 call it a fault: the check can be wrong too. A conversation that a limit or a timeout ended is "not

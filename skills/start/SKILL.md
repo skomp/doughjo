@@ -18,6 +18,10 @@ next point.
      plan, its bundle and its times stay as they are, and no catalogue is fetched. The new wish can wait,
      or be looked at in another conversation. Give no recipe and no procedure for it here either.
    - **Exit 7:** the contract says what to do.
+
+**If they ask for a bundle of their own,** points 2 to 4 are only for looking: ask nothing there, and go
+on with point 5.
+
 2. **What is here already:** `doughjo workspace show` and `doughjo bundle list`. If an id does not say what
    the bundle is for, `doughjo bundle read BUNDLE bundle.json` has its `name`.
    - **The `selected_bundle` fits the wish:** say so, and offer to plan the bake (`/doughjo:plan`). If
@@ -33,7 +37,7 @@ next point.
    list is `stale`, say from when it is. If another list failed or skipped entries, say in a sentence
    that there may be more. When they have chosen, go on with `/doughjo:setup`.
 5. **Nothing fits, or they would rather make their own:** do what `doughjo guide no-matching-bundle`
-   says. Whoever asked for a bundle of their own from the beginning gets no question from points 2 to 4.
+   says.
 
 **No wish yet,** such as "what can you do?": say in two or three sentences that you plan a bake with
 them, go through it one step at a time, and look at the result, so that they can change one thing next

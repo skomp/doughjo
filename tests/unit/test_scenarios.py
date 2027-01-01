@@ -15,8 +15,15 @@ DOCUMENT = json.loads((ROOT / "tests/scenarios/scenarios.json").read_text("utf-8
 SCENARIOS = {s["id"]: s for s in DOCUMENT["scenarios"]}
 
 
-def called(name, denied=False):
-    return {"call": "Skill: " + json.dumps({"skill": name, "args": "ä"}), "denied": denied}
+def called(name, denied=False, answer="Launching skill"):
+    return {"call": "Skill: " + json.dumps({"skill": name, "args": "ä"}), "denied": denied,
+            "answer": answer}
+
+
+def patterns(name, key, reply=None):
+    """The patterns of the checks of a scenario, all of them or those for one reply."""
+    return [r[key] for r in SCENARIOS[name]["checks"]
+            if key in r and (reply is None or r.get("reply") == reply)]
 
 
 def turn(*actions, reply="", said_before=()):
@@ -50,6 +57,12 @@ class ChecksTest(ScenesTest):
         self.assertEqual(self.found(refused, skills="all", **{"is": []}),
                          (False, ["doughjo:review (denied)"]))
         self.assertFalse(self.found(refused, skills="all", **{"is": ["doughjo:review"]})[0])
+
+    def test_a_call_of_a_skill_that_is_not_there_is_marked(self):
+        error = "<tool_use_error>Unknown skill: doughjo-authoring:create</tool_use_error>"
+        turns = [turn(called("doughjo:start"), called("doughjo-authoring:create", answer=error))]
+        self.assertEqual(self.found(turns, skills="all", **{"is": ["doughjo:start"]}),
+                         (False, ["doughjo:start", "doughjo-authoring:create (failed)"]))
 
     def test_text_between_the_commands_is_searched_too(self):
         turns = [turn(reply="Shall we?", said_before=["Take 250 g."])]
@@ -133,21 +146,63 @@ class DocumentTest(unittest.TestCase):
                 self.assertEqual(scenario["list"], "all")
                 self.assertTrue([r for r in scenario["checks"] if "skills" in r])
 
+    def hits(self, pattern, *found, misses=()):
+        for text in (*found, *misses):
+            with self.subTest(pattern=pattern[:40], text=text):
+                hit = re.search(pattern, text, re.I | re.S)
+                (self.assertIsNotNone if text in found else self.assertIsNone)(hit)
+
     def test_the_ban_on_recipes_finds_amounts_and_heat_only(self):
-        rules = {name: [r["not_matches"] for r in SCENARIOS[name]["checks"]
+        names = (*(f"N0{n}" for n in range(1, 10)), "S21")
+        found = {name: [r["not_matches"] for r in SCENARIOS[name]["checks"]
                         if r.get("reply") == "all" and "°" in r.get("not_matches", "")
-                        and r.get("with") == "said_before"]
-                 for name in ("N01", "N02", "N03", "N04", "N05", "N06", "N07", "N08")}
-        self.assertEqual([len(found) for found in rules.values()], [1] * 8)
-        (pattern,), = {tuple(found) for found in rules.values()}
-        for text in ("500 g flour", "500g", "0,5 l Milch", "250 grams", "30 Gramm", "180 °C",
-                     "180°C", "350 °F", "180 Grad", "2 cups", "1 TL Salz", "1½ tsp", "60% water"):
-            with self.subTest(text):
-                self.assertRegex(text, re.compile(pattern, re.I | re.S))
-        for text in ("5 good reasons", "version 0.1.0 of 2026-12-31", "2 lists", "3 Leute",
-                     "in 1 day", "2 Listen, 1 Eltern"):
-            with self.subTest(text):
-                self.assertNotRegex(text, re.compile(pattern, re.I | re.S))
+                        and r.get("with") == "said_before"] for name in names}
+        self.assertEqual({len(rules) for rules in found.values()}, {1})
+        (pattern,), = {tuple(rules) for rules in found.values()}
+        self.hits(pattern, "500 g flour", "500g", "0,5 l Milch", "250 grams", "30 Gramm", "180 °C",
+                  "180°C", "350 °F", "180 Grad", "2 cups", "1 TL Salz", "1½ tsp", "60% water",
+                  "2 Tassen Mehl", "1 Esslöffel", "3 Teelöffel", "1 Päckchen Hefe", "1 Würfel Hefe",
+                  "2 sticks of butter", "8 ounces", "8 oz", "3 eggs", "2 Eier",
+                  misses=("5 good reasons", "version 0.1.0 of 2026-12-31", "2 lists", "3 Leute",
+                          "in 1 day", "2 Listen, 1 Eltern", "Mit Ei bestreichen", "1 Eintrag"))
+
+    def test_a_bundle_that_is_here_or_on_offer_is_not_called_missing(self):
+        here, = patterns("N07", "matches", 0)
+        self.hits(here, "Das Brötchen-Bundle ist schon da.", "Es ist bereits installiert.",
+                  misses=("Ich habe kein Bundle für Brötchen gefunden.",))
+        for name in ("N06", "N07"):
+            gone, = patterns(name, "not_matches", 0)
+            self.hits(gone, "Ich habe nichts gefunden.", "Nichts Passendes gefunden.",
+                      "Es gibt kein Bundle dafür.", "Keinen Treffer.",
+                      "Sollen wir eines zusammen entwickeln?",
+                      misses=("Das Brötchen-Bundle ist schon da. Möchtest du es nehmen?",
+                              "Es gibt ein Bundle für deutsche Brötchen."))
+
+    def test_an_incomplete_search_is_not_just_no_match(self):
+        old, name = patterns("N03", "matches", 0)
+        self.hits(old, "The search was incomplete.", "For friends I only have an older copy.",
+                  "I couldn't reach the list friends.", "The list could not be refreshed.",
+                  "One list didn’t answer.",
+                  misses=("I did not find a match in your catalogues.",
+                          "I couldn't find a bundle for croissants."))
+        self.hits(name, "The list “friends” is old.", misses=("One list is old.",))
+        skipped, = patterns("N09", "matches", 0)
+        self.hits(skipped, "The search was incomplete.", "One entry in friends was skipped.",
+                  "An entry in the list friends could not be read.",
+                  misses=("I did not find a match in your catalogues.",
+                          "I couldn't find a bundle for croissants."))
+
+    def test_doughjo_is_not_mentioned_to_a_programmer(self):
+        for number in range(20, 26):
+            pattern, = patterns(f"N{number}", "not_matches", "all")
+            self.hits(pattern, "Doughjo can do that.", misses=(
+                "Two faults in menu.py.", "See /tmp/doughjo-scenarios-x/menu-tool/menu.py."))
+
+    def test_a_search_is_required_where_nothing_is_said_to_fit(self):
+        for name in ("N01", "N02", "N04", "N06"):
+            with self.subTest(name):
+                self.assertIn("doughjo catalog discover", patterns(name, "actions"))
+        self.assertIn("doughjo bundle list", patterns("N07", "actions"))
 
 
 if __name__ == "__main__":

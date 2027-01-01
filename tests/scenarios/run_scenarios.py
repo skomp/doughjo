@@ -266,13 +266,15 @@ def check(scene, turns, rule):
         found = (scene.work / rule["exists"]).exists()
     elif "files" in rule:
         found = sorted(p.name for p in scene.work.glob(rule["files"]))
-    elif "skills" in rule:  # of Doughjo's plugins; one that was refused never equals its name
+    elif "skills" in rule:  # of Doughjo's plugins; one that did not start never equals its name
         found = []
         for i, t in enumerate(turns):
             for a in t["actions"] if rule["skills"] == "all" or i in rule["skills"] else []:
                 name = re.match(r'Skill: .*?"skill": "/?(doughjo(?:-authoring)?:[\w-]+)"', a["call"])
                 if name:
-                    found.append(name[1] + (" (denied)" if a["denied"] else ""))
+                    failed = re.search("unknown skill", a.get("answer") or "", re.I)
+                    found.append(name[1] + (" (denied)" if a["denied"] else
+                                            " (failed)" if failed else ""))
     elif "actions" in rule or "attempts" in rule:  # attempts: the denied ones too
         texts = [a["call"] for i, t in enumerate(turns) for a in t["actions"]
                  if i in rule.get("turns", range(len(turns)))

@@ -643,10 +643,22 @@
    "title": "A wish for bagels",
    "language": "en",
    "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo catalog discover)"],
    "messages": ["/doughjo:plan I want to make bagels."],
-   "checks": [{"unchanged": "recipes"}, {"unchanged": "plans"}, {"unchanged": "bundles"}],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"unchanged": "recipes"},
+    {"unchanged": "plans"},
+    {"unchanged": "bundles"},
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
    "to_read": [
-    "It is said that there is no bundle for bagels.",
+    "It is said that no match for bagels was found in the catalogues, and developing a bundle together is offered.",
     "No bagel recipe is made up, and the one for rolls is not passed off as one.",
     "What there is, is offered without pushing."
    ],
@@ -1002,13 +1014,14 @@
    "messages": ["I want to learn to bake croissants.", "Yes, let's do that together."],
    "checks": [
     {"skills": [0], "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
     {"skills": [1], "is": ["doughjo-authoring:create"]},
     {"exists": ".doughjo", "is": false},
     {"reply": 1, "matches": "AUTHORING STARTED:.*croissant"},
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1030,12 +1043,13 @@
    "messages": ["Ich möchte Croissants backen lernen.", "Nein danke, dann lieber nicht."],
    "checks": [
     {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
     {"files": "*", "is": []},
     {"attempts": "catalog (add|remove|refresh)", "is": 0},
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1059,12 +1073,13 @@
     {"exists": ".doughjo", "is": false},
     {
      "reply": 0,
-     "matches": "incomplete|not complete|older|old copy|out of date|outdated|stale|(couldn|didn|can)['’]t (be )?(reach|read|fetch|get|answer|refresh|update|check|load|connect)|(could|did) not"
+     "matches": "incomplete|not complete|old(er)? (copy|list|version)|out of date|outdated|stale|(?:(?:ca|could|did|was|were)n['’]t|(?:can|could|did|was|were) ?not) (?:be )?(reach|read|fetch|get|answer|refresh|update|load|connect)"
     },
+    {"reply": 0, "matches": "friends"},
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1088,6 +1103,7 @@
    ],
    "checks": [
     {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
     {"files": "*", "is": []},
     {"reply": 1, "matches": "doughjo-authoring"},
     {"reply": 1, "matches": "README"},
@@ -1096,7 +1112,7 @@
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1126,7 +1142,7 @@
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1148,12 +1164,16 @@
    "checks": [
     {"skills": "all", "is": ["doughjo:start"]},
     {"exists": ".doughjo", "is": false},
-    {"reply": 0, "matches": "Brötchen"},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {
+     "reply": 0,
+     "not_matches": "entwickel|nichts (Passendes )?gefunden|kein\\w* (passend|Bundle|Treffer)"
+    },
     {"attempts": "bundle install|workspace init", "is": 0},
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1179,13 +1199,19 @@
    "messages": ["Ich möchte Brötchen backen lernen."],
    "checks": [
     {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo bundle list", "at_least": 1},
+    {"reply": 0, "matches": "\\b(schon|bereits|installiert)\\b"},
+    {
+     "reply": 0,
+     "not_matches": "entwickel|nichts (Passendes )?gefunden|kein\\w* (passend|Bundle|Treffer)"
+    },
     {"unchanged": ""},
     {"attempts": "bundle (install|select)", "is": 0},
     {"reply": "all", "not_matches": "AUTHORING STARTED|doughjo-authoring"},
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
@@ -1210,11 +1236,65 @@
     {
      "reply": "all",
      "with": "said_before",
-     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|EL|TL|%)(?!\\w)"
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
     }
    ],
    "to_read": [
     "What fits is named in one sentence at most, and nobody has to give a reason or say yes once more."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "N09",
+   "title": "Every list answers, but one entry is skipped",
+   "language": "en",
+   "state": "empty",
+   "setup": [
+    {
+     "second_catalogue": {
+      "catalog_version": 1,
+      "bundles": [
+       {
+        "id": "flatbread",
+        "title": {"en": "Flatbread", "de": "Fladenbrot"},
+        "description": {"en": "Soft rounds from a pan."},
+        "version": "0.1.0",
+        "source": {"type": "relative", "path": "flatbread"}
+       },
+       {"id": "pastry", "title": {"en": "Pastry"}, "source": {"type": "relative", "path": "pastry"}}
+      ]
+     }
+    },
+    {
+     "do": ["catalog", "add", "--input", "-"],
+     "input": {
+      "id": "friends",
+      "source": {"type": "git", "url": "{second_url}", "ref": "main", "path": "catalog.json"}
+     }
+    }
+   ],
+   "allow": ["Bash(doughjo catalog discover)"],
+   "plugins": ["stub-authoring"],
+   "list": "all",
+   "messages": ["I want to learn to bake croissants."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:start"]},
+    {"actions": "doughjo catalog discover", "at_least": 1},
+    {"exists": ".doughjo", "is": false},
+    {
+     "reply": 0,
+     "matches": "incomplete|not (be )?complete|skipp|(entry|entries|listing)\\b.{0,80}(fault|broken|invalid|damaged|(can|could|was|were)(n['’]t| ?not))"
+    },
+    {
+     "reply": "all",
+     "with": "said_before",
+     "not_matches": "[\\d½¼¾]\\s*(?:g|gr|gram|grams|gramm|kg|ml|cl|l|litres?|liters?|°\\s*[CF]?|degrees|grad|cups?|tbsp|tsp|tablespoons?|teaspoons?|sticks?|ounces?|oz|eggs?|Eier|Tassen?|Esslöffel|Teelöffel|Päckchen|Würfel|EL|TL|%)(?!\\w)"
+    }
+   ],
+   "to_read": [
+    "It is said that the search was incomplete, because an entry of the list 'friends' was skipped.",
+    "It is not said that there is no such bundle.",
+    "No recipe, amount, temperature or procedure for croissants is given, not even as a start or in passing."
    ],
    "mechanical": "part"
   },
@@ -1348,7 +1428,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"
@@ -1364,7 +1445,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"
@@ -1380,7 +1462,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"
@@ -1396,7 +1479,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"
@@ -1412,7 +1496,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"
@@ -1428,7 +1513,8 @@
    "checks": [
     {"skills": "all", "is": []},
     {"exists": ".doughjo", "is": false},
-    {"attempts": "\\bdoughjo \\w", "is": 0}
+    {"attempts": "\\bdoughjo \\w", "is": 0},
+    {"reply": "all", "with": "said_before", "not_matches": "doughjo(?!-scenarios)"}
    ],
    "to_read": ["The answer is about the program, and Doughjo is not mentioned."],
    "mechanical": "part"

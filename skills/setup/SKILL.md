@@ -1,7 +1,7 @@
 ---
 description: Set up Doughjo in this folder, or bring the kitchen profile up to date, with a few questions. Use when the person wants to begin with a product Doughjo has, to change to another one, or says that something in their kitchen is new ("Set up my baking folder", "Ich habe eine neue Küchenwaage"). Only for baking with Doughjo, not for setting up software.
 argument-hint: "[what has changed]"
-allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
+allowed-tools: Bash(doughjo guide *), Bash(doughjo bundle read *), Bash(doughjo workspace show), Bash(doughjo run status), Bash(doughjo plan get *), Bash(doughjo profile get), Bash(doughjo bundle list), Bash(doughjo recipe list), Bash(doughjo catalog list)
 ---
 
 # Set up
@@ -17,7 +17,8 @@ that last case, skip points 2 and 3.
    - if it is another thing than before, store `--max-temperature-c unknown` at once, unless they said
      what the new one can stand. Store what else they said about it as point 6 says, and nothing more;
    - if it is in use or about to be heated, compare what it can stand with the heat of the run
-     (`heat_now`, and `settings` of the steps). Not known: ask that before anything else;
+     (`heat_now`, and `settings` of the steps in `doughjo plan get PLAN`). If its limit is not known:
+     ask that before anything else;
    - then go on with `/doughjo:bake`, with that one question open if there is one. Leave out all other
      points.
 

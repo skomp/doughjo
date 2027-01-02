@@ -383,7 +383,9 @@ says that it is a recipe and no approved plan, and what its `status` means. Rule
 - Without `--to` the file is `.doughjo/pages/RECIPE.html`. With `--to` it must be new. `--share` needs `--to`.
 - `--share` leaves out bakes, photos, ratings, free notes and profile. `--with-bakes` adds bakes with ratings
   and photos, never free notes or the profile. `left_out` names what is missing. The words of a person's own
-  recipe stay, and `own_words` warns.
+  recipe stay, and `own_words` warns. So do their target and ratings with `--with-bakes` (`own_words_of_bakes`).
+- Metadata is taken out of the photos on a person's own page too. Where it cannot be, the photo is shown there
+  with the warning `photo_with_metadata`, and left out of a page to pass on (`photo_not_cleaned`).
 - `--open` asks for a browser. If there is none, `opened` is false and the command still succeeds.
 - At most 6 photos, and 20 MiB of pictures and photos together. What does not fit is counted on the page.
 - Pictures are read from the installed release. A stored recipe and a plan have none, so a release may add or

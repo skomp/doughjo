@@ -156,7 +156,7 @@ It shows the recipe and not your plan. For the bake itself, take the kitchen she
 **To pass it on,** say so: "I want to give my recipe to a friend". The coach makes a separate file without
 your bakes, photos, ratings, notes and profile, after saying what is in it. In a recipe of your own, what
 you wrote in it stays. Photos and ratings come along only if you ask for them. The place and other hidden
-data are taken out of the photos, but look at what is to be seen in them. Doughjo sends the file nowhere:
+data are taken out of the photos, and a photo where that is not possible is left out. Look yourself at what is to be seen in them. Doughjo sends the file nowhere:
 you do that yourself.
 
 ## Catalogues

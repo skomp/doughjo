@@ -94,8 +94,8 @@ RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
     "derived_from", "equipment_unavailable", "heat_left_on", "heat_reported_in_part", "in_pieces",
     "invalid", "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
-    "not_counted_as_heat", "not_scaled", "out_of_range", "own_words", "paused", "photo_missing",
-    "photo_not_cleaned", "photos_left_out", "pictures_left_out", "preparation_timing_unknown",
+    "not_counted_as_heat", "not_scaled", "out_of_range", "own_words", "own_words_of_bakes", "paused",
+    "photo_missing", "photo_not_cleaned", "photo_not_shown", "photo_with_metadata", "photos_left_out", "pictures_left_out", "preparation_timing_unknown",
     "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
     "rating_unknown", "readiness_unknown", "record_cut_off", "reference_missing",
     "removed", "report_not_applied", "review_damaged", "run_damaged", "several_changes", "single_change", "stale",
@@ -423,6 +423,7 @@ class SkillsTest(unittest.TestCase):
         text = " ".join(others.split())
         self.assertIn("**Photos and ratings** only if the person asks for them and says a clear yes", text)
         self.assertIn("never pass on the page made for themselves", text)
+        self.assertLess(text.index("doughjo review show RUN"), text.index("`--with-bakes`"))
         self.assertNotIn("--with-bakes", section(SKILLS["show"], "For themselves"))
 
     def test_a_readable_recipe_is_made_in_one_place(self):
@@ -433,13 +434,14 @@ class SkillsTest(unittest.TestCase):
         self.assertIn("/doughjo:show", SKILLS["export"].read_text("utf-8"))
         self.assertIn("/doughjo:export", SKILLS["show"].read_text("utf-8"))
 
-    def test_the_warnings_named_for_a_page_exist(self):
+    def test_every_warning_about_a_page_is_explained(self):
         table = section(SKILLS["show"], "Warnings and errors")
         codes = {code for row in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
                  for code in re.findall(r"`([a-z_]+)`", row)}
         core = (ROOT / "core/doughjo/page.py").read_text("utf-8")
         self.assertGreater(len(codes), 5)
-        self.assertEqual([code for code in codes if f'"{code}"' not in core], [])
+        self.assertEqual(codes, set(re.findall(
+            r'"((?:own|photos?|pictures|review|run)_\w+)",', core)))
 
     def test_no_recipe_is_given_instead_of_a_bundle(self):
         ban = " ".join(section(NO_MATCH, "No recipe instead").split())

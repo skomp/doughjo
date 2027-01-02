@@ -357,8 +357,8 @@ page that people get when they ask to see a recipe. Without pictures the page is
 - A picture has at most 2 MiB and 50 million pixels, its content fits its name, and it is not cut off. All
   pictures count towards the 20 MiB of the bundle. A page holds 20 MiB of pictures. The same file in
   several steps counts each time.
-- An `.svg` is a plain drawing: no script, event attribute, `foreignObject`, HTML, DOCTYPE or entity, and no
-  reference to anything outside the file. An embedded `data:` image is refused too. Use `.png` or `.jpg` for that.
+- An `.svg` is a plain drawing: no script, event attribute, `foreignObject`, HTML, DOCTYPE or entity, no element
+  inside a `style`, and no reference to anything outside the file. An embedded `data:` image is refused too. Use `.png` or `.jpg` for that.
 - **Use only what you may pass on:** your own pictures, or those with a licence that allows it. A picture
   found on the web without one is not free. Nothing checks what you write in `credit` and `licence`.
 - **A picture of a result is a claim.** Show what came out of this recipe, or say in `caption` what it is instead.

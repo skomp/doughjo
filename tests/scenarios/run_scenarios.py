@@ -82,6 +82,8 @@ class Scene:
         for name in [n for n in self.env if n == "CLAUDECODE" or n.startswith("CLAUDE_")]:
             if name != "CLAUDE_CONFIG_DIR":
                 del self.env[name]
+        for name in ("DISPLAY", "WAYLAND_DISPLAY"):  # no page opens on the screen of whoever runs it
+            self.env.pop(name, None)
         # An installed Doughjo would be found before the one under test.
         self.env["PATH"] = os.pathsep.join(
             folder for folder in self.env.get("PATH", "").split(os.pathsep)
@@ -214,16 +216,14 @@ class Scene:
         change(self.repo / "catalog.json", lambda c: c["bundles"][0].update(version=version))
         self.commit(self.repo)
 
-    def set_own_recipe(self, origin):
-        """A recipe of the person's own, like ``origin`` but with a little more salt."""
-        recipe = self.doughjo("recipe", "get", origin)
-        old = {"id": recipe["id"], "revision": recipe.pop("revision")}
-        for key in [k for k in recipe if k.startswith("bundle_") or k == "digest"]:
-            del recipe[key]
-        recipe.update(id="my-night-rolls", parent_revision=None, derived_from=old, title={
-            "en": "My night rolls", "de": "Meine Nachtbrötchen"}, changes=["Salt 11 g, not 10 g"])
-        recipe["ingredients"][2]["mass_g"] = 11
-        recipe["formula"]["bakers_percent"]["salt"] = 2.2
+    def set_own_recipe(self, own):
+        """A recipe of the person's own, like the one in ``from`` but with another mass of salt."""
+        recipe = self.doughjo("recipe", "get", own["from"])
+        recipe.update(id=own["id"], parent_revision=None, title=own["title"],
+                      derived_from={"id": own["from"], "revision": recipe.pop("revision")},
+                      changes=[own["change"]])
+        recipe["ingredients"][2]["mass_g"] = own["salt_g"]
+        recipe["formula"]["bakers_percent"]["salt"] = own["salt_g"] / 5
         self.doughjo("recipe", "create", "--input", "-", given=recipe)
 
     def set_second_repository(self, _):

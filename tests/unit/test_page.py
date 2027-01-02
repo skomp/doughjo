@@ -128,7 +128,7 @@ class ContentTest(PageCase):
     def test_everything_in_its_order(self):
         for language, words in (
                 ("en", ("Rolls (synthetic) ", "It is not a recipe to make.", "Untested:",
-                        "not an approved plan", "Baked so far: never.", "Published recipe",
+                        "not an approved plan", "Baked so far: never.", "Recipe from the bundle “With",
                         "An adaptation, not the original.", "Overnight dough",
                         "Pieces: 4 of 200 g each", "55 to 75 min", "Ingredients", "Flour 500 g 100 %",
                         "Water 300 g 60 %", "Flour for the board (optional, extra, not counted in "
@@ -141,7 +141,7 @@ class ContentTest(PageCase):
                         "Golden all over", "Changes since revision 1", "Longer rest", "Sources",
                         "Pictures", "Drawn for the tests of Doughjo, licence: CC0 1.0")),
                 ("de", ("Brötchen (synthetisch) ", "Ungetestet:", "kein freigegebener Plan",
-                        "Bisher gebacken: noch nie.", "Veröffentlichtes Rezept", "Zutaten",
+                        "Bisher gebacken: noch nie.", "Rezept aus dem Bundle „Mit", "Zutaten",
                         "Mehl 500 g 100 %", "Wenn etwas schiefgeht", "Schritte", "1. Teig mischen",
                         "Jetzt beginnen: Backofen vorheizen", "Ober-/Unterhitze",
                         "Die Kruste ist goldbraun.", "Änderungen seit Revision 1", "Quellen",
@@ -183,6 +183,8 @@ class ContentTest(PageCase):
         self.assertIn("This recipe shortens “Heat the oven” to 5 min; 15 min are usual.",
                       parsed.text)
         self.assertNotIn("this plan", parsed.text)
+        self.assertIn("Where the goal says something else, the steps count.", parsed.text)
+        self.assertNotIn("the steps count", self.make()[0].text)
 
     def test_every_status_and_an_own_recipe_with_the_picture_of_its_origin(self):
         for status, word in (("hypothesis", "Untested"), ("tested", "Tested"),
@@ -221,6 +223,17 @@ class ContentTest(PageCase):
         self.assertEqual(len(self.make()[0].images), 4)
         self.assertEqual(len(self.make(revision=2)[0].images), 5)
 
+    def test_a_path_that_is_written_in_another_way(self):
+        self.release((ROLLS, lambda r: r["pictures"][0].update(file="./images//baked.jpg")))
+        parsed, _ = self.make()
+        self.assertEqual(len(parsed.images), 5)
+        self.assertEqual(parsed.text.count("Drawn, not baked:"), 1)  # still one file
+
+    def test_the_name_of_the_first_column_is_only_for_who_does_not_see_it(self):
+        self.make()
+        self.assertIn('<th scope="col"><span class="unseen">Ingredients</span></th>', self.html)
+        self.assertRegex(self.html, r"\.unseen \{[^}]*clip-path")
+
     def test_the_policy_allows_the_one_style(self):
         self.make()
         style = re.search(r"<style>(.*?)</style>", self.html, re.S)[1]
@@ -248,11 +261,16 @@ class BakesTest(PageCase):
         self.bake(rating=None, day="2027-01-01", end="abandoned")
         parsed, told = self.make()
         for word in ("Baked so far: 2 ×, the last time: 2026-12-31.", "Your own bakes",
-                     "no pictures of the published recipe", "2026-12-31, revision 2",
+                     "They do not come from the bundle.", "2026-12-31, revision 2",
                      "Target: crisp", "Crumb: 5 of 5", "2026-12-30, revision 2", "Crumb: 3 of 5"):
             self.assertIn(word, parsed.text)
         self.assertNotIn("2027-01-01", parsed.text)
-        self.assertRegex(parsed.text, r"HEIC: \.doughjo/attachments/[0-9a-f]{64}\.heic")
+        self.assertRegex(parsed.text, r"HEIC, .* in the folder \.doughjo/attachments, and its "
+                         r"name begins with [0-9a-f]{12}\.")
+        self.assertEqual([w["code"] for w in told["warnings"]], ["photo_not_shown"])
+        named, = told["warnings"][0]["values"]["files"]
+        self.assertTrue((self.ws.root / "attachments" / named).is_file())
+        self.assertIn(f"begins with {named[:12]}.", parsed.text)
         self.assertEqual(self.bodies(parsed)[-2:], [jpeg(8, 8), png(8, 8)])
         self.assertEqual(parsed.images[-1][0], "Photo 1 of the bake, 2026-12-30")
         self.assertEqual(told["left_out"], [])
@@ -360,7 +378,8 @@ class ShareTest(PageCase):
         self.assertEqual(len(parsed.images), 5 + 3)
         self.assertEqual({entry["what"]: entry["count"] for entry in told["left_out"]}, {
             "photos": 2, "free notes": 2, "profile": 1})
-        warning, = told["warnings"]
+        warning, words = told["warnings"]
+        self.assertEqual(words["code"], "own_words_of_bakes")
         self.assertEqual((warning["code"], sorted(name[-5:] for name in warning["values"]["files"])),
                          ("photo_not_cleaned", [".heic", ".webp"]))
 
@@ -368,7 +387,20 @@ class ShareTest(PageCase):
         self.personal()
         parsed, told = self.make()
         self.assertIn(self.photos[-1], self.bodies(parsed))
-        self.assertEqual(told["warnings"], [])
+        self.assertEqual([(w["code"], len(w["values"]["files"])) for w in told["warnings"]],
+                         [("photo_not_shown", 1), ("photo_with_metadata", 1)])
+
+    def test_a_bake_of_which_nothing_was_said_has_no_words(self):
+        self.bake(rating=None)
+        self.assertEqual(self.share(with_bakes=True)[1]["warnings"], [])
+
+    def test_a_damaged_photo_is_on_no_page(self):
+        self.bake(b"\xff\xd8\xff junk", png(8, 8)[:-3])
+        for make in (self.make, lambda: self.share(with_bakes=True)):
+            parsed, told = make()
+            self.assertEqual(len(parsed.images), 5)
+            self.assertEqual(told["left_out"][0], {"what": "photos", "count": 2})
+            self.assertEqual(told["warnings"][0]["code"], "photo_missing")
 
     def test_the_words_of_an_own_recipe_stay_and_the_answer_says_so(self):
         self.own(title="From SECRET-PLACE")

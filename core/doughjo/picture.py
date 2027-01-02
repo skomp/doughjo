@@ -44,6 +44,14 @@ def problem(body: bytes, suffix: str) -> str | None:
     return None
 
 
+def is_whole(body: bytes) -> bool:
+    """Whether a JPEG, PNG or WebP picture comes apart to its end and has an image."""
+    try:
+        return bool(_size(kind(body), _parts(body)))
+    except (KeyError, ValueError, IndexError):
+        return False
+
+
 # --- the parts of a file ---------------------------------------------------------------
 
 # In the data after a start of scan: a marker that is no stuffing, restart or filling.
@@ -265,6 +273,8 @@ def _problem_of_svg(body: bytes) -> str | None:
 
     def start(name, attributes):
         space, _, local = name.rpartition(" ")
+        if inside and inside[-1] == "style":  # it would part the text that is looked at
+            refuse("an element inside a style")
         if not inside and (space, local) != (_SVG, "svg"):
             raise _Refused("its content is not that of a .svg picture")
         inside.append(local)

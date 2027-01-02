@@ -13,7 +13,7 @@ import html
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import bundle, calc, export, history, journal, jsonio, paths, picture, plan as plans
 from . import review as reviews, run as runs, schema, sheet, state as states
@@ -33,13 +33,16 @@ _WORDS = {
         "historical": "Historical: this recipe is kept to look things up.",
         "no_plan": "This is a recipe and not an approved plan: nobody has checked that it fits "
                    "your kitchen.",
+        "steps_count": "Steps were changed for this recipe. Where the goal says something else, "
+                       "the steps count.",
         "never": "Baked so far: never.",
         "baked": "Baked so far: {count} ×, the last time: {day}.",
         "baked_before": "Baked so far: not in this revision. Another one: {count} ×, the last "
                         "time: {day}.",
-        "published": "Published recipe from “{bundle}” {version}, revision {revision}",
-        "own": "Your own recipe, for “{bundle}” {version}, revision {revision}",
-        "own_shared": "A personal recipe, for “{bundle}” {version}, revision {revision}",
+        "shipped": "Recipe from the bundle “{bundle}” {version}, revision {revision}",
+        "own": "Your own recipe, for the bundle “{bundle}” {version}, revision {revision}",
+        "own_shared": "A personal recipe, for the bundle “{bundle}” {version}, revision "
+                      "{revision}",
         "made_from": "Made from: {title}, revision {revision}",
         "process": "Process", "grams": "Grams", "percent_short": "Percent",
         "signs": "The times are a guide; the signs decide.",
@@ -48,13 +51,12 @@ _WORDS = {
         "of_origin": "Picture of the recipe that this one was made from",
         "too_large": "A picture is left out, since the page would be too large: {alt}",
         "bakes": "Your own bakes", "bakes_shared": "Own bakes",
-        "apart": "These photos are from the bakes themselves. They are no pictures of the "
-                 "published recipe.",
+        "apart": "These photos are from the bakes themselves. They do not come from the bundle.",
         "recorded": "recorded on {day}", "target": "Target", "of_most": "{value} of {most}",
         "bake": "{day}, revision {revision}",
         "photo": "Photo {number} of the bake, {day}",
-        "heic": "A browser cannot show this photo, since its format is HEIC: "
-                ".doughjo/attachments/{file}",
+        "heic": "A photo is in the format HEIC, which most browsers cannot show. It is in the "
+                "folder .doughjo/attachments, and its name begins with {start}.",
         "more_photos": "Photos that are not on this page: {count}",
     },
     "de": {
@@ -64,13 +66,16 @@ _WORDS = {
         "historical": "Historisch: Dieses Rezept wird zum Nachschlagen aufbewahrt.",
         "no_plan": "Das ist ein Rezept und kein freigegebener Plan: Niemand hat geprüft, ob es "
                    "zu deiner Küche passt.",
+        "steps_count": "Für dieses Rezept wurden Schritte geändert. Wo das Ziel etwas anderes "
+                       "sagt, gelten die Schritte.",
         "never": "Bisher gebacken: noch nie.",
         "baked": "Bisher gebacken: {count} ×, zuletzt: {day}.",
         "baked_before": "Bisher gebacken: nicht in dieser Revision. Eine andere: {count} ×, "
                         "zuletzt: {day}.",
-        "published": "Veröffentlichtes Rezept aus „{bundle}“ {version}, Revision {revision}",
-        "own": "Dein eigenes Rezept, für „{bundle}“ {version}, Revision {revision}",
-        "own_shared": "Ein persönliches Rezept, für „{bundle}“ {version}, Revision {revision}",
+        "shipped": "Rezept aus dem Bundle „{bundle}“ {version}, Revision {revision}",
+        "own": "Dein eigenes Rezept, für das Bundle „{bundle}“ {version}, Revision {revision}",
+        "own_shared": "Ein persönliches Rezept, für das Bundle „{bundle}“ {version}, Revision "
+                      "{revision}",
         "made_from": "Entstanden aus: {title}, Revision {revision}",
         "process": "Ablauf", "grams": "Gramm", "percent_short": "Prozent",
         "signs": "Die Zeiten sind ein Anhalt, die Anzeichen entscheiden.",
@@ -79,13 +84,13 @@ _WORDS = {
         "of_origin": "Bild des Rezepts, aus dem dieses entstanden ist",
         "too_large": "Ein Bild fehlt, weil die Seite sonst zu groß wäre: {alt}",
         "bakes": "Selbst gebacken", "bakes_shared": "Selbst gebacken",
-        "apart": "Diese Fotos zeigen, was beim Backen herauskam. Sie sind keine Bilder des "
-                 "veröffentlichten Rezepts.",
+        "apart": "Diese Fotos zeigen, was beim Backen herauskam. Sie stammen nicht aus "
+                 "dem Bundle.",
         "recorded": "aufgezeichnet am {day}", "target": "Ziel", "of_most": "{value} von {most}",
         "bake": "{day}, Revision {revision}",
         "photo": "Foto {number} vom Backen, {day}",
-        "heic": "Dieses Foto kann ein Browser nicht zeigen, weil es im Format HEIC ist: "
-                ".doughjo/attachments/{file}",
+        "heic": "Ein Foto hat das Format HEIC, das die meisten Browser nicht zeigen können. Es "
+                "liegt im Ordner .doughjo/attachments, und sein Name beginnt mit {start}.",
         "more_photos": "Fotos, die nicht auf dieser Seite sind: {count}",
     },
 }
@@ -144,6 +149,7 @@ h4 { font-size: 1.15rem; margin: 0 0 .5rem; }
 p, ul, dl { margin: .5rem 0; }
 ul { padding-left: 1.25rem; }
 a { color: var(--link); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .goal { font-size: 1.15rem; }
 .soft, figcaption { color: var(--soft); font-size: .9375rem; }
 .note, .alarm { padding: .75rem 1rem; border-radius: .5rem; margin: 1rem 0; }
@@ -246,7 +252,8 @@ class _Recipe(sheet._Sheet):
         """Those of a bundle, as far as there is room; ``files`` are its contents."""
         shown = []
         for entry in listed:
-            body, alt = files[entry["file"]], self.page.text(entry["alt"])
+            name = PurePosixPath(entry["file"]).as_posix()  # "./a//b" is the file a/b too
+            body, alt = files[name], self.page.text(entry["alt"])
             if len(body) > self.room:
                 self.too_large += 1
                 self.add(f'<p class="soft">{self.say("too_large", alt=alt)}</p>')
@@ -254,7 +261,7 @@ class _Recipe(sheet._Sheet):
             self.room -= len(body)
             caption = self.page.text(entry["caption"]) if "caption" in entry else ""
             shown.append((body, alt, ". ".join(filter(None, (caption, note)))))
-            self.credits.setdefault(entry["file"], ", ".join((
+            self.credits.setdefault(name, ", ".join((
                 f"{caption or alt}: {self.page.text(entry['credit'])}",
                 f"{self.words['licence']}: {self.page.text(entry['licence'])}",
                 *([self.page.address(entry["source"])] if "source" in entry else []))))
@@ -264,7 +271,7 @@ class _Recipe(sheet._Sheet):
 
     def origin(self, made_from: dict | None) -> list:
         recipe, parts = self.plan["recipe"], self.plan
-        word = "published"
+        word = "shipped"
         if is_personal(recipe["id"]):
             word = "own_shared" if self.shared else "own"
         lines = [self.say(word, bundle=self.page.text(parts["bundle"]["name"]),
@@ -291,6 +298,7 @@ class _Recipe(sheet._Sheet):
                       for entry in plans.assumptions(recipe, self.page.language)]
         self.add(f"<h1>{self.page.text(recipe['title'])}</h1>",
                  f'<p class="goal">{self.page.text(recipe["goal"])}</p>',
+                 *([f"<p>{self.words['steps_count']}</p>"] if self.changed() else []),
                  f'<div class="note"><p>{self.strong(self.words[recipe["status"]])}</p>',
                  f"<p>{self.words['no_plan']}</p>", *([f"<p>{baked}</p>"] if baked else []),
                  "</div>", '<div class="soft">')
@@ -308,7 +316,8 @@ class _Recipe(sheet._Sheet):
             self.add(f'<tr><th scope="row">{name}</th><td>{self.number(mass)} g</td>'
                      + (f"<td>{percent}</td>" if shares else "") + "</tr>")
 
-        self.add(f'<table><thead><tr><th scope="col">{self.words["ingredients"]}</th>'
+        self.add(f'<table><thead><tr><th scope="col">'
+                 f'<span class="unseen">{self.words["ingredients"]}</span></th>'
                  f'<th scope="col">{self.words["grams"]}</th>'
                  + (f'<th scope="col">{self.words["percent_short"]}</th>' if shares else "")
                  + "</tr></thead><tbody>")
@@ -380,7 +389,7 @@ class _Recipe(sheet._Sheet):
                        + self.ratings(bake))
             self.figures([(body, self.say("photo", number=number, day=day), "")
                           for number, body in enumerate(bake["shown"], 1)])
-            self.add(*(f'<p class="soft">{self.say("heic", file=self.page.text(name))}</p>'
+            self.add(*(f'<p class="soft">{self.say("heic", start=self.page.text(name[:12]))}</p>'
                        for name in bake["heic"]), "</article>")
         if hidden:
             self.add(f'<p class="soft">{self.say("more_photos", count=hidden)}</p>')
@@ -491,7 +500,7 @@ def _bakes(ws: Workspace, recipe: dict, warnings: list) -> list:
             "known": began is not None, "day": (began or run.records[0]["recorded_at"])[:10],
             "revision": made["revision"], "schema": run.plan["evaluation_schema"],
             "target": made["goal"] if target is None or is_unknown(target) else target,
-            "evaluation": rated if isinstance(rated, dict) else None,
+            "said": bool(said), "evaluation": rated if isinstance(rated, dict) else None,
             "notes": sum(note is not None for note in notes),
             "photos": list(dict.fromkeys(str(r["data"]["attachment"]["file"])
                                          for r in run.records if "attachment" in r["data"])),
@@ -501,7 +510,7 @@ def _bakes(ws: Workspace, recipe: dict, warnings: list) -> list:
 
 def _photos(ws: Workspace, bakes: list, room: int, shared: bool, warnings: list) -> int:
     """Put the newest photos into ``bakes``; the answer is how many are not shown."""
-    left, over, lost, unclean = MAX_PHOTOS, 0, [], []
+    left, over, lost, unclean, kept = MAX_PHOTOS, 0, [], [], []
     for bake in bakes:
         for name in reversed(bake["photos"]):
             if name.endswith(".heic"):
@@ -520,14 +529,21 @@ def _photos(ws: Workspace, bakes: list, room: int, shared: bool, warnings: list)
                 over += 1
                 continue
             clean = picture.without_metadata(body)
-            if clean is None and (shared or picture.kind(body) not in _MIME):
-                (unclean if picture.kind(body) in _MIME else lost).append(name)
-                continue
+            if clean is None:
+                whole = picture.is_whole(body)
+                (lost if not whole else unclean if shared else kept).append(name)
+                if shared or not whole:
+                    continue
             body = clean or body
             left, room = left - 1, room - len(body)
             bake["shown"].insert(0, body)
     for code, names, said in (
-            ("photo_missing", lost, "cannot be read"),
+            ("photo_missing", lost, "are gone or damaged, so they are left out"),
+            ("photo_not_shown", [name for bake in bakes for name in bake["heic"]],
+             "are in the format HEIC, which most browsers cannot show; the page says so"),
+            ("photo_with_metadata", kept, "are on the page with their metadata, such as a place, "
+             "which cannot be taken out of this kind of file: do not give the page away, make one "
+             "with --share"),
             ("photo_not_cleaned", unclean, "may hold metadata such as a place, which cannot be "
              "taken out of this kind of file, so they are left out")):
         if names:
@@ -583,6 +599,10 @@ def make(ws: Workspace, recipe_id: str, revision: int | None = None, *,
     if with_own and bakes:
         hidden = _photos(ws, bakes, page.room, share, warnings)
         page.bakes(bakes, hidden)
+        if share and any(bake["said"] for bake in bakes):
+            warnings.append(warning(
+                "own_words_of_bakes", "what you said of your bakes, their target and rating, is on "
+                "the page in your words"))
     parent = recipe["parent_revision"]
     page.texts("changes" if parent is None else "changes_since",
                [page.page.text(text) for text in recipe["changes"]], revision=parent)

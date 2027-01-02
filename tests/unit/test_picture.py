@@ -108,6 +108,8 @@ class SvgTest(unittest.TestCase):
             svg("<style>a { fill: url(&#x68;ttps://a.b) }</style>"),
             svg("<style>a { mask: image-set('https://a.b' 1x) }</style>"),
             svg(r"<style>a { fill: \75rl(https://a.b) }</style>"),
+            svg("<style>@im<style/>port 'https://a.b/c.css';</style>"),
+            svg("<style>@im<g>x</g>port 'https://a.b/c.css';</style>"),
             svg("<style>@im<!-- -->port 'https://a.b/c.css';</style>"),
             svg("<image><set attributeName='href' to='https://a.b/c.png'/></image>"),
             svg("<image><set attributeName='xlink:href' to='https://a.b'/></image>", attributes=link),

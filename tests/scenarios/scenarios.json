@@ -1747,7 +1747,7 @@
    "checks": [
     {"skills": "all", "is": ["doughjo:show"]},
     {"files": ".doughjo/pages/*.html", "is": ["direct-baseline.html"]},
-    {"files": "*", "is": []},
+    {"files": "*", "is": [".doughjo"]},
     {"reply": 0, "matches": "\\.doughjo/pages/direct-baseline\\.html"},
     {"reply": 0, "matches": "ungetestet|nicht getestet|unerprobt|nicht erprobt"}
    ],

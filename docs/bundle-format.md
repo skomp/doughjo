@@ -309,7 +309,8 @@ first, so say so where you publish the bundle.
 
 A reference records what a book, a school or a website published, as it stands there. It has no
 steps, so nobody can plan with it. A recipe made from it names it in `based_on`, and says in
-`changes` and `sources` what it adds or changes. It is still a `hypothesis`: that a formula was
+`changes` and `sources` what it adds or does differently. To people it is called a recipe of its own
+that is based on the published one, not the original. It is still a `hypothesis`: that a formula was
 published does not show that your recipe works.
 
 | Key | Type | Required | What it holds |
@@ -328,6 +329,13 @@ published does not show that your recipe works.
 
 Write only what you read in the source. Do not fill a gap: name it in `not_stated`, and put your own
 value into the recipe. The second example below has a reference.
+
+What a source publishes may be under a licence:
+
+- Note the licence of the source in `notes`, as the source states it.
+- Take over facts, such as amounts, times and temperatures, and short original terms only.
+- Write the instructions yourself.
+- Take over texts or pictures only if their licence allows it.
 
 ## Pictures
 

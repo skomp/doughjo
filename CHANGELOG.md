@@ -13,7 +13,7 @@
   names its own. The coach asks what you want and shows the recipes that fit. Existing bundles, recipes,
   plans and bakes stay as they are.
 - A bundle can record published recipes, and its own recipes can name the one they go back to. Plans and
-  exports say that they are adaptations.
+  exports say that such a recipe is one of its own, not the original.
 - A recipe can list what is not part of the pieces, such as fat for frying or a filling put in later.
   It does not count in the total (`schema_version` 2 as well).
 - If a new version of a bundle makes something with another process than the one a recipe was written for,

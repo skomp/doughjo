@@ -132,9 +132,9 @@ plan. In both cases you can go back to the older version, or begin anew with a p
 ## Published recipes as the starting point
 
 A recipe can go back to one that a school, a book or a website has published. The coach then tells you
-who published it, what it says, what it leaves open, and what the bundle has changed or added. **You
-bake the adaptation, not the original.** That the original was published does not show that the
-adaptation works: until somebody has baked it, it counts as untested.
+who published it, what it says, what it leaves open, and what the bundle does differently or adds. **You
+bake a recipe of its own, not the original.** That the original was published does not show that this
+recipe works: until somebody has baked it, it counts as untested.
 
 ## Your own recipes
 

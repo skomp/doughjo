@@ -28,8 +28,11 @@ made. When you show such a recipe or its plan, say who published the original an
 
 - what the source states: `ingredients` and `parameters` of its file, which `references` names;
 - what it does not state: `not_stated`;
-- what the bundle changed or added: `changes` of the recipe. For a recipe of their own, read those of
+- what the bundle does differently or adds: `changes` of the recipe. For a recipe of their own, read those of
   the one it was made from as well.
+
+Say "a recipe of its own, based on …", in German "ein eigenständiges Rezept, Grundlage ist …". Do not
+call it an adaptation or a changed version of the original ("Bearbeitung").
 
 Never:
 

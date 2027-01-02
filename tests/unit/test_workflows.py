@@ -396,18 +396,18 @@ class ReferenceTest(WorkflowCase):
         export.export(self.ws, "plan", [made["id"]], target, language=language)
         return next(target.glob("*.md")).read_text("utf-8")
 
-    def test_the_sheet_says_that_the_recipe_is_an_adaptation(self):
+    def test_the_sheet_says_that_the_recipe_is_not_the_original(self):
         made = plan.create(self.ws, "slow")
         for language, *words in (
-                ("en", "An adaptation, not the original. It is based on: Overnight dough",
+                ("en", "A recipe of its own, not the original. It is based on: Overnight dough",
                  "read on 2027-01-02"),
-                ("de", "Eine Bearbeitung, nicht das Original. Sie beruht auf: Teig über Nacht",
+                ("de", "Ein eigenständiges Rezept, nicht das Original. Grundlage: Teig über Nacht",
                  "gelesen am 2027-01-02")):
             text = self.sheet(made, language)
             line, = [line for line in text.splitlines() if words[0] in line]
             for word in (words[1], "Example School", "Worksheet 1", "example.org/worksheet-1"):
                 self.assertIn(word, line)
-        self.assertNotIn("adaptation", self.sheet(plan.create(self.ws, "quick"), "en"))
+        self.assertNotIn("not the original", self.sheet(plan.create(self.ws, "quick"), "en"))
 
 
 class BakeCase(WorkflowCase):

@@ -129,7 +129,7 @@ class ContentTest(PageCase):
         for language, words in (
                 ("en", ("Rolls (synthetic) ", "It is not a recipe to make.", "Untested:",
                         "not an approved plan", "Baked so far: never.", "Recipe from the bundle “With",
-                        "An adaptation, not the original.", "Overnight dough",
+                        "A recipe of its own, not the original.", "Overnight dough",
                         "Pieces: 4 of 200 g each", "55 to 75 min", "Ingredients", "Flour 500 g 100 %",
                         "Water 300 g 60 %", "Flour for the board (optional, extra, not counted in "
                         "the total) 20 g", "Together 810 g", "What you need", "Bowl", "Oven",

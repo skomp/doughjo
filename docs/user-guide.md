@@ -22,6 +22,7 @@ or when you made a mistake.
 | "My rolls from the last bake came out too soft" | judges a finished bake and picks one change for next time | `/doughjo:review` |
 | "What was different between my last two bakes?" | lists or compares your bakes | `/doughjo:history` |
 | "Why does dough need rest?" | explains something; changes nothing | `/doughjo:learn` |
+| "Show me my recipe", "Zeig mir mein Rezept" | opens the recipe as a page with its steps and pictures | `/doughjo:show` |
 | "Can I print the plan of the bake?" | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export` |
 
 The sentences are examples, and other words are fine. This is meant for English and German; other
@@ -31,7 +32,7 @@ sentence. The command always works. You can write more behind it, such as
 
 When one part is done, the coach names the next one and goes on with it if you agree. What needs your
 clear yes is still asked each time: making the folder, trusting a source, a plan, the start of a bake,
-giving one up, an export, adding or removing a catalogue.
+giving one up, an export, a page to pass on, adding or removing a catalogue.
 
 ## If there is no bundle for your wish
 
@@ -104,7 +105,7 @@ measurement, heat, a preparation, a correction, a pause. None of them can change
 you agreed to something, or end a bake.
 
 Claude Code still asks when you agree to a change of the plan, when a bake starts or ends, when you
-agree to a plan or a source, and for an export. Leave those questions in place.
+agree to a plan or a source, for an export, and for the page of a recipe. Leave those questions in place.
 
 **Tried so far,** in test conversations that were given such rules on the command line, not in this
 file:
@@ -141,6 +142,22 @@ Say what you want to change when you plan the next bake. For other times or temp
 the starting recipe stays as it is and only the plan differs. For other ingredients or amounts, or for a
 change you want to keep, the coach makes a recipe of your own. Its id starts with `my-`. A changed
 recipe is a new revision, and the old one stays.
+
+## Your recipe as a page
+
+"Show me my recipe" makes one page of it: ingredients, equipment, every step with times and signs, the
+safety texts, the sources, and pictures if the bundle has some. It says at the top whether the recipe is
+untested. Your own bakes follow, with their ratings and photos, apart from the pictures of the bundle. The
+page opens in your browser, if the computer has a screen. Otherwise the coach tells you where the file is. It
+needs no network, and you can print it. It is a copy, made anew each time you ask.
+
+It shows the recipe and not your plan. For the bake itself, take the kitchen sheet.
+
+**To pass it on,** say so: "I want to give my recipe to a friend". The coach makes a separate file without
+your bakes, photos, ratings, notes and profile, after saying what is in it. In a recipe of your own, what
+you wrote in it stays. Photos and ratings come along only if you ask for them. The place and other hidden
+data are taken out of the photos, but look at what is to be seen in them. Doughjo sends the file nowhere:
+you do that yourself.
 
 ## Catalogues
 

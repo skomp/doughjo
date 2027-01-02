@@ -18,13 +18,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from doughjo import catalog, cli
+from doughjo import bundle, catalog, cli, page, picture
 from doughjo.errors import EXIT_STATUS, DoughjoError
 from tests import ROOT
 from tests.unit.test_cli import run_main
 
 NAMES = ("start", "setup", "catalog", "bundle", "plan", "bake", "resume", "review", "history",
-         "learn", "status", "export")
+         "learn", "status", "show", "export")
 CONTRACT = "`doughjo guide coaching-contract`"
 ONE_COMMAND = ("**Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, "
                "`echo` or `cd`. The exit code is shown anyway.")
@@ -41,7 +41,7 @@ STEPPING = {"run advance", "run at", "run heat", "run prepare", "run note", "run
             "run changed", "run skip", "run pause", "run resume"}
 # Each needs a yes of its own, and the text says so just before it.
 ASKING = ("workspace init", "bundle install", "bundle update", "bundle select", "catalog add",
-          "catalog remove", "plan approve", "run start", "run abandon", "export")
+          "catalog remove", "plan approve", "run start", "run abandon", "export", "page RECIPE --share")
 # What has a short command, by the type of the event.
 SHORT_FORMS = {"step_completed", "reconciled", "step_reopened", "step_skipped",
                "preparation_started", "preparation_done", "deviation_reported"}
@@ -94,10 +94,11 @@ RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
     "derived_from", "equipment_unavailable", "heat_left_on", "heat_reported_in_part", "in_pieces",
     "invalid", "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
-    "not_counted_as_heat", "not_scaled", "out_of_range", "paused", "preparation_timing_unknown",
+    "not_counted_as_heat", "not_scaled", "out_of_range", "own_words", "paused", "photo_missing",
+    "photo_not_cleaned", "photos_left_out", "pictures_left_out", "preparation_timing_unknown",
     "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
     "rating_unknown", "readiness_unknown", "record_cut_off", "reference_missing",
-    "removed", "report_not_applied", "run_damaged", "several_changes", "single_change", "stale",
+    "removed", "report_not_applied", "review_damaged", "run_damaged", "several_changes", "single_change", "stale",
     "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported",
     "warning", "workflow_changed"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
@@ -398,7 +399,7 @@ class SkillsTest(unittest.TestCase):
 
     def test_a_sentence_that_could_mean_a_program_starts_nothing(self):
         """In live conversations, "What did I change last time?" in a program's folder did."""
-        for name in ("bundle", "plan", "review", "history", "status", "export"):
+        for name in ("bundle", "plan", "review", "history", "status", "show", "export"):
             with self.subTest(name):
                 description = frontmatter(SKILLS[name].read_text("utf-8"))["description"]
                 self.assertIn("Use when the person speaks of baking and ", description)
@@ -413,6 +414,33 @@ class SkillsTest(unittest.TestCase):
                 self.assertEqual(unasked(text), [])
         self.assertEqual(seen, set(ASKING))
 
+    def test_a_page_for_others_is_not_the_one_for_themselves(self):
+        """``--share`` leaves the personal things out; without it they are on the page."""
+        others = section(SKILLS["show"], "To pass on")
+        for command in commands(others):
+            if command.startswith("doughjo page"):
+                self.assertIn("--share", command)
+        text = " ".join(others.split())
+        self.assertIn("**Photos and ratings** only if the person asks for them and says a clear yes", text)
+        self.assertIn("never pass on the page made for themselves", text)
+        self.assertNotIn("--with-bakes", section(SKILLS["show"], "For themselves"))
+
+    def test_a_readable_recipe_is_made_in_one_place(self):
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            with self.subTest(path.relative_to(ROOT)):
+                shown = [c for c in commands(path.read_text("utf-8")) if c.startswith("doughjo page")]
+                self.assertEqual(bool(shown), path == SKILLS["show"])
+        self.assertIn("/doughjo:show", SKILLS["export"].read_text("utf-8"))
+        self.assertIn("/doughjo:export", SKILLS["show"].read_text("utf-8"))
+
+    def test_the_warnings_named_for_a_page_exist(self):
+        table = section(SKILLS["show"], "Warnings and errors")
+        codes = {code for row in re.findall(r"^\| (`.*?) \|", table, re.MULTILINE)
+                 for code in re.findall(r"`([a-z_]+)`", row)}
+        core = (ROOT / "core/doughjo/page.py").read_text("utf-8")
+        self.assertGreater(len(codes), 5)
+        self.assertEqual([code for code in codes if f'"{code}"' not in core], [])
+
     def test_no_recipe_is_given_instead_of_a_bundle(self):
         ban = " ".join(section(NO_MATCH, "No recipe instead").split())
         self.assertIn("**Give no recipe, no amount, no temperature and no procedure for the wish:**", ban)
@@ -423,7 +451,8 @@ class SkillsTest(unittest.TestCase):
     def test_the_contract_names_all_that_needs_a_yes(self):
         rule = section(ROOT / "knowledge/shared/coaching-contract.md", "Yes means yes")
         rule = " ".join(rule.split("\n- ")[1].split())
-        for word in ("folder", "source", "catalogue", "plan", "start", "giving up", "export"):
+        for word in ("folder", "source", "catalogue", "plan", "start", "giving up", "export",
+                     "page to pass on"):
             with self.subTest(word):
                 self.assertIn(word, rule)
         self.assertIn("clear yes", rule)
@@ -578,6 +607,12 @@ class ReferencesTest(unittest.TestCase):
                     self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
                     if heading:
                         self.assertIn(heading, anchors(target.read_text("utf-8")))
+
+    def test_the_version_is_the_same_everywhere(self):
+        version = json.loads((ROOT / ".claude-plugin/plugin.json").read_text("utf-8"))["version"]
+        newest = headings_of((ROOT / "CHANGELOG.md").read_text("utf-8"))[1]
+        self.assertEqual(newest.split()[0], version)
+        self.assertIn(f"version {version}.", (ROOT / "README.md").read_text("utf-8"))
 
     def test_the_marketplace_file_names_both_plugins(self):
         market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
@@ -1024,6 +1059,46 @@ class InputsTest(unittest.TestCase):
                 with self.subTest(path.relative_to(ROOT), command=command):
                     self.give(command, data)
 
+    def test_a_page_is_made_as_shown(self):
+        own, *_ = commands(section(SKILLS["show"], "For themselves"))
+        share = next(c for c in commands(section(SKILLS["show"], "To pass on")) if " page " in c)
+        with self.fresh("over") as folder:
+            with mock.patch.object(page, "_opened", lambda path: False):  # no browser in tests
+                answer = self.type(own)
+            self.assertEqual((answer["opened"], answer["left_out"]), (False, []))
+            self.assertEqual(Path(answer["file"]).parent, (folder / ".doughjo/pages").resolve())
+            self.assertEqual(answer["recipe"]["status"], "hypothesis")
+            answer = self.in_a_shell(self.filled(share.replace("FILE", "Mein Rezept.html")), folder)
+            self.assertTrue((folder / "Mein Rezept.html").is_file())
+            self.assertLessEqual({"bakes", "profile"}, {e["what"] for e in answer["left_out"]})
+            status, _ = self.error(*shlex.split(self.filled(share.replace(
+                "FILE", str(folder / "Mein Rezept.html"))))[1:])
+            self.assertEqual(status, 4)
+            self.call("page", self.values["RECIPE"], "--share", "--with-bakes",
+                      "--to", str(folder / "with.html"))
+
+    def test_the_pictures_in_the_guide_for_bundles_are_accepted(self):
+        text = section(ROOT / "docs/bundle-format.md", "Pictures")
+        [shown] = [body for language, body in blocks(text) if language == "json"]
+        made = self.temp / "pictured"
+        shutil.copytree(ROOT / "tests/fixtures/bundles/with-pictures", made)
+        file = made / "recipes/rolls.json"
+        recipe = {**json.loads(file.read_text("utf-8")), **json.loads(f"{{{shown}}}")}
+        file.write_text(json.dumps(recipe), "utf-8")
+        self.assertEqual(self.call("bundle", "validate", str(made))["findings"], [])
+        keys = dict(re.findall(r"^\| `(\w+)` \|[^|]*\| (yes|no) \|", text, re.MULTILINE))
+        self.assertEqual(set(keys), set(recipe["pictures"][0]))
+        for key, needed in keys.items():
+            with self.subTest(key):
+                file.write_text(json.dumps({**recipe, "pictures": [{
+                    k: v for k, v in recipe["pictures"][0].items() if k != key}]}), "utf-8")
+                status, _ = run_main(["bundle", "validate", str(made)], b"")
+                self.assertEqual(status, 2 if needed == "yes" else 0)
+        for limit in (f"at most {bundle.MAX_PICTURES}", f"at most {picture.MAX_BYTES // 1024 ** 2} MiB",
+                      f"{picture.MAX_PIXELS // 10 ** 6} million pixels",
+                      f"{page.MAX_BYTES // 1024 ** 2} MiB of pictures"):
+            self.assertIn(limit, " ".join(text.split()))
+
     def test_every_event_in_the_list_is_accepted(self):
         lines = self.event_lines()
         self.assertGreater(len(lines), 2)
@@ -1353,7 +1428,7 @@ class InputsTest(unittest.TestCase):
             known |= words_of(answer)
         with self.fresh("over"):
             for command in ("review form RUN", "findings list", "history compare RUN_A RUN_B",
-                            "export recipe RECIPE --to 'DIR'"):
+                            "export recipe RECIPE --to 'DIR'", "page RECIPE"):
                 known |= words_of(self.type(f"doughjo {command}"))
         for kind in ("active", "over"):
             with self.fresh(kind):

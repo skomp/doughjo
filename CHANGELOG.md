@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (unreleased)
 
+- New command `show`: "Show me my recipe" opens one page with the whole recipe, its steps and its pictures,
+  to read or to print. It works without a network and says whether the recipe is untested. A page to pass on
+  leaves out your bakes, photos, ratings, notes and profile; bakes with photos and ratings are added only if
+  you ask for them.
+- New program command `doughjo page`, which writes that page.
+- A bundle can have pictures for a recipe and for its steps, each with a credit and a licence
+  (`schema_version` 2 as well).
 - A bundle can hold several ways to make one product (`schema_version` 2 of `bundle.json`). Each recipe
   names its own. The coach asks what you want and shows the recipes that fit. Existing bundles, recipes,
   plans and bakes stay as they are.

@@ -13,7 +13,7 @@ please open an issue first.
 | `bin/doughjo` | starts the command line program |
 | `core/doughjo/` | calculations, rules, records, catalogues |
 | `catalogs/builtin.json` | the built-in catalogue |
-| `tests/` | unit and integration tests, and two synthetic bundles |
+| `tests/` | unit and integration tests, and synthetic bundles |
 | `docs/` | documentation; [architecture.md](architecture.md) is binding |
 
 Bundles are not here. The Brötchen bundle is in

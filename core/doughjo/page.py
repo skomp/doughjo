@@ -385,7 +385,10 @@ class _Recipe(sheet._Sheet):
             day = self.day(bake)
             title = self.say("bake", day=day, revision=self.number(bake["revision"]))
             self.add(f"<article><h3>{title}</h3>")
-            self.items([f"{self.words['target']}: {self.page.text(bake['target'])}"]
+            # The goal may be one of an older revision, which the person has changed since: only
+            # their own page may fall back to it.
+            target = bake["target"] or (None if self.shared else bake["goal"])
+            self.items(([f"{self.words['target']}: {self.page.text(target)}"] if target else [])
                        + self.ratings(bake))
             self.figures([(body, self.say("photo", number=number, day=day), "")
                           for number, body in enumerate(bake["shown"], 1)])
@@ -499,7 +502,7 @@ def _bakes(ws: Workspace, recipe: dict, warnings: list) -> list:
         bakes.append({
             "known": began is not None, "day": (began or run.records[0]["recorded_at"])[:10],
             "revision": made["revision"], "schema": run.plan["evaluation_schema"],
-            "target": made["goal"] if target is None or is_unknown(target) else target,
+            "target": None if is_unknown(target) else target, "goal": made["goal"],
             "said": bool(said), "evaluation": rated if isinstance(rated, dict) else None,
             "notes": sum(note is not None for note in notes),
             "photos": list(dict.fromkeys(str(r["data"]["attachment"]["file"])

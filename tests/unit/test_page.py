@@ -15,7 +15,7 @@ from doughjo import page, plan, review, run, workspace
 from tests import ROOT, pictures
 from tests.pictures import SECRET, jpeg, png, segment, svg, webp
 from tests.unit.test_run import RunCase
-from tests.unit.test_workspace import BOIL, files
+from tests.unit.test_workspace import BOIL, files, unknown
 
 ID, ROLLS, MAIN = "with-pictures", "recipes/rolls.json", "workflows/main.json"
 HEIC = b"\0\0\0\x18ftypheic" + SECRET
@@ -408,6 +408,46 @@ class ShareTest(PageCase):
         self.assertIn("From SECRET-PLACE", parsed.text)
         self.assertIn("A personal recipe", parsed.text)
         self.assertEqual([w["code"] for w in told["warnings"]], ["own_words"])
+
+    def older(self, **said):
+        """An own recipe whose first revision, which was baked, has a secret in every text."""
+        made = self.own(title="OLD-TITLE", goal="OLD-GOAL", changes=["OLD-CHANGE"],
+                        sources=["OLD-SOURCE"],
+                        step_overrides={"mix": {"instruction": "OLD-INSTRUCTION"}},
+                        ingredients=[{**item, "name": "OLD-NAME"} for item in
+                                     workspace.recipe_get(self.ws, "rolls")["ingredients"]])
+        self.bake(png(8, 8), recipe="my-rolls", **said)
+        shipped = workspace.recipe_get(self.ws, "rolls")
+        workspace.recipe_create(self.ws, {
+            **workspace.recipe_get(self.ws, made["id"]), "revision": 2, "parent_revision": 1,
+            "title": "Rolls", "goal": "Crisp", "changes": ["Shorter"], "sources": [],
+            "step_overrides": {}, "ingredients": shipped["ingredients"]})
+
+    def test_no_words_of_an_older_revision(self):
+        self.older(rating=None)
+        parsed, told = self.share("my-rolls", with_bakes=True)
+        for word in ("TITLE", "GOAL", "CHANGE", "SOURCE", "INSTRUCTION", "NAME"):
+            with self.subTest(word):
+                self.assertNotIn(f"OLD-{word}", self.html)
+        self.assertIn("2026-12-30, revision 1", parsed.text)  # the bake itself is there
+        self.assertNotIn("Target:", parsed.text)
+        self.assertNotIn("<ul>\n</ul>", self.html)
+        self.assertNotIn(self.id, self.html)
+        self.assertNotRegex(self.html, r"[0-9a-f]{64}\.png")  # how the photo is stored
+        self.assertEqual([w["code"] for w in told["warnings"]], ["own_words"])
+        self.assertIn("Target: OLD-GOAL", self.make("my-rolls")[0].text)
+
+    def test_a_target_that_is_unknown_is_not_shared_and_one_that_was_said_is(self):
+        self.older(target=unknown("not_measured"))
+        parsed, _ = self.share("my-rolls", with_bakes=True)
+        self.assertNotIn("OLD-", self.html)
+        self.assertNotIn("Target:", parsed.text)
+        self.assertIn("Crumb: 3 of 5", parsed.text)
+        review.save(self.ws, self.id, {"target": "crisp as SAID", "cooling_minutes": 30,
+                                       "evaluation": {"crumb": 3}})
+        parsed, told = self.share("my-rolls", with_bakes=True)
+        self.assertIn("Target: crisp as SAID", parsed.text)
+        self.assertIn("own_words_of_bakes", [w["code"] for w in told["warnings"]])
 
     def test_what_sharing_needs(self):
         before = files(self.ws.root)

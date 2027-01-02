@@ -12,7 +12,8 @@ First read `doughjo guide coaching-contract` and follow it.
 
 **Which recipe?** The one you are speaking of. Else `doughjo recipe list`: if there is one, take it; if
 there are several, ask, with their titles. If the one they mean is not there, say so and give none from
-memory. If they wish to make it, go on with `/doughjo:start`.
+memory. If they wish to make it, go on with `/doughjo:start`. For "the version from before", add
+`--revision N` to the command.
 
 A page shows a recipe. If they want the plan they approved on paper, that is the kitchen sheet: go on
 with `/doughjo:export`.
@@ -54,12 +55,12 @@ place of their own, agree on a new file and add `--to 'FILE'`.
 
 3. Say where the file is, what was left out (`left_out`), and that the recipe is untested if it is.
 
-**Photos and ratings** only if the person asks for them and says a clear yes after hearing what comes
-with them: the day, target and ratings of each bake, also what they answered in words, and the photos.
-Before you ask, read the reviews of these bakes (`doughjo history list`, `doughjo review show RUN`) and
-name each passage in target and ratings that speaks of a person, a place or a day. Place and other hidden
-data are taken out of a photo, but not what is to be seen in it. Then add `--with-bakes`. Notes and profile
-are never on a page.
+**Photos and ratings** only if the person asks for them and says a clear yes after hearing what comes with
+them: the day and ratings of each bake, its target if a review has one, also what they answered in words,
+and the photos. Before you ask, read the reviews of these bakes (`doughjo history list`,
+`doughjo review show RUN`) and name each passage in target and ratings that speaks of a person, a place or
+a day. Place and other hidden data are taken out of a photo, but not what is to be seen in it. Then add
+`--with-bakes`. Notes and profile are never on a page.
 
 Never send the file anywhere, and never pass on the page made for themselves.
 

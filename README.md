@@ -101,6 +101,13 @@ claude plugin marketplace add skomp/doughjo
 claude plugin install doughjo@doughjo
 ```
 
+To update it later, run these two and start Claude Code again. Your records in `.doughjo` stay:
+
+```sh
+claude plugin marketplace update doughjo
+claude plugin update doughjo@doughjo
+```
+
 To try it for one session without installing it, use a checkout:
 
 ```sh

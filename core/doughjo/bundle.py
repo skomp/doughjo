@@ -367,7 +367,8 @@ def _is_day(value) -> bool:
 
 _day = _rule(_is_day, "must be a day that exists, as YYYY-MM-DD")
 _url = _rule(lambda v: isinstance(v, str) and bool(_URL.fullmatch(v)),
-             "must be an address that starts with https://")
+             "must be https:// and a host of a-z, 0-9, '.' and '-', with no user name before it "
+             "and no spaces; a host with other letters is written in its xn-- form")
 
 
 def _one_of(*options):
@@ -614,6 +615,13 @@ def _used_equipment(workflow) -> set:
     return used
 
 
+def _passes(check, value) -> bool:
+    report = _Report()
+    check(report, value, "")
+    _check_hidden(report, value, "")
+    return not report.failed
+
+
 # --- the files of a bundle -------------------------------------------------------------
 
 class _Reader:
@@ -636,51 +644,68 @@ class _Reader:
         if parsed is None:
             return None
         manifest = parsed[0]
-        several = isinstance(manifest, dict) and manifest.get("schema_version") == 2
+        raw = manifest if isinstance(manifest, dict) else {}
+        several = raw.get("schema_version") == 2
+        if not several:
+            for key in ("workflows", "references"):
+                if key in raw:
+                    report.error(_child(MANIFEST, key), "needs schema_version 2")
+            # The rest is read as it is meant, so that nothing else is said for this one reason.
+            several = "workflows" in raw and "workflow" not in raw
+        workflow_list = {"workflows": _list_of(_string, non_empty=True)}
         good = _fields(report, manifest, MANIFEST, {
             "id": _id, "version": _version, "schema_version": _one_of(*MANIFEST_VERSIONS),
             "name": _language_map, "recipe_schema": _string,
-            **({"workflows": _list_of(_string, non_empty=True)} if several else
-               {"workflow": _string}),
+            **(workflow_list if several else {"workflow": _string}),
             "baseline_recipes": _list_of(_string, non_empty=True),
             "knowledge": _list_of(_string), "evaluation_schema": _string,
             "coach_instructions": _string,
-        }, {"profile_questions": _string,
-            **({"references": _list_of(_string)} if several else {})})
+        }, {"profile_questions": _string, "references": _list_of(_string),
+            **({} if several else workflow_list)})
 
         def named_by(key):
             if key not in good:
                 return None
             return self.file(good[key], _child(MANIFEST, key), (".json",))
 
-        def listed_by(key, suffixes, twice=None):
-            """The files the list ``key`` names, each once; ``None`` for what names none."""
-            refs = manifest.get(key, []) if isinstance(manifest, dict) else []
-            names = {}
+        roles = {}  # file -> what it was listed as
+
+        def listed_by(key, suffixes, role=None):
+            """The files the list ``key`` names, each once; ``None`` for what names none, or one
+            that has another role.
+            """
+            refs, names = raw.get(key, []), {}
             for index, ref in enumerate(refs if isinstance(refs, list) else [None]):
                 at = _child(_child(MANIFEST, key), index)
                 name = self.file(ref, at, suffixes) if _is_text(ref) else None  # reported already
-                if name in names and name is not None and twice:
-                    report.error(at, twice)
+                if role and name is not None:
+                    if name in names:
+                        report.error(at, f"this {role} is listed twice")
+                    elif roles.setdefault(name, role) != role:
+                        report.error(at, f"is already listed as a {roles[name]}")
+                        name = None
                 names[name] = None
             return list(names)
 
         json_files = (".json",)
-        workflow_files = (listed_by("workflows", json_files, "this workflow is listed twice")
-                          or [None]) if several else [named_by("workflow")]
-        read = [(name, self.workflow(name)) for name in workflow_files]
+        workflow_files = listed_by("workflows", json_files, "workflow")
+        if not several:
+            workflow_files = [named_by("workflow")]
+            roles[workflow_files[0]] = "workflow"
+        read = [(name, self.workflow(name)) for name in workflow_files or [None]]
         self.same_in_all(read)
         workflows = self.by_id(read)
         references = self.by_id([(name, self.reference(name)) for name in listed_by(
-            "references", json_files, "this reference is listed twice")] if several else [])
-        links = {"workflow": _id_of("workflow", workflows),
-                 "based_on": _id_of("reference", references)} if several else {}
+            "references", json_files, "reference")])
+        links = {"workflow": _id_of("workflow", workflows)} if several else {}
+        if several or "references" in raw:
+            links["based_on"] = _id_of("reference", references)
         recipe_schema = self.schema(named_by("recipe_schema"))
         evaluation_schema = self.schema(named_by("evaluation_schema"))
         questions = self.profile_questions(named_by("profile_questions"))
 
         recipes, seen = [], set()
-        for name in listed_by("baseline_recipes", json_files, "this recipe is listed twice"):
+        for name in listed_by("baseline_recipes", json_files, "recipe"):
             recipes.append(self.recipe(name, good, workflows, links, recipe_schema, seen))
         if several:
             self.unused_workflows(read, workflows, recipes)
@@ -940,29 +965,35 @@ class _Reader:
 
     def same_in_all(self, read: list):
         """A name means one thing in all workflows: a profile knows equipment by its name only."""
-        for key, fields in (("equipment", ("title", "heated")), ("measurements", ("unit",)),
-                            ("settings", ("unit",))):
-            first = {}  # name -> (the file that defines it first, its definition)
+        for key, fields in (("equipment", {"title": _language_map, "heated": _boolean}),
+                            ("measurements", {"unit": _string}), ("settings", {"unit": _string})):
+            first = {}  # (name, field) -> (the file that has it first, its value)
             for name, workflow in read:
                 for thing, entry in _table(workflow, key).items():
                     if not isinstance(entry, dict) or not _NAME.fullmatch(thing):
                         continue
-                    where, other = first.setdefault(thing, (name, entry))
-                    for field in fields:
-                        default = True if field == "heated" else None
-                        here, there = entry.get(field, default), other.get(field, default)
-                        if None not in (here, there) and here != there:
+                    for field, check in fields.items():
+                        value = entry.get(field, True if field == "heated" else None)
+                        if (key, thing) == ("settings", "temperature_c"):
+                            check = _one_of("C")
+                        if not _passes(check, value):  # left out, or reported already
+                            continue
+                        where, other = first.setdefault((thing, field), (name, value))
+                        if value != other:
                             self.report.error(
                                 _child(_child(_child(name, key), thing), field),
                                 f"is not the same as in {where}; a name means one thing in "
                                 "all workflows")
-            if key == "equipment":
-                for name, workflow in read:
-                    undeclared = _used_equipment(workflow) - _table(workflow, key).keys()
-                    for thing in undeclared & first.keys():
-                        self.report.error(
-                            _child(_child(name, key), thing), "is used here and declared in "
-                            f"{first[thing][0]}, but not here")
+        declared = {}  # name -> the file that declares it first
+        for name, workflow in read:
+            for thing in filter(_NAME.fullmatch, _table(workflow, "equipment")):
+                declared.setdefault(thing, name)
+        for name, workflow in read:
+            table = workflow.get("equipment", {}) if isinstance(workflow, dict) else None
+            if isinstance(table, dict):
+                for thing in (_used_equipment(workflow) - table.keys()) & declared.keys():
+                    self.report.error(_child(_child(name, "equipment"), thing), "is used here "
+                                      f"and declared in {declared[thing]}, but not here")
 
     def unused_workflows(self, read: list, workflows: dict, recipes: list):
         used = [r.get("workflow") if isinstance(r, dict) else None for r in recipes]
@@ -980,7 +1011,7 @@ class _Reader:
         report, recipe = self.report, parsed[0]
         raw = recipe if isinstance(recipe, dict) else {}
         ident = raw.get("workflow")
-        if links:
+        if "workflow" in links:
             workflow = workflows.get(ident) if isinstance(ident, str) else None
         else:
             [workflow] = workflows.values()
@@ -1113,9 +1144,12 @@ def _check_recipe(report, recipe, at, workflow, recipe_schema, digest_required, 
         "ingredients": _list_of(ingredient, non_empty=True),
         "pieces": _or_null(_object({"count": _counting, "target_mass_g": _positive})),
         "formula": _mapping, "step_overrides": overrides, "sources": _list_of(_string),
-        **({"workflow": links["workflow"]} if links and not digest_required else {}),
     }, {"formula_titles": formula_titles, **links, **(
         {"derived_from": _object({"id": _id, "revision": _counting})} if digest_required else {})})
+
+    if ("workflow" in links and not digest_required
+            and isinstance(recipe, dict) and "workflow" not in recipe):
+        links["workflow"](report, None, _child(at, "workflow"))  # says which ones there are
 
     parent, revision = good.get("parent_revision"), good.get("revision")
     if parent is not None and revision is not None and parent >= revision:

@@ -55,6 +55,7 @@ SKILLS = {name: ROOT / "skills" / name / "SKILL.md" for name in NAMES}
 RECORDING = ROOT / "knowledge/shared/measurement-and-provenance.md"
 DURING = ROOT / "knowledge/shared/during-a-bake.md"
 NO_MATCH = ROOT / "knowledge/shared/no-matching-bundle.md"
+RECIPES = ROOT / "knowledge/shared/recipes-and-references.md"
 KNOWLEDGE = sorted((ROOT / "knowledge").rglob("*.md"))
 GUIDES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs" / "user-guide.md",
           ROOT / "docs" / "contributing.md"]
@@ -96,9 +97,9 @@ RARE = {
     "not_counted_as_heat", "out_of_range", "paused", "preparation_timing_unknown",
     "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
     "rating_unknown", "readiness_unknown",
-    "record_cut_off", "report_not_applied", "run_damaged", "several_changes", "single_change",
+    "record_cut_off", "reference_missing", "removed", "report_not_applied", "run_damaged", "several_changes", "single_change",
     "stale", "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed",
-    "user_reported", "warning"}
+    "user_reported", "warning", "workflow_changed"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
@@ -441,6 +442,34 @@ class SkillsTest(unittest.TestCase):
                               "warnings"}, names_in(text))
         self.assertIn("doughjo-authoring:create", text)
 
+    def test_a_published_recipe_is_not_what_is_made(self):
+        ban = " ".join(section(RECIPES, "What a published recipe is").split())
+        for words in ("Never: - present the published recipe as the one that is made",
+                      "- call a recipe tested because its original was published",
+                      "- fill in what the source does not state, not even with a usual value"):
+            self.assertIn(words, ban)
+        self.assertLessEqual({"not_stated", "ingredients", "parameters", "changes"}, names_in(ban))
+        change = " ".join(section(RECIPES, "Another way of making it").split())
+        self.assertIn("Never put in another `workflow` without saying so and getting a yes", change)
+
+    def test_what_is_said_about_a_way_of_making_it_has_no_word_of_the_files(self):
+        table = section(RECIPES, "Another way of making it").split("|---|")[-1]
+        said = re.findall(r'"([^"]+)"', table)
+        self.assertGreater(len(said), 3)
+        for sentence in said:
+            self.assertNotRegex(sentence, r"(?i)workflow|reference|release|revision|snapshot|_")
+
+    def test_one_recipe_needs_no_further_guide(self):
+        """Only the contract names the guide, with its condition, so nothing gets longer else."""
+        guide = "`doughjo guide recipes-and-references`"
+        for path in (*SKILLS.values(), *KNOWLEDGE):
+            text = " ".join(path.read_text("utf-8").split())
+            with self.subTest(path.relative_to(ROOT)):
+                self.assertEqual(guide in text, path.name == "coaching-contract.md")
+                if guide in text:
+                    self.assertIn("If `bundle.json` has more than one of `baseline_recipes`, or any "
+                                  f"`references`, read {guide}", text)
+
     def test_looking_for_a_product_writes_nothing(self):
         """``start`` works without a workspace and makes none."""
         for path in (SKILLS["start"], NO_MATCH):
@@ -700,6 +729,85 @@ class InputsTest(unittest.TestCase):
                 {"type": "reconciled", "step_id": "cool", "data": {"reason": "x"}},
                 {"type": "step_skipped", "step_id": "cool"}])
             cls.call("run", "finish", run)
+        cls._prepare_several()
+
+    @classmethod
+    def _prepare_several(cls):
+        """A workspace with a bundle that has two workflows and a reference."""
+        cls.made["several"] = cls.temp / "several"
+        cls.made["several"].mkdir()
+        cls.several = cls.temp / "two-ways"
+        shutil.copytree(ROOT / "tests/fixtures/bundles/two-ways", cls.several)
+        listed = cls.temp / "several.json"
+        listed.write_text(json.dumps({"catalog_version": 1, "bundles": [{
+            "id": "two-ways", "title": {"en": "x"}, "version": "0.1.0",
+            "source": {"type": "local", "path": str(cls.several)}}]}), "utf-8")
+        with mock.patch.dict(os.environ, {"DOUGHJO_WORKSPACE": str(cls.made["several"]),
+                                          "XDG_CONFIG_HOME": str(cls.temp / "config-several")}):
+            cls.call("workspace", "init", "--language", "en", "--timezone", "Europe/Berlin")
+            cls.call("catalog", "add", "--input", "-",
+                     data={"id": "first", "source": {"type": "file", "path": str(listed)}})
+            cls.call("bundle", "install", "two-ways", "--trust-source", f"local:{cls.several}")
+            cls.call("bundle", "select", "two-ways")
+
+    def own(self, **changes):
+        """A recipe of the person's own, made from the one that waits overnight."""
+        recipe = self.call("recipe", "get", "slow")
+        del recipe["revision"]
+        recipe.update(id="my-slow", parent_revision=None,
+                      derived_from={"id": "slow", "revision": 1}, **changes)
+        return recipe
+
+    def refused(self, *words, data=None):
+        """The exit status and the paths in the details of a command that fails."""
+        status, out = run_main(list(words), b"" if data is None else json.dumps(data).encode())
+        details = json.loads(out)["error"]["details"]
+        return status, [detail["path"] for detail in details]
+
+    def test_what_is_said_about_a_way_of_making_it_answers_a_real_finding(self):
+        table = section(RECIPES, "Another way of making it")
+        for text in ("`workflow_changed` when you check a recipe",
+                     "`reference_missing` in a plan",
+                     "exit 2, path `recipe#/workflow`, when you make a plan",
+                     "exit 2, path `recipe#/workflow`, when you check or store a recipe",
+                     "exit 3, path `recipe#/workflow`"):
+            self.assertIn(f"| {text} |", table)
+        with self.fresh("several") as folder:
+            other = self.own(workflow="direct", step_overrides={})
+            found = self.call("recipe", "validate", "--input", "-", data=other)["findings"]
+            self.assertEqual([f["code"] for f in found], ["workflow_changed"])
+            without = self.own()
+            del without["workflow"]
+            self.assertEqual(self.refused("recipe", "create", "--input", "-", data=without),
+                             (2, ["recipe#/workflow"]))
+            self.call("recipe", "create", "--input", "-", data=other)
+            newer = folder.parent / f"{folder.name}-newer"
+            self.addCleanup(shutil.rmtree, newer)
+            shutil.copytree(self.several, newer)
+            self.release_without_the_night(newer)
+            listed = folder / "newer.json"
+            listed.write_text(json.dumps({"catalog_version": 1, "bundles": [{
+                "id": "two-ways", "title": {"en": "x"}, "version": "0.2.0",
+                "source": {"type": "local", "path": str(newer)}}]}), "utf-8")
+            self.call("catalog", "add", "--input", "-",
+                      data={"id": "newer", "source": {"type": "file", "path": str(listed)}})
+            self.call("bundle", "install", "two-ways", "--trust-source", f"local:{newer}")
+            self.call("bundle", "select", "two-ways", "--version", "0.2.0")
+            self.assertEqual(self.refused("plan", "create", "--recipe", "slow"),
+                             (2, ["recipe#/workflow"]))
+            found = self.call("plan", "create", "--recipe", "my-slow")["findings"]
+            self.assertIn("reference_missing", [f["code"] for f in found])
+
+    @staticmethod
+    def release_without_the_night(folder):
+        for name, changes in (
+                ("bundle.json", {"version": "0.2.0", "workflows": ["workflows/direct.json"],
+                                 "baseline_recipes": ["recipes/quick.json"], "references": []}),
+                ("recipes/quick.json", {"bundle": {"id": "two-ways", "version": "0.2.0"}})):
+            value = json.loads((folder / name).read_text("utf-8"))
+            (folder / name).write_text(json.dumps({**value, **changes}), "utf-8")
+        for name in ("recipes/slow.json", "workflows/overnight.json", "references/school.json"):
+            (folder / name).unlink()
 
     def filled(self, text):
         text = _PLACEHOLDER.sub(lambda match: self.values[match[1]], text)
@@ -1133,6 +1241,11 @@ class InputsTest(unittest.TestCase):
                                 "plan get PLAN", "plan get PLAN --full", "recipe get RECIPE",
                                 "run status", "history list", "profile get"):
                     known |= words_of(self.type(f"doughjo {command}"))
+        with self.fresh("several"):
+            known |= words_of(self.call("plan", "create", "--recipe", "slow"))
+            known |= words_of(self.call("recipe", "get", "slow"))
+        for name in ("bundle.json", "references/school.json"):
+            known |= words_of(json.loads((self.several / name).read_text("utf-8")))
         return known
 
 

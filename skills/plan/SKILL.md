@@ -52,7 +52,8 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
 
 ## Choose the way
 
-- **First bake:** the bundle's starting recipe unchanged, if it fits.
+- **First bake:** the bundle's starting recipe unchanged, if it fits. With several, the person chooses
+  first, see "Choose a recipe together" in the guide that the contract names for it.
 - **Other times or settings for this bake only:** pass them when making the plan. Take the ids from
   the recipe or an earlier plan, and what may be changed together from the bundle's instructions.
 - **Other ingredients or amounts, or a change to keep:** a recipe of their own. Start from
@@ -60,6 +61,7 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
   `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from`
   with the `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a
   new id, else the revision it follows. Amounts come from the calculation below, not from your head.
+  Keep `workflow` and `based_on` if the origin has them.
   Send it to `doughjo recipe validate --input -`, then to `doughjo recipe create --input -`.
 
 For another number or size of pieces, with `id`, `role` and `mass_g` of every ingredient as in the
@@ -107,7 +109,8 @@ Read `findings`:
 So that someone can judge it without knowing the recipe. Keep this order:
 
 1. What is made, how many and how heavy; what is different from last time and why. If the recipe
-   is untested (`status` `hypothesis`), say so.
+   is untested (`status` `hypothesis`), say so. If the plan has a `reference`, say that this is an
+   adaptation of it, and what was changed or added.
 2. Ingredients in grams, with percentages if the plan has them. Mark optional ones.
 3. The way from start to end in a few lines, by phase, with times as ranges.
 4. Temperature **and** kind of heat, how long the heating takes and when it goes on.

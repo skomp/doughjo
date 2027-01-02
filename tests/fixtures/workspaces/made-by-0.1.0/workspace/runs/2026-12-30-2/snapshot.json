@@ -1,0 +1,91 @@
+{
+  "note": "derived from events.jsonl; doughjo does not read it",
+  "state": {
+    "changes": [
+      {
+        "by": "approved",
+        "deviation": "cooler",
+        "field": "settings.temperature_c",
+        "recorded_at": "2026-12-30T14:10:00+01:00",
+        "seq": 4,
+        "step_id": "bake",
+        "to": 210
+      }
+    ],
+    "current": "rest",
+    "deviations": {
+      "cooler": {
+        "changes": [
+          {
+            "field": "settings.temperature_c",
+            "step_id": "bake",
+            "to": 210
+          }
+        ],
+        "reason": "Browns too fast",
+        "status": "approved"
+      }
+    },
+    "ended": null,
+    "ends": [
+      {
+        "seq": 2,
+        "steps": [
+          "mix"
+        ]
+      }
+    ],
+    "heat": {},
+    "highest_recorded_at": "2026-12-30T14:10:00+01:00",
+    "last_recorded_at": "2026-12-30T14:10:00+01:00",
+    "not_applied": [],
+    "preparations": {
+      "heat-oven": {
+        "done": null,
+        "started": null,
+        "status": "open",
+        "unready": null
+      }
+    },
+    "started": {
+      "by_clock": true,
+      "occurred_at": "2026-12-30T14:00:00+01:00",
+      "time_precision": "exact"
+    },
+    "state_version": 4,
+    "status": "active",
+    "steps": {
+      "bake": {
+        "ended": null,
+        "status": "pending"
+      },
+      "mix": {
+        "basis": "user_confirmed",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-30T14:10:00+01:00",
+          "time_precision": "exact"
+        },
+        "status": "completed"
+      },
+      "rest": {
+        "ended": null,
+        "status": "pending"
+      }
+    },
+    "times": [
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T14:00:00+01:00",
+        "seq": 1,
+        "time_precision": "exact"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T14:10:00+01:00",
+        "seq": 2,
+        "time_precision": "exact"
+      }
+    ]
+  }
+}

@@ -463,6 +463,7 @@ class UpdateTest(InstallCase):
         self.assertEqual(found["changes"], {
             "recipes": {**nothing, "changed": ["recipes/baseline.json"]},
             "workflow": {**nothing, "changed": ["workflows/main.json"]},
+            "references": nothing,
             "knowledge": {**nothing, "added": ["knowledge/new.md"]},
             "schemas": {**nothing, "changed": ["schemas/evaluation.json"]},
             "other": {**nothing, "changed": ["bundle.json"]}})

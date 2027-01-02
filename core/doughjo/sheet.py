@@ -14,6 +14,7 @@ _WORDS = {
         "state": "Revision {revision}, {approved}",
         "approved": "approved", "not_approved": "NOT APPROVED: nobody has agreed to it yet",
         "point": ".", "goal": "Goal", "note": "Note",
+        "adapted": "An adaptation, not the original. It is based on: {source}",
         "emergency": "If something goes wrong",
         "stop": "If you cannot go on, switch off every source of heat.",
         "whole": "All steps together: {time}, if they take as long as usual",
@@ -38,6 +39,7 @@ _WORDS = {
         "approved": "freigegeben",
         "not_approved": "NICHT FREIGEGEBEN: Noch hat niemand zugestimmt",
         "point": ",", "goal": "Ziel", "note": "Notiz",
+        "adapted": "Eine Bearbeitung, nicht das Original. Sie beruht auf: {source}",
         "emergency": "Wenn etwas schiefgeht",
         "stop": "Wenn du nicht weitermachen kannst, schalte jede Hitzequelle aus.",
         "whole": "Alle Schritte zusammen: {time}, wenn sie so lange dauern wie üblich",
@@ -91,6 +93,8 @@ _WARNINGS = {
                                  "{workflow_minutes} min are usual.",
         "recipe_from_other_version": "The recipe was made for version {recipe_version} of the "
                                      "instructions, and this plan follows {plan_version}.",
+        "reference_missing": "The recipe is based on “{reference}”, which version {plan_version} "
+                             "of the instructions does not describe.",
     },
     "de": {
         "pieces_exceed_total": "{pieces} Stücke zu {piece_mass_g} g brauchen {pieces_total_g} g, "
@@ -122,6 +126,8 @@ _WARNINGS = {
                                  "üblich sind {workflow_minutes} min.",
         "recipe_from_other_version": "Das Rezept wurde für Version {recipe_version} der "
                                      "Anleitung gemacht, dieser Plan folgt {plan_version}.",
+        "reference_missing": "Das Rezept beruht auf „{reference}“, das in Version {plan_version} "
+                             "der Anleitung nicht beschrieben ist.",
     },
 }
 _LINE = "_" * 12  # to write on; between spaces it is no markup
@@ -215,6 +221,9 @@ class _Sheet:
             self.lines += [f"- {self.page.text(entry['title'])}: "
                            f"{self.value(entry['value'], entry.get('unit'))}"
                            for entry in plans.assumptions(recipe, self.page.language)]
+        if plan.get("reference"):
+            source = self.page.reference(plan["reference"])
+            self.lines.append(f"- {self.say('adapted', source=source)}")
         if plan.get("note"):
             self.lines.append(f"- {self.words['note']}: {self.page.text(plan['note'])}")
         self.lines.append(f"- {self.say('whole', time=whole)}")

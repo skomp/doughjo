@@ -405,6 +405,7 @@ def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
     for manifest in (old.manifest, new.manifest):
         for kind, names in (("recipes", manifest["baseline_recipes"]),
                             ("workflow", manifest.get("workflows") or [manifest["workflow"]]),
+                            ("references", manifest.get("references", [])),
                             ("knowledge", manifest["knowledge"]),
                             ("schemas", [manifest["recipe_schema"],
                                          manifest["evaluation_schema"]])):
@@ -412,7 +413,7 @@ def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
                 kinds[posixpath.normpath(PurePosixPath(name).as_posix())] = kind
     before, after = _files(old), _files(new)
     changes = {kind: {"added": [], "changed": [], "removed": []}
-               for kind in ("recipes", "workflow", "knowledge", "schemas", "other")}
+               for kind in ("recipes", "workflow", "references", "knowledge", "schemas", "other")}
     for name in sorted(before.keys() | after.keys()):
         if before.get(name) == after.get(name):
             continue

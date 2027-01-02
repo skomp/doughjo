@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "quick",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {
+    "id": "two-ways",
+    "version": "0.1.0"
+  },
+  "title": {
+    "en": "Quick (synthetic)",
+    "de": "Schnell (synthetisch)"
+  },
+  "goal": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make.",
+    "de": "Synthetische Testdaten für Doughjo. Das ist kein Rezept zum Nachmachen."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green.",
+    "de": "Die Tests bleiben grün."
+  },
+  "changes": [],
+  "ingredients": [
+    {
+      "id": "flour",
+      "name": {
+        "en": "Flour",
+        "de": "Mehl"
+      },
+      "role": "flour",
+      "mass_g": 500,
+      "optional": false
+    },
+    {
+      "id": "water",
+      "name": {
+        "en": "Water",
+        "de": "Wasser"
+      },
+      "role": "water",
+      "mass_g": 300,
+      "optional": false
+    },
+    {
+      "id": "leaven",
+      "name": {
+        "en": "Leaven",
+        "de": "Triebmittel"
+      },
+      "role": "leaven",
+      "mass_g": 10,
+      "optional": false
+    }
+  ],
+  "pieces": {
+    "count": 4,
+    "target_mass_g": 200
+  },
+  "formula": {
+    "thickness_mm": 15
+  },
+  "step_overrides": {
+    "rest": {
+      "duration_minutes": {
+        "min": 40,
+        "max": 50
+      }
+    }
+  },
+  "sources": [
+    "Synthetic test data for Doughjo. It is not a recipe to make."
+  ]
+}

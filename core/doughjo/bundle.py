@@ -100,20 +100,21 @@ def refusal(findings: list[dict]) -> DoughjoError:
 
 
 def check_recipe(recipe, workflow: dict, recipe_schema: dict, *, digest_required: bool,
-                 version: int = 1) -> list:
+                 version: int = 1, references=None) -> list:
     """Findings about one recipe for a bundle's ``workflow`` and ``recipe_schema``.
 
     A recipe shipped in a bundle has no ``bundle.digest``; one in a workspace needs it. With
     ``version`` 2, the ``schema_version`` of the manifest, it may name its ``workflow``, which
     must be this one, and a reference in ``based_on``; a shipped one has to name the workflow.
-    That ``bundle`` and ``based_on`` name something there is the caller's to check. Paths start
-    with ``recipe``.
+    It is one of the ids ``references``, if they are given. That ``bundle`` names a particular
+    bundle is the caller's to check. Paths start with ``recipe``.
     """
     report = _Report()
     if _supported(report, recipe, "recipe"):
         _check_hidden(report, recipe, "recipe")
         links = {} if version == 1 else {
-            "workflow": _id_of("workflow", [workflow["id"]]), "based_on": _id}
+            "workflow": _id_of("workflow", [workflow["id"]]),
+            "based_on": _id if references is None else _id_of("reference", references)}
         _check_recipe(report, recipe, "recipe", workflow, recipe_schema, digest_required, links)
     return report.sorted()
 

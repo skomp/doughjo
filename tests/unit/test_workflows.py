@@ -1,0 +1,350 @@
+"""A bundle with several workflows, from selecting it to an export."""
+
+import json
+import shutil
+
+from doughjo import export, history, install, plan, run, workspace
+from tests.unit.test_run import RunCase
+from tests.unit.test_workspace import BOIL
+
+ID = "two-ways"
+THINGS = {name: {"available": True, "max_temperature_c": 250}
+          for name in ("bowl", "jar", "oven", "tray")}
+
+
+class WorkflowCase(RunCase):
+    def setUp(self):
+        super().setUp()
+        self.ref = self.selected(ID)
+        workspace.profile_update(self.ws, {"equipment": THINGS}, 1)
+
+    def own(self, origin="slow", **changes):
+        """A recipe of the person's own, made from a shipped one."""
+        recipe = workspace.recipe_get(self.ws, origin, revision=1)
+        del recipe["revision"]
+        recipe.update(id=f"my-{origin}", derived_from={"id": origin, "revision": 1}, **changes)
+        return {key: value for key, value in recipe.items() if value is not ...}
+
+    def release(self, version, **changes):
+        """Install and select another release; ``changes`` are functions by file."""
+        def edit(name, change):
+            self.edit(ID, name, change)
+        edit("bundle.json", lambda m: m.update(version=version))
+        for name in ("quick", "slow"):
+            edit(f"recipes/{name}.json", lambda r: r["bundle"].update(version=version))
+        for name, change in changes.items():
+            edit(name, change)
+        ref = self.install(ID)
+        workspace.select_bundle(self.ws, ID, digest=ref["digest"])
+        return ref
+
+    def steps(self, made):
+        return {s["id"]: s["duration_minutes"] for s in made["steps"]}
+
+
+class WorkflowOfTest(WorkflowCase):
+    def test_the_one_that_the_recipe_names(self):
+        quick, slow = (plan.create(self.ws, name) for name in ("quick", "slow"))
+        self.assertEqual([p["workflow"]["id"] for p in (quick, slow)], ["direct", "overnight"])
+        # The same step has other times, and the override of each recipe went to its own.
+        self.assertEqual(self.steps(quick)["rest"], {"min": 40, "max": 50, "earliest": 40})
+        self.assertEqual(self.steps(slow)["rest"], {"min": 90, "max": 150, "earliest": 75})
+        self.assertEqual(self.steps(slow)["ripen"], {"min": 700, "max": 760, "earliest": 700})
+
+    def test_an_override_of_a_plan_belongs_to_the_workflow_of_its_recipe(self):
+        change = {"step_overrides": {"ripen": {"duration_minutes": {"min": 500, "max": 600}}}}
+        self.assertEqual(self.steps(plan.create(self.ws, "slow", overrides=change))["ripen"],
+                         {"min": 500, "max": 600, "earliest": 500})
+        error = self.assertCode("invalid", plan.create, self.ws, "quick", overrides=change)
+        self.assertIn("there is no step or preparation 'ripen'; there are 'mix', 'rest'",
+                      error.message)
+
+    def test_a_workflow_that_the_selected_release_does_not_have(self):
+        self.release("0.2.0", **{"bundle.json": lambda m: m.update(
+            workflows=["workflows/direct.json"], baseline_recipes=["recipes/quick.json"],
+            references=[])})
+        error = self.assertCode("invalid", plan.create, self.ws, "slow")
+        for word in ("'slow'", "'overnight'", "two-ways 0.1.0", "two-ways 0.2.0", "direct"):
+            self.assertIn(word, error.message)
+        self.assertEqual([f["path"] for f in error.details], ["recipe#/workflow"])
+
+    def test_a_release_of_version_1_is_selected_again(self):
+        def back(manifest):
+            del manifest["workflows"], manifest["references"]
+            manifest.update(schema_version=1, workflow="workflows/direct.json",
+                            baseline_recipes=["recipes/old.json"])
+        old = json.loads((self.tmp / "f" / ID / "recipes/quick.json").read_text())
+        del old["workflow"]
+        old.update(id="old", bundle={"id": ID, "version": "0.0.9"})
+        (self.tmp / "f" / ID / "recipes/old.json").write_text(json.dumps(old))
+        self.release("0.0.9", **{"bundle.json": back})
+        made = plan.create(self.ws, "quick")
+        self.assertEqual((made["bundle"]["version"], made["workflow"]["id"]), ("0.0.9", "direct"))
+        error = self.assertCode("invalid", plan.create, self.ws, "slow")
+        self.assertIn("'overnight'", error.message)
+
+    def test_validate_and_approve_find_the_workflow_of_the_plan(self):
+        made = plan.create(self.ws, "slow", overrides={"step_overrides": {
+            "ripen": {"settings": {"place": "window"}}}})
+        for found in (plan.validate(self.ws, made["id"])["findings"],
+                      self.approve(made)["findings"]):
+            self.assertEqual([(f["code"], f["where"]) for f in found],
+                             [("setting_added", ["ripen"])])
+
+    def test_a_plan_whose_workflow_is_not_in_its_bundle_is_damaged(self):
+        made = plan.create(self.ws, "slow")
+        path = self.ws.root / "plans" / made["id"] / "1.json"
+        for wrong in ({"id": "gone"}, {"id": []}, {}, 5):
+            path.write_text(json.dumps({**made, "workflow": wrong}))
+            with self.subTest(wrong=wrong):
+                self.assertCode("corrupt", plan.validate, self.ws, made["id"])
+                self.assertCode("corrupt", self.approve, made)
+
+    def test_the_equipment_of_all_workflows(self):
+        self.assertEqual(plan.equipment_of_bundle(self.ws), ["bowl", "jar", "oven", "tray"])
+        answer = self.data("profile", "equipment", "jar", "--available", "yes",
+                           "--expect-revision", "2")
+        self.assertEqual([w["code"] for w in answer["warnings"]], ["rating_kept"])
+
+    def test_a_change_during_a_run(self):
+        made = plan.create(self.ws, "slow")
+        self.approve(made)
+        self.id = run.start(self.ws, made["id"], 1, occurred_at="now")["run_id"]
+        for event in ({"type": "deviation_proposed", "id": "x", "data": {
+                          "reason": "warm", "impact": "none", "changes": [{
+                              "step_id": "ripen", "field": "duration_minutes",
+                              "to": {"min": 500, "max": 600}}]}},
+                      {"type": "deviation_approved", "data": {"proposal_id": "x",
+                                                              "statement": "yes"}}):
+            run.append(self.ws, self.id, event)
+        steps, _ = plan.with_changes(made, self.state()["changes"])
+        self.assertEqual(steps[1]["duration_minutes"]["min"], 500)
+
+
+class RecipeOfTwoWaysTest(WorkflowCase):
+    def refused(self, recipe, *words):
+        for call in (workspace.recipe_validate, workspace.recipe_create):
+            error = self.assertCode("invalid", call, self.ws, recipe)
+            for word in words:
+                self.assertIn(word, error.message)
+        self.assertTrue(all(set(f) >= {"level", "path", "message"} for f in error.details))
+        return error
+
+    def test_it_has_to_name_a_workflow(self):
+        for value in (..., "gone", None, [], 1):
+            with self.subTest(value=value):
+                error = self.refused(self.own(workflow=value), "two-ways 0.1.0",
+                                     "direct, overnight", "comes from", "'overnight'")
+                self.assertEqual([f["path"] for f in error.details], ["recipe#/workflow"])
+        error = self.refused({**self.own(workflow=...), "derived_from": None}, "direct, overnight")
+        self.assertNotIn("comes from", error.message)
+        for wrong in ({}, {"id": "gone", "revision": 1}, {"id": "../x", "revision": 1},
+                      {"id": "slow", "revision": []}, 5):
+            self.refused({**self.own(workflow=...), "derived_from": wrong}, "direct, overnight")
+
+    def test_a_later_revision_is_told_the_workflow_of_its_parent(self):
+        workspace.recipe_create(self.ws, self.own(workflow="direct", step_overrides={}))
+        later = self.own(parent_revision=1, workflow=...)
+        error = self.refused(later, "comes from")
+        self.assertIn("'direct'", error.message)
+        self.assertNotIn("'overnight'", error.message)
+
+    def test_another_workflow_than_the_origin_is_a_warning(self):
+        other = self.own(workflow="direct", step_overrides={})
+        for call in (workspace.recipe_validate, workspace.recipe_create):
+            warning, = call(self.ws, other)["findings"]
+            self.assertEqual({key: warning[key] for key in ("level", "code", "path", "values")}, {
+                "level": "warning", "code": "workflow_changed", "path": "recipe#/workflow",
+                "values": {"before": "overnight", "after": "direct"}})
+            self.assertIn("another process", warning["message"])
+        # A revision is compared with its parent, not with what that one came from.
+        again = workspace.recipe_create(self.ws, {**other, "parent_revision": 1})
+        self.assertEqual(again["findings"], [])
+        self.assertEqual(workspace.recipe_create(self.ws, self.own("quick"))["findings"], [])
+
+    def test_the_reference_is_one_of_the_release(self):
+        error = self.refused(self.own(based_on="gone"), "recipe#/based_on", "school")
+        self.assertEqual([f["path"] for f in error.details], ["recipe#/based_on"])
+        workspace.recipe_create(self.ws, self.own(based_on=...))
+
+    def test_a_recipe_of_a_version_1_bundle_has_neither_key(self):
+        self.selected(BOIL)
+        recipe = self.personal(workflow="boil-and-bake", based_on="school")
+        error = self.refused(recipe)
+        self.assertEqual([(f["path"], f["message"]) for f in error.details],
+                         [("recipe#/based_on", "unknown key"), ("recipe#/workflow", "unknown key")])
+
+    def test_the_list_gives_the_workflow(self):
+        self.selected(BOIL)
+        self.assertEqual({r["id"]: r["workflow"] for r in workspace.recipe_list(self.ws)},
+                         {"baseline": None, "quick": "direct", "slow": "overnight"})
+
+    def test_a_recipe_that_changed_needs_a_new_revision(self):
+        error = self.assertCode("conflict", self.release, "0.2.0", **{
+            "recipes/slow.json": lambda r: r.pop("based_on")})
+        self.assertIn("needs a new revision", error.message)
+
+
+class ReferenceTest(WorkflowCase):
+    SCHOOL = {"id": "school", "title": {"en": "Overnight dough (synthetic)",
+                                        "de": "Teig über Nacht (synthetisch)"},
+              "publisher": "Example School (synthetic)",
+              "source": "Worksheet 1, synthetic test data for Doughjo",
+              "url": "https://example.org/worksheet-1", "read_on": "2027-01-02"}
+
+    def test_a_plan_keeps_what_its_recipe_is_based_on(self):
+        made = plan.create(self.ws, "slow")
+        self.assertEqual((made["reference"], made["findings"]), (self.SCHOOL, []))
+        seen = self.data("plan", "get", made["id"], "--language", "de")
+        self.assertEqual(seen["reference"], {**self.SCHOOL, "title": self.SCHOOL["title"]["de"]})
+        quick = plan.create(self.ws, "quick")
+        self.assertNotIn("reference", quick)
+        self.assertNotIn("reference", self.data("plan", "get", quick["id"]))
+
+    def test_a_reference_without_an_address(self):
+        self.release("0.2.0", **{"references/school.json": lambda r: r.pop("url")})
+        made = plan.create(self.ws, "slow")
+        self.assertNotIn("url", made["reference"])
+        self.assertNotIn("http", self.sheet(made, "en"))
+
+    def gone(self):
+        self.release("0.2.0", **{
+            "bundle.json": lambda m: m.pop("references"),
+            "recipes/slow.json": lambda r: (r.pop("based_on"), r.update(
+                revision=2, parent_revision=1))})
+        return plan.create(self.ws, "slow", 1)
+
+    def test_a_later_release_without_it_is_a_warning(self):
+        made = self.gone()
+        finding, = made["findings"]
+        self.assertEqual((finding["level"], finding["code"], finding["where"], finding["values"]),
+                         ("warning", "reference_missing", ["recipe.based_on"],
+                          {"reference": "school", "plan_version": "0.2.0"}))
+        self.assertNotIn("reference", made)
+        self.assertEqual(plan.validate(self.ws, made["id"])["findings"], [finding])
+        self.approve(made)
+        for language, words in (("en", "based on “school”"), ("de", "beruht auf „school“")):
+            self.assertIn(words, self.sheet(made, language))
+
+    def sheet(self, made, language):
+        target = self.tmp / f"sheet-{made['id']}-{language}"
+        export.export(self.ws, "plan", [made["id"]], target, language=language)
+        return next(target.glob("*.md")).read_text("utf-8")
+
+    def test_the_sheet_says_that_the_recipe_is_an_adaptation(self):
+        made = plan.create(self.ws, "slow")
+        for language, *words in (
+                ("en", "An adaptation, not the original. It is based on: Overnight dough",
+                 "read on 2027-01-02"),
+                ("de", "Eine Bearbeitung, nicht das Original. Sie beruht auf: Teig über Nacht",
+                 "gelesen am 2027-01-02")):
+            text = self.sheet(made, language)
+            line, = [line for line in text.splitlines() if words[0] in line]
+            for word in (words[1], "Example School", "Worksheet 1", "example.org/worksheet-1"):
+                self.assertIn(word, line)
+        self.assertNotIn("adaptation", self.sheet(plan.create(self.ws, "quick"), "en"))
+
+
+class ExportAndCompareTest(WorkflowCase):
+    def bake(self, recipe):
+        made = plan.create(self.ws, recipe)
+        self.approve(made)
+        self.id = run.start(self.ws, made["id"], 1, occurred_at="now")["run_id"]
+        for item in made["steps"]:
+            self.done(item["id"])
+        run.append(self.ws, self.id, {"type": "finished", "occurred_at": "now"})
+        return self.id
+
+    def exported(self, kind, ident, language="en"):
+        target = self.tmp / f"{kind}-{ident}-{language}"
+        export.export(self.ws, kind, [ident], target, language=language)
+        page, record = (next(target.glob(f"*.{kind}")) for kind in ("md", "json"))
+        return page.read_text("utf-8"), json.loads(record.read_text("utf-8"))
+
+    def test_a_recipe(self):
+        text, record = self.exported("recipe", "slow")
+        self.assertEqual((record["recipe"]["workflow"], record["recipe"]["based_on"]),
+                         ("overnight", "school"))
+        self.assertIn("- Workflow: With a preferment", text)
+        self.assertIn("- Based on: Overnight dough", text)
+        text, _ = self.exported("recipe", "slow", "de")
+        self.assertIn("- Ablauf: Mit Vorteig", text)
+        self.assertIn("- Beruht auf: Teig über Nacht", text)
+        self.assertNotIn("Based on", self.exported("recipe", "quick")[0])
+
+    def test_a_recipe_whose_release_is_gone_has_the_ids(self):
+        shutil.rmtree(self.ws.root / "bundles" / ID)
+        text, _ = self.exported("recipe", "slow")
+        self.assertIn("- Workflow: overnight", text)
+        self.assertIn("- Based on: school", text)
+
+    def test_a_run(self):
+        ident = self.bake("slow")
+        text, record = self.exported("run", ident)
+        self.assertEqual((record["recipe"]["workflow"], record["recipe"]["based_on"]),
+                         ("overnight", "school"))
+        self.assertIn("- Workflow: With a preferment", text)
+        self.assertIn("- Based on: Overnight dough", text)
+        # Only the words of the approval: what the recipe names is no free note.
+        self.assertIn({"what": "free notes", "count": 1}, record["left_out"])
+
+    def test_two_runs_with_different_workflows(self):
+        first, second = self.bake("quick"), self.bake("slow")
+        found = history.compare(self.ws, first, second)
+        self.assertIn({"kind": "workflow", "item": "workflow", "a": "direct", "b": "overnight"},
+                      found["variables"])
+        self.assertEqual(found["causal_note"], "several_changes")
+        again = history.compare(self.ws, first, self.bake("quick"))
+        self.assertNotIn("workflow", [v["kind"] for v in again["variables"]])
+
+
+class BundleCommandsTest(WorkflowCase):
+    def test_show(self):
+        made = plan.create(self.ws, "slow")
+        for argv in ((ID,), ("--plan", made["id"])):
+            shown = self.data("bundle", "show", *argv)
+            self.assertEqual(
+                [(w["id"], w["title"]["de"], w["recipes"]) for w in shown["workflows"]],
+                [("direct", "In einem Zug (synthetisch)", ["quick"]),
+                 ("overnight", "Mit Vorteig (synthetisch)", ["slow"])])
+            self.assertEqual(shown["references"], [{
+                key: ReferenceTest.SCHOOL[key] for key in ("id", "title", "publisher")}])
+        self.selected(BOIL)
+        shown = self.data("bundle", "show", BOIL)
+        self.assertEqual([(w["id"], w["recipes"]) for w in shown["workflows"]],
+                         [(BOIL, ["baseline"])])
+        self.assertEqual(shown["references"], [])
+
+    def test_an_update_lists_workflows_and_references(self):
+        folder = self.tmp / "f" / ID
+        for name in ("workflows/direct.json", "workflows/overnight.json",
+                     "references/school.json"):
+            path = folder / name
+            path.write_text(path.read_text("utf-8") + "\n", "utf-8")
+        found = install.check_update(self.ws.root, ID)["changes"]
+        self.assertEqual(found["workflow"]["changed"],
+                         ["workflows/direct.json", "workflows/overnight.json"])
+        self.assertEqual(found["references"]["changed"], ["references/school.json"])
+        self.assertEqual(found["other"], {"added": [], "changed": [], "removed": []})
+
+    def test_an_update_from_one_workflow_to_several(self):
+        folder = self.tmp / "f" / ID
+        manifest = json.loads((folder / "bundle.json").read_text("utf-8"))
+        two = json.dumps(manifest)
+        del manifest["workflows"], manifest["references"]
+        manifest.update(schema_version=1, version="0.0.9", workflow="workflows/direct.json",
+                        baseline_recipes=["recipes/quick.json"])
+        (folder / "bundle.json").write_text(json.dumps(manifest))
+        self.edit(ID, "recipes/quick.json", lambda r: (r.pop("workflow"), r["bundle"].update(
+            version="0.0.9")))
+        for name in ("workflows/overnight.json", "references/school.json"):
+            (folder / name).rename(self.tmp / name.replace("/", "-"))
+        install.install(self.ws.root, ID, trust_source=f"local:{folder}")
+        for name in ("workflows/overnight.json", "references/school.json"):
+            (self.tmp / name.replace("/", "-")).rename(folder / name)
+        (folder / "bundle.json").write_text(two)
+        self.edit(ID, "recipes/quick.json", lambda r: r.update(
+            workflow="direct", bundle={"id": ID, "version": "0.1.0"}))
+        found = install.check_update(self.ws.root, ID)["changes"]
+        self.assertEqual(found["workflow"]["added"], ["workflows/overnight.json"])
+        self.assertEqual(found["references"]["added"], ["references/school.json"])

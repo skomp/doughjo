@@ -1,0 +1,19 @@
+{
+  "id": "two-ways",
+  "version": "0.1.0",
+  "schema_version": 1,
+  "name": {
+    "en": "Two ways (synthetic)",
+    "de": "Zwei Wege (synthetisch)"
+  },
+  "recipe_schema": "schemas/recipe.json",
+  "baseline_recipes": [
+    "recipes/quick.json"
+  ],
+  "knowledge": [
+    "knowledge/basics.md"
+  ],
+  "evaluation_schema": "schemas/evaluation.json",
+  "coach_instructions": "instructions.md",
+  "workflow": "workflows/direct.json"
+}

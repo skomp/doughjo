@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import bundle, cli, errors, paths, workspace
+from doughjo import bundle, cli, errors, paths
 from doughjo.errors import DoughjoError
 from tests import ROOT
 
@@ -1258,18 +1258,6 @@ class SeveralWorkflowsTest(Base):
                             (f"{OVERNIGHT}#/equipment/tray/title", "language map"))
 
 
-class BeforeAWorkflowIsChosenTest(Base):
-    def test_a_workspace_refuses_and_does_not_take_the_first(self):
-        loaded = bundle.load(FIXTURES / "two-ways")
-        for recipe in loaded.recipes:
-            with self.assertRaises(DoughjoError) as caught:
-                workspace.check_against(recipe, loaded)
-            self.assertEqual(caught.exception.code, "invalid")
-            self.assertIn("can have several workflows", caught.exception.message)
-            self.assertEqual([f["path"] for f in caught.exception.details],
-                             ["bundle.json#/workflows"])
-
-
 class ReferenceTest(Base):
     def setUp(self):
         super().setUp()
@@ -1388,9 +1376,13 @@ class CheckRecipeOfVersion2Test(Base):
         del self.recipe["bundle"]["digest"]
         self.assertEqual(self.check(self.recipe, digest_required=False), ["recipe#/workflow"])
 
-    def test_that_a_reference_exists_is_for_the_caller_to_check(self):
+    def test_a_reference_is_looked_up_where_the_caller_gives_them(self):
         self.assertEqual(self.check({**self.recipe, "based_on": "gone"}), [])
         self.assertEqual(self.check({**self.recipe, "based_on": 1}), ["recipe#/based_on"])
+        self.assertEqual(self.check(self.recipe, references=["school"]), [])
+        for references in (["other"], []):
+            self.assertEqual(self.check(self.recipe, references=references),
+                             ["recipe#/based_on"])
 
     def test_version_1_knows_neither_key(self):
         self.assertEqual(self.check(self.recipe, version=1),

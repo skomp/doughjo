@@ -1,0 +1,107 @@
+{
+  "note": "derived from events.jsonl; doughjo does not read it",
+  "state": {
+    "changes": [],
+    "current": null,
+    "deviations": {},
+    "ended": {
+      "by_clock": true,
+      "occurred_at": "2026-12-30T11:05:00+01:00",
+      "time_precision": "exact"
+    },
+    "ends": [
+      {
+        "seq": 2,
+        "steps": [
+          "mix"
+        ]
+      },
+      {
+        "seq": 3,
+        "steps": [
+          "rest"
+        ]
+      },
+      {
+        "seq": 4,
+        "steps": [
+          "bake"
+        ]
+      }
+    ],
+    "heat": {},
+    "highest_recorded_at": "2026-12-30T11:05:00+01:00",
+    "last_recorded_at": "2026-12-30T11:05:00+01:00",
+    "not_applied": [],
+    "preparations": {
+      "heat-oven": {
+        "done": null,
+        "started": null,
+        "status": "open",
+        "unready": null
+      }
+    },
+    "started": {
+      "by_clock": true,
+      "occurred_at": "2026-12-30T10:00:00+01:00",
+      "time_precision": "exact"
+    },
+    "state_version": 5,
+    "status": "finished",
+    "steps": {
+      "bake": {
+        "basis": "user_confirmed",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-30T11:05:00+01:00",
+          "time_precision": "exact"
+        },
+        "status": "completed"
+      },
+      "mix": {
+        "basis": "user_confirmed",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-30T10:10:00+01:00",
+          "time_precision": "exact"
+        },
+        "status": "completed"
+      },
+      "rest": {
+        "basis": "user_confirmed",
+        "ended": {
+          "by_clock": true,
+          "occurred_at": "2026-12-30T10:50:00+01:00",
+          "time_precision": "exact"
+        },
+        "status": "completed"
+      }
+    },
+    "times": [
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T10:10:00+01:00",
+        "seq": 2,
+        "time_precision": "exact"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T10:50:00+01:00",
+        "seq": 3,
+        "time_precision": "exact"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T11:05:00+01:00",
+        "seq": 4,
+        "time_precision": "exact"
+      },
+      {
+        "by_clock": true,
+        "occurred_at": "2026-12-30T11:05:00+01:00",
+        "seq": 5,
+        "time_precision": "exact"
+      }
+    ]
+  }
+}

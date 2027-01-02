@@ -9,6 +9,7 @@ name a rating from the profile; the profile, its note and the words of the appro
 Text from people and bundles is written so that Markdown shows it and does nothing with it.
 """
 
+import contextlib
 import os
 import re
 import shutil
@@ -57,6 +58,7 @@ _WORDS = {
         "Plan and actual": "Plan und Verlauf", "Revision": "Revision", "Bundle": "Bundle",
         "min": "min", "yes": "ja", "no": "nein", "optional": "optional", "support": "dafür spricht",
         "alternatives": "andere Erklärungen", "nothing": "nichts", "Note": "Notiz",
+        "Workflow": "Ablauf", "Based on": "Beruht auf", "read on": "gelesen am",
     },
 }
 
@@ -83,6 +85,23 @@ class _Page:
         if isinstance(value, dict) and isinstance(value.get("en"), str):
             value = plans._text(value, self.language)
         return escape(value if isinstance(value, str) else jsonio.dumps(value))
+
+    def reference(self, reference: dict) -> str:
+        """What a recipe is based on, in one line."""
+        where = ", ".join(self.text(reference[key]) for key in ("publisher", "source", "url")
+                          if key in reference)
+        return (f"{self.text(reference['title'])} ({where}), {self.word('read on')} "
+                f"{self.text(reference['read_on'])}")
+
+    def origin(self, record: dict):
+        """The workflow and the source that the recipe of ``record`` names, if it does."""
+        recipe, reference = record["recipe"], record.get("reference")
+        if "workflow" in recipe:
+            known = record.get("workflow")
+            self.item(self.word("Workflow"), known["title"] if known else recipe["workflow"])
+        if "based_on" in recipe:
+            self.lines.append(f"- {self.word('Based on')}: " + (
+                self.reference(reference) if reference else self.text(recipe["based_on"])))
 
     def heading(self, level: int, word: str, value=None):
         shown = self.word(word) + ("" if value is None else f": {self.text(value)}")
@@ -123,6 +142,7 @@ def _recipe_page(page: _Page, record: dict) -> None:
     page.item("ID", f"{recipe['id']}")
     page.item(page.word("Revision"), recipe["revision"])
     page.item(page.word("Bundle"), f"{recipe['bundle']['id']} {recipe['bundle']['version']}")
+    page.origin(record)
     page.item(page.word("Status"), recipe["status"])
     page.item(page.word("Goal"), recipe["goal"])
     if recipe["hypothesis"] is not None:
@@ -161,6 +181,7 @@ def _run_page(page: _Page, record: dict) -> None:
     page.heading(1, "Run", record["run_id"])
     page.item(page.word("Recipe"), recipe["title"])
     page.item(page.word("Bundle"), f"{record['bundle']['id']} {record['bundle']['version']}")
+    page.origin(record)
     page.item(page.word("Status"), record["status"])
     page.item(page.word("Started"), record["started"]["occurred_at"])
     if record.get("note"):
@@ -215,7 +236,7 @@ def _profile_page(page: _Page, record: dict) -> None:
 # out, so that something new is not let through by mistake.
 _OF_A_RECIPE = ("schema_version", "id", "revision", "parent_revision", "derived_from", "bundle",
                 "title", "goal", "status", "hypothesis", "changes", "ingredients", "pieces",
-                "formula", "formula_titles", "step_overrides", "sources")
+                "formula", "formula_titles", "step_overrides", "sources", "workflow", "based_on")
 _OF_AN_ITEM = ("id", "phase", "operation", "title", "duration_minutes", "start_at", "before_step",
                "passive", "optional", "readiness", "check_in", "measurements", "equipment",
                "optional_equipment")  # and, looked at one by one, instruction and settings
@@ -302,6 +323,13 @@ class _WithoutWords:
         return self.only(rest, _OF_DATA.get(kind, ())) | looked_at
 
 
+def _origin(recipe: dict, workflow: dict, found: dict) -> dict:
+    """The titles behind the ids in ``recipe``; nothing for one that names no workflow."""
+    return {**({"workflow": {key: workflow[key] for key in ("id", "title")}}
+               if "workflow" in recipe else {}),
+            **({"reference": found["reference"]} if "reference" in found else {})}
+
+
 def _of_run(ws: Workspace, run_id: str, personal: bool) -> tuple:
     run = runs.load(ws, run_id)
     plan, events, left_out = run.plan, run.records, []
@@ -325,7 +353,8 @@ def _of_run(ws: Workspace, run_id: str, personal: bool) -> tuple:
         "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest", "name")},
         "started": states.moment(run.state["started"]),
         "ended": run.state["ended"] and states.moment(run.state["ended"]),
-        "recipe": recipe, "steps": steps, "preparations": preparations,
+        "recipe": recipe, **_origin(recipe, plan["workflow"], plan),
+        "steps": steps, "preparations": preparations,
         "bakers_percentages": plan["computed"].get("bakers_percentages", {}),
         **({"profile": plan["profile"], "note": plan["note"]} if personal else {}),
         "events": events, "comparison": comparison, "left_out": left_out}
@@ -354,8 +383,14 @@ def _of_recipe(ws: Workspace, recipe_id: str) -> tuple:
     percentages = {}
     if any(i["role"] == "flour" and i["mass_g"] > 0 for i in recipe["ingredients"]):
         percentages = calc.bakers_percentages(recipe["ingredients"])["percentages"]
+    origin = {}
+    if "workflow" in recipe:
+        with contextlib.suppress(DoughjoError):  # without its release the ids have to do
+            loaded = workspaces.snapshot(ws, recipe["bundle"])
+            origin = _origin(recipe, loaded.workflows[recipe["workflow"]],
+                             plans.reference_of(recipe, loaded))
     return (f"recipe-{recipe_id}-{recipe['revision']}",
-            {"recipe": recipe, "bakers_percentages": percentages}, _recipe_page, [])
+            {"recipe": recipe, **origin, "bakers_percentages": percentages}, _recipe_page, [])
 
 
 def _of_review(ws: Workspace, run_id: str) -> tuple:

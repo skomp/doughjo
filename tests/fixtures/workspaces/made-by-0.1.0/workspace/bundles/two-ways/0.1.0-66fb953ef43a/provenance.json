@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "digest": "66fb953ef43ab46d8bf7e7528e25430d7259dfa899806f1c528fbebec8c143a3",
+    "id": "two-ways",
+    "version": "0.1.0"
+  },
+  "catalog": "mine",
+  "commit": null,
+  "installed_at": "2027-01-02T11:51:57.789261+00:00",
+  "path": "/tmp/doughjo-made-by-0.1.0/two-ways",
+  "ref": null,
+  "schema_version": 1,
+  "source": "local:/tmp/doughjo-made-by-0.1.0/two-ways",
+  "type": "local",
+  "url": null
+}

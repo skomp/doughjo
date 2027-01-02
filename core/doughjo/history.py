@@ -77,6 +77,7 @@ class _Comparison:
         ):
             if _differ(values):  # names; what they stand for is compared below
                 self._add(self.not_counted, "recipe", item, values)
+        self.check("workflow", "workflow", tuple(p["workflow"]["id"] for p in self.plans))
         self.ingredients()
         self.check("pieces", "pieces", tuple(p["recipe"]["pieces"] for p in self.plans))
         formulas = [_leaves(p["recipe"]["formula"]) for p in self.plans]

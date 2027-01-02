@@ -1,0 +1,18 @@
+{
+  "data": {
+    "equipment": {
+      "bowl": {
+        "available": true
+      },
+      "oven": {
+        "available": true,
+        "max_temperature_c": 250
+      },
+      "tray": {
+        "available": true,
+        "max_temperature_c": 230
+      }
+    }
+  },
+  "revision": 1
+}

@@ -96,10 +96,10 @@ RARE = {
     "invalid", "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
     "not_counted_as_heat", "not_scaled", "out_of_range", "paused", "preparation_timing_unknown",
     "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
-    "rating_unknown", "readiness_unknown", "record_cut_off", "reference_missing", "removed",
-    "report_not_applied", "run_damaged", "several_changes", "single_change", "stale", "supported",
-    "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported", "warning",
-    "workflow_changed"}
+    "rating_unknown", "readiness_unknown", "record_cut_off", "reference_missing",
+    "removed", "report_not_applied", "run_damaged", "several_changes", "single_change", "stale",
+    "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported",
+    "warning", "workflow_changed"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
@@ -449,11 +449,11 @@ class SkillsTest(unittest.TestCase):
                       "- fill in what the source does not state, not even with a usual value"):
             self.assertIn(words, ban)
         self.assertLessEqual({"not_stated", "ingredients", "parameters", "changes"}, names_in(ban))
-        change = " ".join(section(RECIPES, "Another way of making it").split())
+        change = " ".join(section(RECIPES, "Another process").split())
         self.assertIn("Never put in another `workflow` without saying so and getting a yes", change)
 
-    def test_what_is_said_about_a_way_of_making_it_has_no_word_of_the_files(self):
-        table = section(RECIPES, "Another way of making it").split("|---|")[-1]
+    def test_what_is_said_about_another_process_has_no_word_of_the_files(self):
+        table = section(RECIPES, "Another process").split("|---|")[-1]
         said = re.findall(r'"([^"]+)"', table)
         self.assertGreater(len(said), 3)
         for sentence in said:
@@ -469,6 +469,10 @@ class SkillsTest(unittest.TestCase):
                 if guide in text:
                     self.assertIn("If `bundle.json` has more than one of `baseline_recipes`, or any "
                                   f"`references`, read {guide}", text)
+                    # A bundle with one recipe can bring these as well.
+                    self.assertIn("Read it also when a finding is `workflow_changed` or "
+                                  "`reference_missing`, or an error has the path "
+                                  "`recipe#/workflow`", text)
 
     def test_looking_for_a_product_writes_nothing(self):
         """``start`` works without a workspace and makes none."""
@@ -764,10 +768,10 @@ class InputsTest(unittest.TestCase):
         details = json.loads(out)["error"]["details"]
         return status, [detail["path"] for detail in details]
 
-    def test_what_is_said_about_a_way_of_making_it_answers_a_real_finding(self):
-        table = section(RECIPES, "Another way of making it")
+    def test_what_is_said_about_another_process_answers_a_real_finding(self):
+        table = section(RECIPES, "Another process")
         for text in ("`workflow_changed` when you check a recipe",
-                     "`reference_missing` in a plan",
+                     "`workflow_changed` in a plan", "`reference_missing` in a plan",
                      "exit 2, path `recipe#/workflow`, when you make a plan",
                      "exit 2, path `recipe#/workflow`, when you check or store a recipe",
                      "exit 3, path `recipe#/workflow`"):
@@ -797,6 +801,31 @@ class InputsTest(unittest.TestCase):
                              (2, ["recipe#/workflow"]))
             found = self.call("plan", "create", "--recipe", "my-slow")["findings"]
             self.assertIn("reference_missing", [f["code"] for f in found])
+
+    def test_an_update_to_another_process_warns_in_a_plan(self):
+        """A bundle of version 1, with one recipe, whose next release has another process."""
+        with self.fresh("over") as folder:
+            newer = folder / "newer"
+            shutil.copytree(ROOT / "tests/fixtures/bundles/boil-and-bake", newer)
+            for name, change in (
+                    ("bundle.json", lambda v: v.update(version="0.2.0")),
+                    ("recipes/baseline.json", lambda v: v["bundle"].update(version="0.2.0")),
+                    ("workflows/main.json", lambda v: v.update(id="another"))):
+                value = json.loads((newer / name).read_text("utf-8"))
+                change(value)
+                (newer / name).write_text(json.dumps(value), "utf-8")
+            listed = folder / "newer.json"
+            listed.write_text(json.dumps({"catalog_version": 1, "bundles": [{
+                "id": "boil-and-bake", "title": {"en": "x"}, "version": "0.2.0",
+                "source": {"type": "local", "path": str(newer)}}]}), "utf-8")
+            self.call("catalog", "add", "--input", "-",
+                      data={"id": "newer", "source": {"type": "file", "path": str(listed)}})
+            self.call("bundle", "install", "boil-and-bake", "--trust-source", f"local:{newer}")
+            self.call("bundle", "select", "boil-and-bake", "--version", "0.2.0")
+            found = self.call("plan", "create", "--recipe", self.values["RECIPE"])["findings"]
+            [warning] = [f for f in found if f["code"] == "workflow_changed"]
+            self.assertEqual((warning["level"], warning["values"]["recipe_version"]),
+                             ("warning", "0.1.0"))
 
     @staticmethod
     def release_without_the_night(folder):

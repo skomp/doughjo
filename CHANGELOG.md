@@ -9,8 +9,8 @@
   exports say that they are adaptations.
 - A recipe can list what is not part of the pieces, such as fat for frying or a filling put in later.
   It does not count in the total (`schema_version` 2 as well).
-- A recipe is never planned with another way of making it than its own. If a new version of a bundle no
-  longer has it, Doughjo says so.
+- If a new version of a bundle makes something with another process than the one a recipe was written for,
+  the plan warns. A recipe that names its process is never planned with another one.
 - Doughjo 0.1.0 refuses a bundle of version 2. Update Doughjo first.
 - Every command is now meant to start from everyday language too, in English and German. So far `setup`,
   `catalog`, `bundle`, `plan`, `review` and `export` had to be typed. Claude decides by the sense and can

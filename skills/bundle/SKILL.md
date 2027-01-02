@@ -24,7 +24,7 @@ go on with `/doughjo:setup` for its questions.
 
 1. `doughjo bundle check-update BUNDLE` fetches and compares, and changes nothing. If
    `up_to_date` is true, say so and stop.
-2. Say what differs (`changes`: recipes, knowledge, ways of making it (`workflow`), published recipes
+2. Say what differs (`changes`: recipes, knowledge, processes (`workflow`), published recipes
    (`references`), schemas, other), and both versions. If one under `workflow` is `removed`, say that
    recipes made for it need the older version.
    Show the source again and ask.

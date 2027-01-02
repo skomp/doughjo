@@ -1,8 +1,9 @@
 # Several recipes, and published ones
 
-For a bundle with more than one starting recipe, or with published recipes (`references`).
+For a bundle with more than one starting recipe or with published recipes (`references`), and for
+warnings and errors about the process of a recipe.
 
-To the person say "way of making it", in German "Ablauf". "Workflow" and "reference" are words of the
+To the person say "process", in German "Ablauf", as the kitchen sheet does. "Workflow" and "reference" are words of the
 files: say "the published recipe", "das veröffentlichte Rezept".
 
 ## Choose a recipe together
@@ -36,21 +37,22 @@ Never:
 - fill in what the source does not state, not even with a usual value. What the recipe has there is an
   assumption of the bundle. What nobody has stated is unknown.
 
-## Another way of making it
+## Another process
 
-It is another process, not one small change: what comes out differently has no single cause. So offer
+That is not one small change: what comes out differently has no single cause. So offer
 it as a new beginning with a recipe of its own, not as the one change for next time. Best is the
-bundle's own recipe for that way.
+bundle's own recipe for that process.
 
 A recipe of their own keeps `workflow` and `based_on` of the one it comes from. Never put in another
 `workflow` without saying so and getting a yes, also if that would make an error go away.
 
 | What you get | What you say, in your own words | Then |
 |---|---|---|
-| `workflow_changed` when you check a recipe | "This is made in another way than your last recipe. If it turns out differently, we cannot tell which part of it was the reason." | Ask whether they want that. Store it only after a yes |
+| `workflow_changed` when you check a recipe | "This has another process than the recipe it comes from. If it turns out differently, we cannot tell which part of it was the reason." | Ask whether they want that. Store it only after a yes |
+| `workflow_changed` in a plan | "The version of the bundle we use now makes this with another process than the one your recipe was written for. Its times and amounts may not fit any more." | Say what is different in the steps. Ask which they want: try the new process as a new beginning, or go back to the version the recipe was written for, which the warning names. No approval before that |
 | `reference_missing` in a plan | "The version of the bundle we use no longer has the published recipe that yours goes back to. Your recipe is the same as before." | Go on. Name no source from memory |
-| exit 2, path `recipe#/workflow`, when you make a plan | "The version of the bundle we use now no longer has the way of making it that your recipe was written for." | Ask which they want: go back to the version the message names, or a new recipe for a way that is still there |
-| exit 3, path `recipe#/workflow` | "I cannot tell how your recipe was meant to be made: the version of the bundle it was written for is no longer here." | Ask whether to install that version again, if its source still has it, or to make a new recipe for a way that is there |
+| exit 2, path `recipe#/workflow`, when you make a plan | "The version of the bundle we use now no longer has the process that your recipe was written for." | Ask which they want: go back to the version the message names, or a recipe of their own for a process that is still there. What to store for that, the message says |
+| exit 3, path `recipe#/workflow` | "I cannot tell how your recipe was meant to be made: the version of the bundle it was written for is no longer here." | Ask whether to install that version again, if its source still has it, or to make a recipe of their own for a process that is there |
 | exit 2, path `recipe#/workflow`, when you check or store a recipe | nothing | Put in the `workflow` of the one it comes from, which the message names. If it names none, ask how they made it |
 
 To go back, see "Update" in `/doughjo:bundle`. It counts for all new plans, so say that, too.

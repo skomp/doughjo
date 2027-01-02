@@ -103,7 +103,8 @@ Read `findings`:
 - `error`: the plan cannot be approved. Say what clashes, with the numbers, and offer a way that
   the bundle or the finding names. A limit is never raised to make a plan fit.
 - `warning`: say every one. If the person can clear it now, such as an unknown limit or a thing
-  they may have, ask, and store the answer.
+  they may have, ask, and store the answer. With `workflow_changed` they have to choose first: the
+  contract names the guide.
 
 ## Show it
 

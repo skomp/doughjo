@@ -118,14 +118,15 @@ file:
 
 A bundle can have several recipes for one product, for example one that is done in an afternoon and one
 that waits overnight. The coach first asks what you want: the result, your time, your equipment. Then it
-shows the recipes that fit and how each is made, and you choose. If there is only one recipe, you are
+shows the recipes that fit and the process of each, and you choose. If there is only one recipe, you are
 not asked.
 
-Another way of making it is more than a small change. If the result is different, nobody can say which
+Another process is more than a small change. If the result is different, nobody can say which
 part was the reason. So the coach treats it as a new beginning, and never switches without telling you.
 
-If a new version of a bundle no longer has the way your recipe was written for, the coach says so and
-makes no plan. You can go back to the older version, or begin a new recipe.
+If a new version of a bundle has another process than the one your recipe was written for, the coach
+says so before you approve a plan. If the old process is gone and nothing takes its place, there is no
+plan. In both cases you can go back to the older version, or begin anew with a process that is there.
 
 ## Published recipes as the starting point
 

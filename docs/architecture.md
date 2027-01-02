@@ -202,11 +202,15 @@ ingredient: with `false` it is listed, but counts in no total, percentage or com
 
 **Which workflow a recipe gets.** In a selected release of version 2, the one it names. If it names none,
 because 0.1.0 stored it, the only workflow of the release it was made for, looked up by id. In a release
-of version 1, a recipe without the key gets the only workflow. If the selected release does not have the
+of version 1, a recipe without the key gets the only workflow, with a warning if its id is another. If the selected release does not have the
 one that is meant, `plan create` fails; no other is taken. A plan stores its resolved steps and its
 `reference`, so that an update changes neither.
 
 Storing a recipe with another workflow than its origin's succeeds with the finding `workflow_changed`.
+A plan has the warning of that name if the recipe names no workflow and the selected release has one with
+another id than the release it was made for. The same id with other steps gives none: a corrected workflow
+is meant to reach the recipes. If the recipe's own release is not installed, nothing is said, since its
+workflow is not known.
 
 A personal recipe id starts with `my-`, and a bundle may not ship such an id, so a bundle release
 never collides with a person's own work. A shipped recipe is known by bundle id, recipe id and
@@ -237,6 +241,7 @@ are a language map or a plain string.
 | `temperature_exceeds_rating` | error | a thing is used above its limit |
 | `setting_added` | warning | an override gives a step or preparation a setting that the workflow does not have |
 | `preparation_shortened` | warning | an override gives a preparation less time than the workflow |
+| `workflow_changed` | warning | the recipe was made for a release whose workflow has another id |
 | `reference_missing` | warning | the selected release has no reference with the id in the recipe's `based_on` |
 | `recipe_from_other_version` | warning | the person's own recipe was made for another version of the bundle than the plan follows |
 

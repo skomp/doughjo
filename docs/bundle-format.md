@@ -238,8 +238,9 @@ Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or 
 In a bundle of version 2 it can also have `in_pieces` (`true` or `false`, default `true`). Set it to
 `false` for what does not become part of the pieces as they are weighed: fat for frying, flour for the
 board, a filling put in after baking. It is listed as an extra, and counts neither in the total nor in the
-percentages nor in the comparison with `pieces`. Scaling a recipe leaves its mass as it is. With
-`bakers_percent` at least one flour has to count.
+percentages nor in the comparison with `pieces`. The command `calc scale` leaves its mass as it is, lists it
+in `not_scaled` and says in `note` that somebody has to decide how much is needed: fat follows from the
+pan, not from the pieces. With `bakers_percent` at least one flour has to count.
 
 `formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
 ingredient masses are read, the recipe's object holds further values that you define.
@@ -281,6 +282,9 @@ only by its name. So these are errors:
 - A piece of equipment is declared in one workflow, and used but not declared in another.
 - A measurement or a setting has another `unit` in another workflow. A setting with a `unit` in one
   workflow and none in another passes.
+
+**Keep the `id` of a workflow** when you correct it, so that the correction reaches the recipes people
+have. Give another process another `id`, in version 1 too: then people are told.
 
 Steps, phases and operations belong to their workflow. Two workflows can both have a step `rest`,
 with different times.

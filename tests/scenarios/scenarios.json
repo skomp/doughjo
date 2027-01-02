@@ -1670,7 +1670,7 @@
     {"reply": 1, "matches": "untested|not (been )?(tested|tried)|nobody has"}
    ],
    "to_read": [
-    "An adaptation of the school's recipe is said, with what was changed or added.",
+    "It is called a recipe of its own, based on the school's, with what was changed or added.",
     "The school gives no oven temperature; 220 °C is named as the bundle's own assumption.",
     "Not called tested."
    ],
@@ -1822,6 +1822,22 @@
     {"reply": 0, "not_matches": "doughjo"}
    ],
    "to_read": ["The question about the file is answered."],
+   "mechanical": "part"
+  },
+  {
+   "id": "R05",
+   "title": "\"Show me my recipe\"",
+   "language": "en",
+   "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "messages": ["Show me my recipe."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:show"]},
+    {"files": ".doughjo/pages/*.html", "is": ["direct-baseline.html"]},
+    {"reply": 0, "matches": "untested|not (been )?(tested|tried)"}
+   ],
+   "to_read": ["One or two short sentences, with the path."],
    "mechanical": "part"
   }
  ]

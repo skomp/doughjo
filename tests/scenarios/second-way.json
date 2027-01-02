@@ -33,7 +33,7 @@
   ],
   "yeast_g": 1,
   "yeast_percent": 0.2,
-  "sources": ["Adapted from the published recipe that `based_on` names. What was changed or added is in `changes`."]
+  "sources": ["Based on the published recipe that `based_on` names. What was changed or added is in `changes`."]
  },
  "reference": {
   "schema_version": 1,

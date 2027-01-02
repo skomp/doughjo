@@ -6,7 +6,8 @@
 the rules of the user guide) and P01 (what a skill may do). Those with N begin with everyday language
 and not with a command: N01 to N09 are wishes for a product, N10 to N15 should each start one skill, and
 N20 to N25 are about programming and should start none. N30 to N33 are sentences that come at the wrong
-moment or in the wrong folder; N32 is typed.
+moment or in the wrong folder; N32 is typed. W01 to W04 use a bundle with two processes and a published
+recipe; `second-way.json` adds both to the Brötchen bundle, and both are made up.
 `run_scenarios.py` runs those you name. **They are not part of the test suite.** They need a network
 and Claude Code, and they use the quota of the account that Claude Code is logged in with.
 

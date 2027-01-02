@@ -1,0 +1,14 @@
+{
+  "title": "Untested test fixture of Doughjo.",
+  "type": "object",
+  "required": [
+    "frying_fat_ml"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "frying_fat_ml": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  }
+}

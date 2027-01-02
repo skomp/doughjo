@@ -1,0 +1,11 @@
+{
+  "title": "Untested test fixture of Doughjo.",
+  "type": "object",
+  "properties": {
+    "chew": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    }
+  }
+}

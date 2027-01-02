@@ -1,0 +1,364 @@
+{
+  "schema_version": 1,
+  "id": "fry-then-fill",
+  "title": {
+    "en": "Fry, then fill",
+    "de": "Erst frittieren, dann füllen"
+  },
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {
+      "title": {
+        "en": "Mix",
+        "de": "Mischen"
+      }
+    },
+    "prove": {
+      "title": {
+        "en": "Prove",
+        "de": "Gehen lassen"
+      }
+    },
+    "shape": {
+      "title": {
+        "en": "Shape",
+        "de": "Formen"
+      }
+    },
+    "fry": {
+      "title": {
+        "en": "Fry",
+        "de": "Frittieren"
+      }
+    },
+    "cool": {
+      "title": {
+        "en": "Cool",
+        "de": "Abkühlen"
+      }
+    },
+    "fill": {
+      "title": {
+        "en": "Fill",
+        "de": "Füllen"
+      }
+    }
+  },
+  "measurements": {
+    "fat_temperature": {
+      "title": {
+        "en": "Fat temperature",
+        "de": "Fetttemperatur"
+      },
+      "unit": "C",
+      "minimum": 0,
+      "maximum": 250
+    },
+    "filling_mass": {
+      "title": {
+        "en": "Filling in one piece",
+        "de": "Füllung in einem Stück"
+      },
+      "unit": "g",
+      "minimum": 0
+    }
+  },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    }
+  },
+  "equipment": {
+    "bowl": {
+      "title": {
+        "en": "Bowl",
+        "de": "Schüssel"
+      },
+      "heated": false
+    },
+    "fryer": {
+      "title": {
+        "en": "Electric deep fryer with a thermostat",
+        "de": "Elektrische Fritteuse mit Thermostat"
+      }
+    },
+    "skimmer": {
+      "title": {
+        "en": "Metal skimmer",
+        "de": "Schaumlöffel aus Metall"
+      }
+    },
+    "thermometer": {
+      "title": {
+        "en": "Frying thermometer",
+        "de": "Fettthermometer"
+      }
+    },
+    "rack": {
+      "title": {
+        "en": "Cooling rack",
+        "de": "Abkühlgitter"
+      },
+      "heated": false
+    },
+    "piping-bag": {
+      "title": {
+        "en": "Piping bag with a long nozzle",
+        "de": "Spritzbeutel mit langer Tülle"
+      },
+      "heated": false
+    }
+  },
+  "emergency": [
+    {
+      "en": "Fat is burning: never put water on it. Do not move the fryer. Switch off the power only if you can do so safely. Leave the room, close the door, warn the others and call 112 or your local emergency number.",
+      "de": "Fett brennt: niemals Wasser darauf. Beweg die Fritteuse nicht. Schalte den Strom nur ab, wenn das gefahrlos geht. Verlass den Raum, schließ die Tür, warne die anderen und ruf 112 oder deinen örtlichen Notruf an."
+    },
+    {
+      "en": "The fat smokes: it is too hot. Switch off the fryer and leave it to cool where it is.",
+      "de": "Das Fett raucht: Es ist zu heiß. Schalte die Fritteuse aus und lass sie an ihrem Platz abkühlen."
+    },
+    {
+      "en": "Somebody is burnt or scalded: cool it at once under cool running water for 20 minutes. If it is large, deep or in the face, call 112 or your local emergency number.",
+      "de": "Jemand hat sich verbrannt oder verbrüht: sofort 20 Minuten unter kühlem fließendem Wasser kühlen. Ist es groß, tief oder im Gesicht, ruf 112 oder deinen örtlichen Notruf an."
+    },
+    {
+      "en": "Nobody can stay with the hot fat: switch off the fryer.",
+      "de": "Niemand kann beim heißen Fett bleiben: Schalte die Fritteuse aus."
+    }
+  ],
+  "phases": [
+    {
+      "id": "dough",
+      "title": {
+        "en": "Dough",
+        "de": "Teig"
+      }
+    },
+    {
+      "id": "frying",
+      "title": {
+        "en": "Frying",
+        "de": "Frittieren"
+      }
+    },
+    {
+      "id": "filling",
+      "title": {
+        "en": "Filling",
+        "de": "Füllen"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "mix",
+      "phase": "dough",
+      "operation": "mix",
+      "title": {
+        "en": "Mix the dough",
+        "de": "Teig mischen"
+      },
+      "instruction": {
+        "en": "Knead everything but the jam to a soft dough.",
+        "de": "Alles außer der Konfitüre zu einem weichen Teig kneten."
+      },
+      "duration_minutes": {
+        "min": 15,
+        "max": 20
+      },
+      "equipment": [
+        "bowl"
+      ]
+    },
+    {
+      "id": "rise",
+      "phase": "dough",
+      "operation": "prove",
+      "title": {
+        "en": "Let the dough rise",
+        "de": "Teig gehen lassen"
+      },
+      "instruction": {
+        "en": "Cover the dough and leave it.",
+        "de": "Den Teig abdecken und stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 60,
+        "max": 90,
+        "earliest": 50
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "readiness": [
+        {
+          "en": "It has clearly grown.",
+          "de": "Er ist deutlich aufgegangen."
+        }
+      ]
+    },
+    {
+      "id": "shape",
+      "phase": "dough",
+      "operation": "shape",
+      "title": {
+        "en": "Shape balls",
+        "de": "Kugeln formen"
+      },
+      "instruction": {
+        "en": "Divide the dough evenly and shape smooth balls.",
+        "de": "Den Teig gleichmäßig teilen und glatte Kugeln formen."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      }
+    },
+    {
+      "id": "prove",
+      "phase": "dough",
+      "operation": "prove",
+      "title": {
+        "en": "Let the balls prove",
+        "de": "Kugeln gehen lassen"
+      },
+      "instruction": {
+        "en": "Cover the balls and leave them.",
+        "de": "Die Kugeln abdecken und stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 30,
+        "max": 45,
+        "earliest": 30
+      },
+      "readiness": [
+        {
+          "en": "They are light and puffy.",
+          "de": "Sie sind leicht und luftig."
+        }
+      ],
+      "check_in": {
+        "en": "How do the balls look?",
+        "de": "Wie sehen die Kugeln aus?"
+      }
+    },
+    {
+      "id": "fry",
+      "phase": "frying",
+      "operation": "fry",
+      "title": {
+        "en": "Fry the balls",
+        "de": "Kugeln frittieren"
+      },
+      "instruction": {
+        "en": "Hot fat causes bad burns and can catch fire. Stay with it, and keep water and children away. Everything that goes in must be dry. Lower a few balls at a time with the skimmer, away from you. Turn them once. Switch the fryer off after the last ones.",
+        "de": "Heißes Fett verursacht schwere Verbrennungen und kann Feuer fangen. Bleib dabei und halte Wasser und Kinder fern. Was hineinkommt, muss trocken sein. Lass immer nur wenige Kugeln mit dem Schaumlöffel von dir weg hineingleiten. Wende sie einmal. Schalte die Fritteuse nach den letzten aus."
+      },
+      "duration_minutes": {
+        "min": 20,
+        "max": 30
+      },
+      "equipment": [
+        "fryer",
+        "skimmer",
+        "thermometer"
+      ],
+      "settings": {
+        "temperature_c": 170
+      },
+      "measurements": [
+        "fat_temperature"
+      ],
+      "readiness": [
+        {
+          "en": "Both sides are golden.",
+          "de": "Beide Seiten sind goldgelb."
+        }
+      ]
+    },
+    {
+      "id": "cool",
+      "phase": "frying",
+      "operation": "cool",
+      "title": {
+        "en": "Let them cool",
+        "de": "Abkühlen lassen"
+      },
+      "instruction": {
+        "en": "Leave them on the rack. Do not move the fryer until the fat is cold.",
+        "de": "Lass sie auf dem Gitter liegen. Beweg die Fritteuse erst, wenn das Fett kalt ist."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 30,
+        "max": 45,
+        "earliest": 20
+      },
+      "equipment": [
+        "rack"
+      ],
+      "readiness": [
+        {
+          "en": "They are no longer hot inside.",
+          "de": "Sie sind innen nicht mehr heiß."
+        }
+      ]
+    },
+    {
+      "id": "fill",
+      "phase": "filling",
+      "operation": "fill",
+      "title": {
+        "en": "Fill them",
+        "de": "Füllen"
+      },
+      "instruction": {
+        "en": "Push the nozzle into the side and press in the cold jam.",
+        "de": "Stich die Tülle seitlich ein und drück die kalte Konfitüre hinein."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      },
+      "equipment": [
+        "piping-bag"
+      ],
+      "measurements": [
+        "filling_mass"
+      ]
+    }
+  ],
+  "preparations": [
+    {
+      "id": "heat-fat",
+      "title": {
+        "en": "Heat the fat",
+        "de": "Fett erhitzen"
+      },
+      "instruction": {
+        "en": "Fill the dry fryer only up to its mark, and stay with it from now on. If the fat smokes, it is too hot: switch off and let it cool.",
+        "de": "Füll die trockene Fritteuse nur bis zu ihrer Markierung und bleib ab jetzt dabei. Raucht das Fett, ist es zu heiß: ausschalten und abkühlen lassen."
+      },
+      "duration_minutes": 15,
+      "start_at": {
+        "step": "prove",
+        "offset_minutes": 15
+      },
+      "before_step": "fry",
+      "equipment": [
+        "fryer",
+        "thermometer"
+      ],
+      "settings": {
+        "temperature_c": 170
+      }
+    }
+  ]
+}

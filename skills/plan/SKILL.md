@@ -57,7 +57,8 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
 - **Other times or settings for this bake only:** pass them when making the plan. Take the ids from
   the recipe or an earlier plan, and what may be changed together from the bundle's instructions.
 - **Other ingredients or amounts, or a change to keep:** a recipe of their own. Start from
-  `doughjo recipe get RECIPE` and change only what is meant. Give it an `id` that starts with `my-`,
+  `doughjo recipe get RECIPE` and change only what is meant. Set `bundle` to `selected_bundle` from
+  `doughjo workspace show`; what you read may name an older version. Give it an `id` that starts with `my-`,
   `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from`
   with the `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a
   new id, else the revision it follows. Amounts come from the calculation below, not from your head.

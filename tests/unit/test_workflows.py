@@ -90,12 +90,14 @@ class WorkflowOfTest(WorkflowCase):
     def test_the_ways_out_work(self):
         """What the message says to do is done here, for each kind of recipe and release."""
         mine = self.own()
+        mine["ingredients"][2]["in_pieces"] = False
         workspace.recipe_create(self.ws, mine)
         for version, release, way, change in (
             ("0.2.0", lambda: self.release("0.2.0", **{"bundle.json": lambda m: m.update(
                 workflows=["workflows/direct.json"], baseline_recipes=["recipes/quick.json"],
-                references=[])}), "that names one of these", {"workflow": "direct"}),
-            ("0.0.9", lambda: self.version_1("0.0.9"), "without 'workflow' and 'based_on'", {}),
+                references=[])}), " and 'workflow' to one of its workflows; leave out "
+             "'based_on'", {"workflow": "direct"}),
+            ("0.0.9", lambda: self.version_1("0.0.9"), "; leave out 'workflow', 'based_on'", {}),
         ):
             ref = release()
             for name, first, parent in (
@@ -104,10 +106,19 @@ class WorkflowOfTest(WorkflowCase):
                 with self.subTest(version=version, recipe=name):
                     error = self.assertCode("invalid", plan.create, self.ws, name)
                     self.assertIn(f"Select the release it was made for, or {first} for two-ways "
-                                  f"{version} {way}", error.message)
+                                  f"{version}: set 'bundle' to the 'selected_bundle' of "
+                                  f"'doughjo workspace show'{way}", error.message)
+                    self.assertIn("in 'step_overrides' keep only steps that its workflow has",
+                                  error.message)
+                    # Only a recipe that has the key is told so, and only if it is refused.
+                    self.assertEqual((name, version) == ("my-slow", "0.0.9"),
+                                     "'in_pieces'" in error.message)
                     ident = "my-other" if parent is None else name
                     new = {key: value for key, value in mine.items()
                            if key not in ("workflow", "based_on")}
+                    if version == "0.0.9":
+                        new["ingredients"] = [{k: v for k, v in i.items() if k != "in_pieces"}
+                                              for i in new["ingredients"]]
                     workspace.recipe_create(self.ws, {
                         **new, "id": ident, "bundle": ref, "parent_revision": parent,
                         "step_overrides": {}, **change})
@@ -253,6 +264,30 @@ class RecipeOfTwoWaysTest(WorkflowCase):
         self.assertEqual({r["id"]: r["workflow"] for r in workspace.recipe_list(self.ws)},
                          {"baseline": None, "quick": "direct", "slow": "overnight"})
 
+    def test_the_list_says_what_the_selected_release_does_not_have(self):
+        def listed(other=False):
+            return {(r["bundle"], r["id"], r["revision"]): r.get("in_selected_bundle")
+                    for r in workspace.recipe_list(self.ws) if other or r["bundle"] == ID}
+        workspace.recipe_create(self.ws, self.own())
+        mine = {(ID, "my-slow", 1): None}  # says nothing of a person's own
+        self.assertEqual(listed(), {(ID, "quick", 1): True, (ID, "slow", 1): True, **mine})
+        # An unchanged recipe keeps the version it came with first.
+        self.release("0.2.0", **{"bundle.json": lambda m: m.update(
+            workflows=["workflows/direct.json"], baseline_recipes=["recipes/quick.json"],
+            references=[])})
+        self.assertEqual(workspace.recipe_get(self.ws, "quick")["bundle"]["version"], "0.1.0")
+        self.assertEqual(listed(), {(ID, "quick", 1): True, (ID, "slow", 1): False, **mine})
+        self.release("0.3.0", **{"recipes/quick.json": lambda r: r.update(
+            revision=2, parent_revision=1, goal="other")})
+        self.assertEqual(listed(), {(ID, "quick", 1): False, (ID, "quick", 2): True,
+                                    (ID, "slow", 1): False, **mine})
+        self.selected(BOIL)
+        self.assertEqual(listed(True)[BOIL, "baseline", 1], True)
+        self.assertEqual(listed()[ID, "quick", 2], False)
+        # Without the release it cannot be told, and the list still works.
+        shutil.rmtree(self.ws.root / "bundles" / BOIL)
+        self.assertEqual(set(listed(True).values()), {None})
+
     def test_a_recipe_that_changed_needs_a_new_revision(self):
         error = self.assertCode("conflict", self.release, "0.2.0", **{
             "recipes/slow.json": lambda r: r.pop("based_on")})
@@ -381,7 +416,7 @@ class ExportAndCompareTest(BakeCase):
         text, record = self.exported("recipe", "slow")
         self.assertEqual((record["recipe"]["workflow"], record["recipe"]["based_on"]),
                          ("overnight", "school"))
-        self.assertIn("- Workflow: With a preferment", text)
+        self.assertIn("- Process: With a preferment", text)
         self.assertIn("- Based on: Overnight dough", text)
         text, _ = self.exported("recipe", "slow", "de")
         self.assertIn("- Ablauf: Mit Vorteig", text)
@@ -391,7 +426,7 @@ class ExportAndCompareTest(BakeCase):
     def test_a_recipe_whose_release_is_gone_has_the_ids(self):
         shutil.rmtree(self.ws.root / "bundles" / ID)
         text, _ = self.exported("recipe", "slow")
-        self.assertIn("- Workflow: overnight", text)
+        self.assertIn("- Process: overnight", text)
         self.assertIn("- Based on: school", text)
 
     def test_a_damaged_recipe(self):
@@ -410,7 +445,7 @@ class ExportAndCompareTest(BakeCase):
         text, record = self.exported("run", ident)
         self.assertEqual((record["recipe"]["workflow"], record["recipe"]["based_on"]),
                          ("overnight", "school"))
-        self.assertIn("- Workflow: With a preferment", text)
+        self.assertIn("- Process: With a preferment", text)
         self.assertIn("- Based on: Overnight dough", text)
         # Only the words of the approval: what the recipe names is no free note.
         self.assertIn({"what": "free notes", "count": 1}, record["left_out"])

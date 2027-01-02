@@ -180,6 +180,8 @@ class ManifestTest(Base):
             with self.subTest(version=version):
                 self.edit(MANIFEST, lambda m: m.update(schema_version=version, added_later=1))
                 self.assertFindings(("bundle.json#/schema_version", "reads 1 or 2"))
+                message = bundle.validate(self.root)[0]["message"]
+                self.assertEqual("a newer one is needed" in message, version == 3)
 
     def test_unsupported_schema_version_of_other_files(self):
         self.edit(WORKFLOW, lambda w: w.update(schema_version=2, added_later=1))

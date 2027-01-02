@@ -785,22 +785,116 @@ class InputsTest(unittest.TestCase):
             self.assertEqual(self.refused("recipe", "create", "--input", "-", data=without),
                              (2, ["recipe#/workflow"]))
             self.call("recipe", "create", "--input", "-", data=other)
-            newer = folder.parent / f"{folder.name}-newer"
-            self.addCleanup(shutil.rmtree, newer)
-            shutil.copytree(self.several, newer)
-            self.release_without_the_night(newer)
-            listed = folder / "newer.json"
-            listed.write_text(json.dumps({"catalog_version": 1, "bundles": [{
-                "id": "two-ways", "title": {"en": "x"}, "version": "0.2.0",
-                "source": {"type": "local", "path": str(newer)}}]}), "utf-8")
-            self.call("catalog", "add", "--input", "-",
-                      data={"id": "newer", "source": {"type": "file", "path": str(listed)}})
-            self.call("bundle", "install", "two-ways", "--trust-source", f"local:{newer}")
-            self.call("bundle", "select", "two-ways", "--version", "0.2.0")
+            self.release("0.2.0", self.release_without_the_night)
             self.assertEqual(self.refused("plan", "create", "--recipe", "slow"),
                              (2, ["recipe#/workflow"]))
             found = self.call("plan", "create", "--recipe", "my-slow")["findings"]
             self.assertIn("reference_missing", [f["code"] for f in found])
+
+    def release(self, version, change):
+        """Install and select another release of the bundle with several processes."""
+        root = Path(tempfile.mkdtemp(dir=self.temp))
+        made = root / "bundle"
+        shutil.copytree(self.several, made)
+        change(made)
+        listed = root / "listed.json"
+        listed.write_text(json.dumps({"catalog_version": 1, "bundles": [{
+            "id": "two-ways", "title": {"en": "x"}, "version": version,
+            "source": {"type": "local", "path": str(made)}}]}), "utf-8")
+        name = f"v{version.replace('.', '-')}"
+        self.call("catalog", "add", "--input", "-",
+                  data={"id": name, "source": {"type": "file", "path": str(listed)}})
+        self.call("bundle", "install", "two-ways", "--catalog", name,
+                  "--trust-source", f"local:{made}")
+        self.call("bundle", "select", "two-ways", "--version", version)
+
+    def older_form(self, folder):
+        """A release of version 1, with the process that waits overnight."""
+        for name, changes, gone in (
+                ("bundle.json", {"version": "0.0.9", "schema_version": 1,
+                                 "workflow": "workflows/overnight.json",
+                                 "baseline_recipes": ["recipes/slow.json"]},
+                 ("workflows", "references")),
+                ("recipes/slow.json", {"id": "old", "bundle": {
+                    "id": "two-ways", "version": "0.0.9"}}, ("workflow", "based_on"))):
+            value = {**json.loads((folder / name).read_text("utf-8")), **changes}
+            for key in gone:
+                del value[key]
+            (folder / name).write_text(json.dumps(value), "utf-8")
+        for name in ("recipes/quick.json", "workflows/direct.json", "references/school.json"):
+            (folder / name).unlink()
+
+    def error(self, *words, data=None):
+        status, out = run_main(list(words), b"" if data is None else json.dumps(data).encode())
+        return status, json.loads(out)["error"]["message"]
+
+    def test_the_way_out_of_a_lost_process_can_be_followed(self):
+        """Word by word as the guide has it, from ``recipe get`` to a plan."""
+        text = " ".join(section(RECIPES, "Another process").split())
+        for rule in ("Start from `doughjo recipe get RECIPE`, as `/doughjo:plan` says",
+                     "`bundle`: `selected_bundle` from `doughjo workspace show`",
+                     "`workflow`: one of those the message lists",
+                     "Leave out the keys that the message names for it",
+                     "`step_overrides`: only steps that the new process has"):
+            self.assertIn(rule, text)
+        self.assertIn("Set `bundle` to `selected_bundle` from `doughjo workspace show`",
+                      " ".join(SKILLS["plan"].read_text("utf-8").split()))
+        for start, recipe in ((None, "slow"), (self.older_form, "old")):
+            with self.subTest(recipe=recipe), self.fresh("several"):
+                if start:
+                    self.release("0.0.9", start)
+                self.release("0.2.0", self.release_without_the_night)
+                status, message = self.error("plan", "create", "--recipe", recipe)
+                self.assertEqual(status, 2)
+                new = self.call("recipe", "get", recipe)
+                origin = {"id": recipe, "revision": new.pop("revision")}
+                new.update(id=f"my-{recipe}", parent_revision=None, derived_from=origin)
+                # As the circle began: with the version that the recipe still names.
+                if start:
+                    status, circle = self.error("recipe", "validate", "--input", "-",
+                                                data={**new, "workflow": "direct"})
+                    self.assertEqual((status, "unknown key" in circle), (2, True))
+                new["bundle"] = self.call("workspace", "show")["selected_bundle"]
+                [there] = re.findall(r"has only: ([\w, -]+)\.", message)
+                new["workflow"] = there.split(", ")[0]
+                for left_out in re.findall(r"leave out ([^;.]*)", message):
+                    for key in re.findall(r"'(\w+)'", left_out):
+                        new.pop(key)
+                steps = [step["id"] for step in json.loads(
+                    (self.several / "workflows/direct.json").read_text("utf-8"))["steps"]]
+                new["step_overrides"] = {step: change for step, change
+                                         in new["step_overrides"].items() if step in steps}
+                found = self.call("recipe", "validate", "--input", "-", data=new)["findings"]
+                self.assertEqual([f["code"] for f in found], ["workflow_changed"])
+                self.call("recipe", "create", "--input", "-", data=new)
+                made = self.call("plan", "create", "--recipe", new["id"])
+                self.assertEqual({f["code"] for f in made["findings"]}, {"equipment_unknown"})
+
+    def test_after_an_update_that_failed_the_older_version_is_still_in_use(self):
+        text = " ".join((ROOT / "knowledge/shared/installing-a-bundle.md").read_text("utf-8").split())
+        self.assertIn("Whatever was installed and selected before is still there and in use", text)
+        with self.fresh("several"):
+            broken = json.loads((self.several / "bundle.json").read_text("utf-8"))
+            self.addCleanup((self.several / "bundle.json").write_text, json.dumps(broken), "utf-8")
+            before = (self.call("bundle", "list"), self.call("workspace", "show"))
+            for change in ({"schema_version": 9}, {"version": "0.2.0", "name": 5}):
+                (self.several / "bundle.json").write_text(json.dumps({**broken, **change}), "utf-8")
+                status, _ = self.error("bundle", "update", "two-ways",
+                                       "--trust-source", f"local:{self.several}")
+                self.assertEqual(status, 2)
+                self.assertEqual((self.call("bundle", "list"), self.call("workspace", "show")),
+                                 before)
+            self.call("plan", "create", "--recipe", "slow")
+
+    def test_the_guide_reads_a_bundle_with_one_process_and_several_recipes(self):
+        text = " ".join(section(RECIPES, "Choose a recipe together").split())
+        self.assertIn("`workflows` (or `workflow`)", text)
+        self.assertIn("`in_selected_bundle` is false", text)
+
+    def test_what_a_newer_program_installed_is_not_called_damaged(self):
+        text = " ".join(section(ROOT / "knowledge/shared/coaching-contract.md",
+                                "A damaged record").split())
+        self.assertIn("If the message says that a newer Doughjo is needed, nothing is damaged", text)
 
     def test_an_update_to_another_process_warns_in_a_plan(self):
         """A bundle of version 1, with one recipe, whose next release has another process."""
@@ -1273,6 +1367,7 @@ class InputsTest(unittest.TestCase):
         with self.fresh("several"):
             known |= words_of(self.call("plan", "create", "--recipe", "slow"))
             known |= words_of(self.call("recipe", "get", "slow"))
+            known |= words_of(self.call("recipe", "list"))
         for name in ("bundle.json", "references/school.json"):
             known |= words_of(json.loads((self.several / name).read_text("utf-8")))
         return known

@@ -237,7 +237,11 @@ def _snapshot(root: Path, bundle_id: str, version: str, digest: str) -> Path:
 
 
 def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
-    """The installed bundle, after checking that its files are still those of ``digest``."""
+    """The installed bundle, after checking that its files are still those of ``digest``.
+
+    One that is unchanged and cannot be read is ``unsupported_version``: another version of
+    this program installed it.
+    """
     snapshot = _snapshot(_workspace(root), bundle_id, version, digest)
     if not snapshot.is_dir():
         raise DoughjoError("not_found", f"{bundle_id} {version} is not installed")
@@ -247,8 +251,16 @@ def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
         raise corrupt
     try:
         loaded = bundle.load(snapshot / "content")
-    except DoughjoError:
-        raise corrupt from None
+    except DoughjoError as error:
+        if not error.details or bundle.digest_of(snapshot / "content") != digest:
+            raise corrupt from None
+        faults = [f for f in error.details if f["level"] == "error"]
+        # The version explains the others.
+        first = next((f for f in faults if f["path"].endswith("#/schema_version")), faults[0])
+        raise DoughjoError(
+            "unsupported_version", f"the installed bundle {bundle_id} {version} is not damaged, "
+            f"but this version of doughjo cannot read it: {first['path']}: {first['message']}",
+            error.details) from None
     if loaded.digest != digest:
         raise corrupt
     return loaded

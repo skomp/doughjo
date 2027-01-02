@@ -472,6 +472,13 @@ def recipe_get(workspace: Workspace, recipe_id: str, revision: int | None = None
 
 
 def recipe_list(workspace: Workspace) -> list:
+    """Every stored revision. A shipped one has ``in_selected_bundle``, as far as it is known."""
+    selected, shipped = workspace.selected(), None
+    with contextlib.suppress(DoughjoError):  # what is wrong with the release is said elsewhere
+        if selected:
+            # Not by the version: an unchanged recipe keeps the one it came with first.
+            shipped = {(selected["id"], recipe["id"], recipe["revision"])
+                       for recipe in snapshot(workspace, selected).recipes}
     found = []
     for holder in _children(paths.contained(workspace.root, "recipes")):
         for recipe in _children(holder):
@@ -480,6 +487,9 @@ def recipe_list(workspace: Workspace) -> list:
                 found.append({"bundle": holder.name, "id": recipe.name, "revision": revision,
                               "status": record.get("status"), "title": record.get("title"),
                               "workflow": record.get("workflow")})
+                if shipped is not None and not is_personal(recipe.name):
+                    found[-1]["in_selected_bundle"] = (
+                        (holder.name, recipe.name, revision) in shipped)
     return found
 
 
@@ -504,14 +514,30 @@ def made_with(workspace: Workspace, recipe: dict) -> str | None:
     return only and only["id"]
 
 
+def _way_out(recipe: dict, loaded: bundle.Bundle) -> str:
+    """How to get from a stored recipe to one for ``loaded``, which lacks its workflow."""
+    several = loaded.only_workflow is None
+    refused = [] if several else [key for key in ("workflow", "based_on") if key in recipe]
+    if several and recipe.get("based_on") not in (None, *loaded.references):
+        refused.append("based_on")
+    if not several and any("in_pieces" in item for item in recipe["ingredients"]):
+        refused.append("in_pieces")
+    return (("store a new revision of it" if is_personal(recipe["id"])
+             else "make a recipe of your own from it")
+            + f" for {loaded.manifest['id']} {loaded.manifest['version']}: set 'bundle' to the "
+            "'selected_bundle' of 'doughjo workspace show'"
+            + (" and 'workflow' to one of its workflows" if several else "")
+            + (f"; leave out {', '.join(map(repr, refused))}" if refused else "")
+            + ("; in 'step_overrides' keep only steps that its workflow has"
+               if recipe["step_overrides"] else ""))
+
+
 def workflow_of(workspace: Workspace, recipe: dict, loaded: bundle.Bundle) -> dict:
     """The workflow of ``loaded`` that the stored ``recipe`` is for; never another one."""
     if loaded.only_workflow is not None and "workflow" not in recipe:
         return loaded.only_workflow
     release = f"{loaded.manifest['id']} {loaded.manifest['version']}"
     there = ", ".join(loaded.workflows)
-    way_out = ("store a new revision of it" if is_personal(recipe["id"])
-               else "make a recipe of your own from it") + f" for {release} "
     try:
         ident = made_with(workspace, recipe)
     except DoughjoError as error:
@@ -519,17 +545,14 @@ def workflow_of(workspace: Workspace, recipe: dict, loaded: bundle.Bundle) -> di
             raise
         raise _workflow_fault(
             f"the recipe {recipe['id']!r} names no workflow, and {error.message}, so it is not "
-            f"known which one it was made with. Install that release again, or {way_out}that "
-            f"names one of its workflows: {there}",
+            f"known which one it was made with. {release} has: {there}. Install that release "
+            f"again, or {_way_out(recipe, loaded)}",
             "not_found") from None
     if not isinstance(ident, str) or ident not in loaded.workflows:
-        refused = " and ".join(f"'{key}'" for key in ("workflow", "based_on") if key in recipe)
-        way_out += "that names one of these" if loaded.only_workflow is None else (
-            f"without {refused}")
         raise _workflow_fault(
             f"the recipe {recipe['id']!r} was made with the workflow {ident!r} of "
             f"{recipe['bundle']['id']} {recipe['bundle']['version']}, and {release} has only: "
-            f"{there}. Select the release it was made for, or {way_out}")
+            f"{there}. Select the release it was made for, or {_way_out(recipe, loaded)}")
     return loaded.workflows[ident]
 
 

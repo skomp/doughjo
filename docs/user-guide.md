@@ -197,7 +197,7 @@ folder of the plugin in your baking folder. Its exit status says what kind of fa
 | 4 | another bake is not over, a name is taken, or something was changed in another window | finish or give up the other bake; use one window only |
 | 5 | not approved, or not possible now | plan the bake again (`/doughjo:plan`), or tell the coach which step you are at |
 | 6 | a repository could not be fetched | is there a network? Can `git ls-remote` read the address in your terminal? What is installed works without a network |
-| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. Otherwise put back the named file from your backup |
+| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. If the message says that a newer Doughjo is needed, update the plugin. Otherwise put back the named file from your backup |
 | 8 | you have not agreed to the source yet | ask the coach to install the bundle (`/doughjo:bundle`): it shows the source and asks |
 | 1 | a fault in Doughjo | please report it, without personal data |
 

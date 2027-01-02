@@ -166,6 +166,12 @@ def _digest(files: dict[str, bytes]) -> str:
     return records.hexdigest()
 
 
+def digest_of(path) -> str | None:
+    """The digest of the files in a bundle directory, whether or not it can be understood."""
+    files, _ = _read_tree(_directory(path), _Report())
+    return None if files is None else _digest(files)
+
+
 class _Report:
     def __init__(self):
         self.findings = []
@@ -567,9 +573,11 @@ def _supported(report, value, at, versions=(SCHEMA_VERSION,)) -> bool:
     version = value["schema_version"]
     if type(version) is int and version in versions:
         return True
+    newer = type(version) is int and version > max(versions)
     report.error(_child(at, "schema_version"),
                  f"unsupported schema_version {_shown(version)}; "
-                 f"this version of doughjo reads {' or '.join(map(str, versions))}")
+                 f"this version of doughjo reads {' or '.join(map(str, versions))}"
+                 + (", so a newer one is needed" if newer else ""))
     return False
 
 

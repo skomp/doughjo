@@ -73,6 +73,8 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 - Exit status: `0` success; `2` `usage` or `invalid`; `3` `not_found`; `4` `conflict`;
   `5` `illegal_transition` or `not_approved`; `6` `source_error`; `7` `corrupt` or
   `unsupported_version`; `8` `untrusted_source`; `1` an unexpected fault.
+  An installed bundle whose files still have their digest but cannot be read is `unsupported_version`:
+  another version of Doughjo installed it.
 - A failed command leaves state unchanged. A mutation returns the new revision or state version.
 
 ## Schema subset
@@ -200,17 +202,20 @@ preparation's `duration_minutes` is one number, as in the workflow, and its over
 For a bundle of version 2 also `workflow`, optional `based_on`, and optional `in_pieces` of an
 ingredient: with `false` it is listed, but counts in no total, percentage or comparison with the pieces.
 
-**Which workflow a recipe gets.** In a selected release of version 2, the one it names. If it names none,
-because 0.1.0 stored it, the only workflow of the release it was made for, looked up by id. In a release
-of version 1, a recipe without the key gets the only workflow, with a warning if its id is another. If the selected release does not have the
-one that is meant, `plan create` fails; no other is taken. A plan stores its resolved steps and its
-`reference`, so that an update changes neither.
+**Which workflow a recipe gets.** In a selected release of version 2, the one it names. If it names
+none, because 0.1.0 stored it, the only workflow of the release it was made for, looked up by id. In a
+release of version 1, a recipe without the key gets the only workflow, with a warning if its id is
+another. If the selected release does not have the one that is meant, `plan create` fails; no other is
+taken. A plan stores its resolved steps and its `reference`, so that an update changes neither.
 
 Storing a recipe with another workflow than its origin's succeeds with the finding `workflow_changed`.
 A plan has the warning of that name if the recipe names no workflow and the selected release has one with
 another id than the release it was made for. The same id with other steps gives none: a corrected workflow
 is meant to reach the recipes. If the recipe's own release is not installed, nothing is said, since its
 workflow is not known.
+
+`recipe list` marks each shipped revision with `in_selected_bundle`, compared by id and revision, since an
+unchanged recipe keeps the version it came with first. The key is missing if the release cannot be read.
 
 A personal recipe id starts with `my-`, and a bundle may not ship such an id, so a bundle release
 never collides with a person's own work. A shipped recipe is known by bundle id, recipe id and

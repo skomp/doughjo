@@ -195,6 +195,9 @@ doughjo run note RUN --at now --text 'Looks "like a pillow". The new bag cost $3
 
 ### A damaged record
 
+If the message says that a newer Doughjo is needed, nothing is damaged and no backup helps: a newer
+version wrote it. Ask them to update the plugin.
+
 Nothing is lost by waiting, so change nothing. If something is baking or hot, coach that first from
 what the person tells you. Then name the file from the message. If it is a run (also with the warning
 `run_damaged`), the choices are: put back a copy from a backup, or, after a clear yes, give up the run

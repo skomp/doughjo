@@ -57,7 +57,7 @@ _WORDS = {
         "Plan and actual": "Plan und Verlauf", "Revision": "Revision", "Bundle": "Bundle",
         "min": "min", "yes": "ja", "no": "nein", "optional": "optional", "support": "dafür spricht",
         "alternatives": "andere Erklärungen", "nothing": "nichts", "Note": "Notiz",
-        "Workflow": "Ablauf", "Based on": "Beruht auf", "read on": "gelesen am",
+        "Process": "Ablauf", "Based on": "Beruht auf", "read on": "gelesen am",
         "extra, not counted in the total": "extra, zählt nicht zur Gesamtmenge",
     },
 }
@@ -98,7 +98,7 @@ class _Page:
         recipe, reference = record["recipe"], record.get("reference")
         if "workflow" in recipe:
             known = record.get("workflow")
-            self.item(self.word("Workflow"), known["title"] if known else recipe["workflow"])
+            self.item(self.word("Process"), known["title"] if known else recipe["workflow"])
         if "based_on" in recipe:
             self.lines.append(f"- {self.word('Based on')}: " + (
                 self.reference(reference) if reference else self.text(recipe["based_on"])))

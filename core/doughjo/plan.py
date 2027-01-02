@@ -112,10 +112,13 @@ def _duration(value) -> dict | None:
 
 
 def _resolve(items: list, defaults: dict, changes: list) -> list:
-    """The steps or preparations with each override in ``changes`` applied, in order."""
+    """The steps or preparations with each override in ``changes`` applied, in order. Their
+    pictures stay in the bundle.
+    """
     resolved = []
     for item in items:
         merged = {key: type(value)(value) for key, value in defaults.items()} | item
+        merged.pop("pictures", None)
         for overrides in changes:
             change = overrides.get(item["id"], {})
             if "settings" in change:

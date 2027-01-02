@@ -13,7 +13,7 @@ from unittest import mock
 
 from doughjo import bundle, cli, errors, paths
 from doughjo.errors import DoughjoError
-from tests import ROOT
+from tests import ROOT, pictures
 
 FIXTURES = ROOT / "tests" / "fixtures" / "bundles"
 MANIFEST = "bundle.json"
@@ -60,7 +60,7 @@ class Base(unittest.TestCase):
 
 class FixtureTest(Base):
     def test_the_fixtures_have_no_findings(self):
-        for name in ("boil-and-bake", "no-bake", "two-ways"):
+        for name in ("boil-and-bake", "no-bake", "two-ways", "with-pictures"):
             with self.subTest(name=name):
                 self.assertEqual(bundle.validate(FIXTURES / name), [])
 
@@ -1376,6 +1376,106 @@ class ReferenceTest(Base):
     def test_an_unreadable_reference_has_no_follow_up_errors(self):
         self.write(SCHOOL, "{")
         self.assertFindings((SCHOOL, "not valid JSON"))
+
+
+class PicturesTest(Base):
+    ROLLS = "recipes/rolls.json"
+
+    def setUp(self):
+        super().setUp()
+        self.copy("with-pictures")
+
+    def change(self, **changes):
+        """Change the picture of the recipe; ``...`` removes a key."""
+        def change(recipe):
+            one = {**recipe["pictures"][0], **changes}
+            recipe["pictures"] = [{k: v for k, v in one.items() if v is not ...}]
+        self.edit(self.ROLLS, change)
+
+    def test_recipes_steps_and_preparations_have_them(self):
+        loaded = bundle.load(self.root)
+        workflow = loaded.workflows["main"]
+        self.assertEqual([p["file"] for holder in (
+            loaded.recipes[0], *workflow["steps"], *workflow["preparations"])
+            for p in holder.get("pictures", [])], [
+                "images/baked.jpg", "images/fold.svg", "images/crumb.png", "images/baked.jpg",
+                "images/hot.webp"])
+
+    def test_what_a_picture_says(self):
+        at = f"{self.ROLLS}#/pictures/0"
+        for changes, path, needle in (
+                ({"credit": ...}, "/credit", "missing"), ({"licence": ...}, "/licence", "missing"),
+                ({"alt": ...}, "/alt", "missing"), ({"file": ...}, "/file", "missing"),
+                ({"credit": " "}, "/credit", "text"), ({"alt": {"de": "x"}}, "/alt", "'en'"),
+                ({"caption": 1}, "/caption", "text"), ({"title": "x"}, "/title", "unknown key"),
+                ({"source": "http://a.b"}, "/source", "https://"),
+                ({"source": "javascript:alert(1)"}, "/source", "https://"),
+                ({"alt": "a\u202eb"}, "/alt", "hidden")):
+            with self.subTest(changes=changes):
+                before = self.read(self.ROLLS)
+                self.change(**changes)
+                self.assertFindings((at + path, needle))
+                self.write(self.ROLLS, before)
+        self.change(alt="Plain", caption=..., source=...)
+        self.assertEqual(bundle.validate(self.root), [])
+
+    def test_the_file(self):
+        at = f"{self.ROLLS}#/pictures/0/file"
+        for value, needle in (("images/gone.jpg", "no such file"), ("../baked.jpg", "plain"),
+                              ("instructions.md", ".jpg or .png or .webp or .svg"),
+                              (["images/baked.jpg"], "text"),
+                              ("https://example.org/a.jpg", "no such file")):
+            with self.subTest(value=value):
+                self.change(file=value)
+                self.assertFindings((at, needle))
+
+    def test_a_faulty_file_is_named_once(self):
+        self.write("images/baked.jpg", pictures.png())
+        self.write("images/fold.svg", pictures.svg("<script>1</script>"))
+        self.write("images/crumb.png", pictures.png()[:-9])
+        self.assertFindings(("images/baked.jpg", "not that of a .jpg"),
+                            ("images/crumb.png", "damaged"), ("images/fold.svg", "script"))
+
+    def test_at_most_three(self):
+        def add(recipe):
+            recipe["pictures"] *= 4
+        self.edit(self.ROLLS, add)
+        self.assertFindings((f"{self.ROLLS}#/pictures", "at most 3"))
+        self.edit(self.ROLLS, lambda r: r["pictures"].pop())
+        self.assertEqual(bundle.validate(self.root), [])
+
+    def test_one_that_nothing_names(self):
+        self.write("images/other.webp", pictures.webp())
+        self.assertFindings(("images/other.webp", "not named"), level="warning")
+        self.write("knowledge/basics.md", "![x](../images/other.webp)")
+        self.assertEqual(bundle.validate(self.root), [])
+
+    def test_version_1_knows_neither_the_key_nor_webp(self):
+        self.copy("boil-and-bake")
+        mine = [{"file": "a.png", "alt": "a", "credit": "b", "licence": "c"}]
+        self.write("a.png", pictures.png())
+        self.write("b.webp", pictures.webp())
+        self.edit(RECIPE, lambda r: r.update(pictures=mine))
+        self.edit(WORKFLOW, lambda w: w["steps"][0].update(pictures=mine))
+        self.edit(WORKFLOW, lambda w: w["preparations"][0].update(pictures=mine))
+        self.assertEqual([(f["path"], f["message"][:11]) for f in bundle.validate(self.root)
+                          if f["level"] == "error"], [
+            ("b.webp", "a .webp pic"), (f"{RECIPE}#/pictures", "unknown key"),
+            (f"{WORKFLOW}#/preparations/0/pictures", "unknown key"),
+            (f"{WORKFLOW}#/steps/0/pictures", "unknown key")])
+
+    def test_only_a_shipped_recipe_has_them(self):
+        loaded = bundle.load(self.root)
+        recipe, workflow = loaded.recipes[0], loaded.workflows["main"]
+
+        def check(recipe, **how):
+            return [f["path"] for f in bundle.check_recipe(
+                recipe, workflow, loaded.recipe_schema, **{"digest_required": False, **how})]
+        self.assertEqual(check(recipe, version=2), [])
+        self.assertEqual(check({**recipe, "pictures": [{}]}, version=2)[0],
+                         "recipe#/pictures/0/alt")
+        own = {**recipe, "bundle": {**recipe["bundle"], "digest": "0" * 64}}
+        self.assertEqual(check(own, version=2, digest_required=True), ["recipe#/pictures"])
 
 
 class CheckRecipeOfVersion2Test(Base):

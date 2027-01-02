@@ -1,0 +1,15 @@
+{
+  "title": "Synthetic test data for Doughjo. It is not a recipe to make.",
+  "type": "object",
+  "required": [
+    "thickness_mm"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "thickness_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 30
+    }
+  }
+}

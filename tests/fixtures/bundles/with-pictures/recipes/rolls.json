@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "id": "rolls",
+  "revision": 2,
+  "parent_revision": 1,
+  "bundle": {
+    "id": "with-pictures",
+    "version": "0.1.0"
+  },
+  "workflow": "main",
+  "title": {
+    "en": "Rolls (synthetic)",
+    "de": "Brötchen (synthetisch)"
+  },
+  "goal": {
+    "en": "Synthetic test data for Doughjo. It is not a recipe to make.",
+    "de": "Synthetische Testdaten für Doughjo. Das ist kein Rezept zum Nachmachen."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green.",
+    "de": "Die Tests bleiben grün."
+  },
+  "changes": [
+    {
+      "en": "Longer rest, and only half of the published leaven.",
+      "de": "Längere Ruhe und nur die Hälfte des veröffentlichten Triebmittels."
+    }
+  ],
+  "ingredients": [
+    {
+      "id": "flour",
+      "name": {
+        "en": "Flour",
+        "de": "Mehl"
+      },
+      "role": "flour",
+      "mass_g": 500,
+      "optional": false
+    },
+    {
+      "id": "water",
+      "name": {
+        "en": "Water",
+        "de": "Wasser"
+      },
+      "role": "water",
+      "mass_g": 300,
+      "optional": false
+    },
+    {
+      "id": "leaven",
+      "name": {
+        "en": "Leaven",
+        "de": "Triebmittel"
+      },
+      "role": "leaven",
+      "mass_g": 10,
+      "optional": false
+    },
+    {
+      "id": "dusting",
+      "name": {
+        "en": "Flour for the board",
+        "de": "Mehl für die Arbeitsfläche"
+      },
+      "role": "flour",
+      "mass_g": 20,
+      "optional": true,
+      "in_pieces": false
+    }
+  ],
+  "pieces": {
+    "count": 4,
+    "target_mass_g": 200
+  },
+  "formula": {
+    "thickness_mm": 15
+  },
+  "step_overrides": {
+    "rest": {
+      "duration_minutes": {
+        "min": 40,
+        "max": 50
+      }
+    }
+  },
+  "sources": [
+    "Synthetic test data for Doughjo. It is not a recipe to make."
+  ],
+  "based_on": "school",
+  "pictures": [
+    {
+      "file": "images/baked.jpg",
+      "alt": {
+        "en": "Six round pieces on a board, drawn from above",
+        "de": "Sechs runde Stücke auf einem Brett, von oben gezeichnet"
+      },
+      "caption": {
+        "en": "Drawn, not baked",
+        "de": "Gezeichnet, nicht gebacken"
+      },
+      "source": "https://example.org/baked",
+      "credit": {
+        "en": "Drawn for the tests of Doughjo",
+        "de": "Für die Tests von Doughjo gezeichnet"
+      },
+      "licence": "CC0 1.0"
+    }
+  ]
+}

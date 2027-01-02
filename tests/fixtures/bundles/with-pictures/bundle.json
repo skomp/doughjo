@@ -1,0 +1,24 @@
+{
+  "id": "with-pictures",
+  "version": "0.1.0",
+  "schema_version": 2,
+  "name": {
+    "en": "With pictures (synthetic)",
+    "de": "Mit Bildern (synthetisch)"
+  },
+  "recipe_schema": "schemas/recipe.json",
+  "workflows": [
+    "workflows/main.json"
+  ],
+  "references": [
+    "references/school.json"
+  ],
+  "baseline_recipes": [
+    "recipes/rolls.json"
+  ],
+  "knowledge": [
+    "knowledge/basics.md"
+  ],
+  "evaluation_schema": "schemas/evaluation.json",
+  "coach_instructions": "instructions.md"
+}

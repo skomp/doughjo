@@ -9,7 +9,6 @@ name a rating from the profile; the profile, its note and the words of the appro
 Text from people and bundles is written so that Markdown shows it and does nothing with it.
 """
 
-import contextlib
 import os
 import re
 import shutil
@@ -388,10 +387,16 @@ def _of_recipe(ws: Workspace, recipe_id: str) -> tuple:
         percentages = calc.bakers_percentages(recipe["ingredients"])["percentages"]
     origin = {}
     if "workflow" in recipe:
-        with contextlib.suppress(DoughjoError):  # without its release the ids have to do
+        try:
             loaded = workspaces.snapshot(ws, recipe["bundle"])
             origin = _origin(recipe, loaded.workflows[recipe["workflow"]],
                              plans.reference_of(recipe, loaded))
+        except DoughjoError:  # without its release the ids have to do
+            pass
+        except (KeyError, TypeError):
+            raise DoughjoError("corrupt", f"revision {recipe['revision']} of the recipe "
+                               f"{recipe_id!r} is damaged: its release has no such workflow or "
+                               "reference") from None
     return (f"recipe-{recipe_id}-{recipe['revision']}",
             {"recipe": recipe, **origin, "bakers_percentages": percentages}, _recipe_page, [])
 

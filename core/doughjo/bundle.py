@@ -669,7 +669,7 @@ class _Reader:
                 return None
             return self.file(good[key], _child(MANIFEST, key), (".json",))
 
-        roles = {}  # file -> what it was listed as
+        roles, doubtful = {}, set()  # file -> what it was listed as; the files with two roles
 
         def listed_by(key, suffixes, role=None):
             """The files the list ``key`` names, each once; ``None`` for what names none, or one
@@ -684,20 +684,28 @@ class _Reader:
                         report.error(at, f"this {role} is listed twice")
                     elif roles.setdefault(name, role) != role:
                         report.error(at, f"is already listed as a {roles[name]}")
+                        doubtful.add(name)
                         name = None
                 names[name] = None
             return list(names)
 
+        # Before any file is read: one listed in two roles is not read at all, since it is not
+        # known what it is meant to be.
         json_files = (".json",)
         workflow_files = listed_by("workflows", json_files, "workflow")
         if not several:
             workflow_files = [named_by("workflow")]
             roles[workflow_files[0]] = "workflow"
+        reference_files = listed_by("references", json_files, "reference")
+        recipe_files = listed_by("baseline_recipes", json_files, "recipe")
+        workflow_files, reference_files, recipe_files = (
+            [None if name in doubtful else name for name in names]
+            for names in (workflow_files, reference_files, recipe_files))
+
         read = [(name, self.workflow(name)) for name in workflow_files or [None]]
         self.same_in_all(read)
         workflows = self.by_id(read)
-        references = self.by_id([(name, self.reference(name)) for name in listed_by(
-            "references", json_files, "reference")])
+        references = self.by_id([(name, self.reference(name)) for name in reference_files])
         links = {"workflow": _id_of("workflow", workflows)} if several else {}
         if several or "references" in raw:
             links["based_on"] = _id_of("reference", references)
@@ -706,7 +714,7 @@ class _Reader:
         questions = self.profile_questions(named_by("profile_questions"))
 
         recipes, seen = [], set()
-        for name in listed_by("baseline_recipes", json_files, "recipe"):
+        for name in recipe_files:
             recipes.append(self.recipe(name, good, workflows, links, recipe_schema, seen))
         if several:
             self.unused_workflows(read, workflows, recipes)

@@ -1055,6 +1055,15 @@ class SeveralWorkflowsTest(Base):
                 self.copy_again()
                 self.edit(MANIFEST, change)
                 self.assertFindings((f"bundle.json#/{at}", f"is already listed as {role}"))
+        for change, at, role in (
+            (lambda m: m["workflows"].append(QUICK), "baseline_recipes/0", "a workflow"),
+            (lambda m: m["workflows"].insert(0, SCHOOL), "references/0", "a workflow"),
+            (lambda m: m["references"].append(SLOW), "baseline_recipes/1", "a reference"),
+        ):
+            with self.subTest(at=at, role=role):
+                self.copy_again()
+                self.edit(MANIFEST, change)
+                self.assertFindings((f"bundle.json#/{at}", f"is already listed as {role}"))
         self.copy()
         self.edit(MANIFEST, lambda m: m["baseline_recipes"].append(WORKFLOW))
         self.assertFindings(("bundle.json#/baseline_recipes/1", "is already listed as a workflow"))

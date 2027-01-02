@@ -101,6 +101,9 @@ _WARNINGS = {
                                  "{workflow_minutes} min are usual.",
         "recipe_from_other_version": "The recipe was made for version {recipe_version} of the "
                                      "instructions, and this plan follows {plan_version}.",
+        "workflow_changed": "The recipe was written for version {recipe_version} of the "
+                            "instructions, which has another process than version "
+                            "{plan_version}, the one this plan follows.",
         "reference_missing": "The recipe is based on “{reference}”, which version {plan_version} "
                              "of the instructions does not describe.",
     },
@@ -134,6 +137,9 @@ _WARNINGS = {
                                  "üblich sind {workflow_minutes} min.",
         "recipe_from_other_version": "Das Rezept wurde für Version {recipe_version} der "
                                      "Anleitung gemacht, dieser Plan folgt {plan_version}.",
+        "workflow_changed": "Das Rezept wurde für Version {recipe_version} der Anleitung "
+                            "geschrieben. Die hat einen anderen Ablauf als Version "
+                            "{plan_version}, der dieser Plan folgt.",
         "reference_missing": "Das Rezept beruht auf „{reference}“, das in Version {plan_version} "
                              "der Anleitung nicht beschrieben ist.",
     },

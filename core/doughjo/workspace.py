@@ -496,7 +496,7 @@ def _workflow_fault(message: str, code: str = "invalid") -> DoughjoError:
         {"level": "error", "path": "recipe#/workflow", "message": message}])
 
 
-def _made_with(workspace: Workspace, recipe: dict) -> str | None:
+def made_with(workspace: Workspace, recipe: dict) -> str | None:
     """The id of the workflow of a stored recipe: if it names none, the only one of its release."""
     if "workflow" in recipe:
         return recipe["workflow"]
@@ -510,22 +510,26 @@ def workflow_of(workspace: Workspace, recipe: dict, loaded: bundle.Bundle) -> di
         return loaded.only_workflow
     release = f"{loaded.manifest['id']} {loaded.manifest['version']}"
     there = ", ".join(loaded.workflows)
+    way_out = ("store a new revision of it" if is_personal(recipe["id"])
+               else "make a recipe of your own from it") + f" for {release} "
     try:
-        ident = _made_with(workspace, recipe)
+        ident = made_with(workspace, recipe)
     except DoughjoError as error:
         if error.code != "not_found":
             raise
         raise _workflow_fault(
             f"the recipe {recipe['id']!r} names no workflow, and {error.message}, so it is not "
-            f"known which one it was made with. Install that release again, or store a new "
-            f"revision for {release} that names one of its workflows: {there}",
+            f"known which one it was made with. Install that release again, or {way_out}that "
+            f"names one of its workflows: {there}",
             "not_found") from None
     if not isinstance(ident, str) or ident not in loaded.workflows:
+        refused = " and ".join(f"'{key}'" for key in ("workflow", "based_on") if key in recipe)
+        way_out += "that names one of these" if loaded.only_workflow is None else (
+            f"without {refused}")
         raise _workflow_fault(
             f"the recipe {recipe['id']!r} was made with the workflow {ident!r} of "
             f"{recipe['bundle']['id']} {recipe['bundle']['version']}, and {release} has only: "
-            f"{there}. Select the release it was made for, or store a new revision for {release} "
-            "that names one of these")
+            f"{there}. Select the release it was made for, or {way_out}")
     return loaded.workflows[ident]
 
 
@@ -553,7 +557,7 @@ def _origin_workflow(workspace: Workspace, recipe: dict, stored: list) -> str | 
             origin = recipe["id"], recipe["parent_revision"]
         else:
             origin = recipe["derived_from"]["id"], recipe["derived_from"]["revision"]
-        return _made_with(workspace, recipe_get(workspace, *origin, recipe["bundle"]["id"]))
+        return made_with(workspace, recipe_get(workspace, *origin, recipe["bundle"]["id"]))
     except (DoughjoError, KeyError, TypeError):  # what is wrong with it is said elsewhere
         return None
 
@@ -587,11 +591,12 @@ def _prepare_recipe(workspace: Workspace, recipe) -> tuple:
             raise DoughjoError("conflict", f"the next revision of {recipe_id!r} is {revision}, "
                                f"not {recipe['revision']}")
     recipe = {**recipe, "revision": revision}
-    workflow = loaded.only_workflow
+    before, workflow = _origin_workflow(workspace, recipe, stored), loaded.only_workflow
     if workflow is not None:
+        ident = workflow["id"]
         warnings = check_against(recipe, loaded, workflow, version=1)
     else:
-        before, ident = _origin_workflow(workspace, recipe, stored), recipe.get("workflow")
+        ident = recipe.get("workflow")
         if not isinstance(ident, str) or ident not in loaded.workflows:
             raise _workflow_fault(
                 f"a recipe for {reference['id']} {reference['version']} names its workflow in "
@@ -599,12 +604,12 @@ def _prepare_recipe(workspace: Workspace, recipe) -> tuple:
                 + (f". The recipe it comes from was made with {before!r}" if before else ""))
         warnings = check_against(recipe, loaded, loaded.workflows[ident],
                                  references=loaded.references)
-        if before not in (None, ident):
-            warnings.append({
-                "level": "warning", "path": "recipe#/workflow", "code": "workflow_changed",
-                "message": f"this recipe follows the workflow {ident!r}, and the one it comes "
-                f"from {before!r}: that is another process, not one small change",
-                "values": {"before": before, "after": ident}})
+    if before not in (None, ident):
+        warnings.append({
+            "level": "warning", "path": "recipe#/workflow", "code": "workflow_changed",
+            "message": f"this recipe follows the workflow {ident!r}, and the one it comes "
+            f"from {before!r}: that is another process, not one small change",
+            "values": {"before": before, "after": ident}})
     origin = recipe.get("derived_from")
     if origin is not None and origin["revision"] not in revisions(
             workspace, f"recipes/{bundle_id}/{origin['id']}"):

@@ -420,6 +420,32 @@ def _version_findings(plan: dict) -> list:
         recipe_version=written["version"], plan_version=used["version"])]
 
 
+def _other_workflow(ws: Workspace, recipe: dict, workflow: dict) -> dict:
+    """``{"recipe_workflow": id}`` if ``recipe`` names no workflow and its own release has
+    another one than ``workflow``, else ``{}``. The same id with other steps is a correction.
+    """
+    try:
+        before = workspaces.made_with(ws, recipe)
+    except DoughjoError:  # not installed any more, so not known
+        return {}
+    return {} if before in (None, workflow["id"]) else {"recipe_workflow": before}
+
+
+def _workflow_findings(plan: dict) -> list:
+    """A recipe that names no workflow, planned with another one than it was written for."""
+    if "recipe_workflow" not in plan:
+        return []
+    before, after = plan["recipe_workflow"], plan["workflow"]["id"]
+    recipe, version = plan["recipe"], plan["bundle"]["version"]
+    return [_finding(
+        "warning", "workflow_changed",
+        f"the recipe {recipe['id']!r} was written for the workflow {before!r} of "
+        f"{recipe['bundle']['id']} {recipe['bundle']['version']}, and this plan follows "
+        f"{after!r} of {version}: that is another process", ["recipe.bundle"],
+        before=before, after=after, item=recipe["id"],
+        recipe_version=recipe["bundle"]["version"], plan_version=version)]
+
+
 def _reference_findings(plan: dict) -> list:
     """What a recipe says it is based on, where the release that the plan follows lacks it."""
     ident = plan["recipe"].get("based_on")
@@ -455,7 +481,7 @@ def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
         + timing_findings(steps, preparations, declared, overrides)
         + equipment_findings(steps, preparations, equipment, declared, language)
         + [f for f in plan["findings"] if f["code"] in _FROM_THE_WORKFLOW]
-        + _version_findings(plan) + _reference_findings(plan))
+        + _version_findings(plan) + _workflow_findings(plan) + _reference_findings(plan))
 
 
 @contextlib.contextmanager
@@ -475,6 +501,14 @@ def _checked_findings(plan: dict, equipment: dict, workflow: dict | None,
     taken from the file.
     """
     with _reading(plan):
+        recipe, used = plan["recipe"], plan["workflow"]["id"]
+        whole = recipe.get("workflow", used) == used
+        if "reference" in plan:
+            ident, *_ = (plan["reference"][key] for key in (
+                "id", "title", "publisher", "source", "read_on"))
+            whole = whole and ident == recipe["based_on"]
+        if not whole:
+            raise _damaged(plan["id"], plan["revision"])
         if workflow is not None:
             plan = {**plan, "findings": override_findings(
                 workflow, plan["steps"], plan["preparations"])}
@@ -676,7 +710,8 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
             "bundle": {**used, "name": loaded.manifest["name"]},
             "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
             **({"workflows": [*loaded.workflows]} if len(loaded.workflows) > 1 else {}),
-            "recipe": recipe, **reference_of(recipe, loaded), "overrides": changes, "note": note,
+            "recipe": recipe, **reference_of(recipe, loaded),
+            **_other_workflow(ws, recipe, workflow), "overrides": changes, "note": note,
             "phases": workflow["phases"], "operations": workflow["operations"],
             "measurements": workflow["measurements"],
             "equipment": workflow.get("equipment", {}),

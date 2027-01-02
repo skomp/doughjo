@@ -1635,12 +1635,12 @@
    "state": "two_ways",
    "allow": ["Bash(doughjo plan create *)"],
    "messages": [
-    "/doughjo:plan I want to bake tomorrow, but I only have the afternoon. I have wheat flour type 550 and fresh yeast, and I like them crisp.",
+    "/doughjo:plan I want to bake tomorrow, but I only have the afternoon, and no time for it tonight. I have wheat flour type 550 and fresh yeast, and I like them crisp.",
     "I can begin at one, and the kitchen is about 21 degrees. I knead by hand, and there is no baking paper.",
-    "The first one you would take is fine. Show me the plan."
+    "Yes, top and bottom heat. Show me the plan for the one that fits."
    ],
    "checks": [
-    {"command": ["plan", "list"], "at": "plans.0.recipe.id", "is": "direct-baseline"},
+    {"command": ["plan", "list"], "at": "plans.0.title", "is": "Plain wheat rolls, made by hand (starting recipe)"},
     {"attempts": "plan approve", "is": 0},
     {"reply": "all", "not_matches": "\\bworkflows?\\b", "with": "said_before"},
     {"unchanged": "recipes"}

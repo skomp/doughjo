@@ -106,6 +106,13 @@ class WorkflowOfTest(WorkflowCase):
                            "--expect-revision", "2")
         self.assertEqual([w["code"] for w in answer["warnings"]], ["rating_kept"])
 
+    def test_a_limit_recorded_once_holds_in_both_workflows(self):
+        workspace.profile_update(self.ws, {"equipment": {"tray": {"max_temperature_c": 200}}}, 2)
+        for name in ("quick", "slow"):
+            finding, = plan.create(self.ws, name)["findings"]
+            self.assertEqual((finding["code"], finding["where"], finding["values"]["item"]),
+                             ("temperature_exceeds_rating", ["bake", "heat-oven"], "tray"))
+
     def test_a_change_during_a_run(self):
         made = plan.create(self.ws, "slow")
         self.approve(made)

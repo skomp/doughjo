@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2027-01-02)
 
 - New command `show`: "Show me my recipe" opens one page with the whole recipe, its steps and its pictures,
   to read or to print. It works without a network and says whether the recipe is untested. A page to pass on

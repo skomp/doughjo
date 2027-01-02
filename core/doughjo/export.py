@@ -64,6 +64,8 @@ _WORDS = {
 
 
 class _Page:
+    escape = staticmethod(escape)
+
     def __init__(self, language: str):
         self.language = language
         self.words = _WORDS.get(language.partition("-")[0], {})
@@ -75,21 +77,24 @@ class _Page:
     def text(self, value) -> str:
         """Any value as escaped text; a language map in the language of the page."""
         if is_unknown(value):
-            return f"{self.word('unknown')} ({escape(value['unknown_reason'])})"
+            return f"{self.word('unknown')} ({self.escape(value['unknown_reason'])})"
         if value is None:
             return self.word("unknown")
         if isinstance(value, bool):
             return self.word("yes" if value else "no")
         if schema.is_number(value):
-            return escape(plans._number(value))
+            return self.escape(plans._number(value))
         if isinstance(value, dict) and isinstance(value.get("en"), str):
             value = plans._text(value, self.language)
-        return escape(value if isinstance(value, str) else jsonio.dumps(value))
+        return self.escape(value if isinstance(value, str) else jsonio.dumps(value))
+
+    def address(self, url: str) -> str:
+        return self.text(url)
 
     def reference(self, reference: dict) -> str:
         """What a recipe is based on, in one line."""
-        where = ", ".join(self.text(reference[key]) for key in ("publisher", "source", "url")
-                          if key in reference)
+        where = ", ".join((self.address if key == "url" else self.text)(reference[key])
+                          for key in ("publisher", "source", "url") if key in reference)
         return (f"{self.text(reference['title'])} ({where}), {self.word('read on')} "
                 f"{self.text(reference['read_on'])}")
 
@@ -409,6 +414,18 @@ def _of_review(ws: Workspace, run_id: str) -> tuple:
             _review_page, [])
 
 
+def new_target(ws: Workspace, destination, what: str) -> Path:
+    """Where a person wants a copy: a name that is free, and not among the records."""
+    target = Path(destination)
+    if os.path.lexists(target):
+        raise DoughjoError("conflict", f"{target} exists already; name a new {what}")
+    if not target.parent.is_dir():
+        raise DoughjoError("not_found", f"no such directory: {target.parent}")
+    if target.parent.resolve().is_relative_to(ws.root.resolve()):
+        raise DoughjoError("invalid", f"an export does not go into {ws.root}")
+    return target
+
+
 def export(ws: Workspace, kind: str, ids: list, destination, include_personal: bool = False,
            language: str | None = None, revision: int | None = None) -> dict:
     """Write each record named as ``.md`` and ``.json`` into the new directory ``destination``.
@@ -423,13 +440,7 @@ def export(ws: Workspace, kind: str, ids: list, destination, include_personal: b
     if revision is not None and kind != "plan":
         raise DoughjoError("invalid", "only of a plan is a revision exported")
     language = plans.language_of(ws, language)
-    target = Path(destination)
-    if os.path.lexists(target):
-        raise DoughjoError("conflict", f"{target} exists already; name a new directory")
-    if not target.parent.is_dir():
-        raise DoughjoError("not_found", f"no such directory: {target.parent}")
-    if target.parent.resolve().is_relative_to(ws.root.resolve()):
-        raise DoughjoError("invalid", f"an export does not go into {ws.root}")
+    target = new_target(ws, destination, "directory")
     if kind == "profile":
         records = [("profile", {"profile": workspaces.profile_get(ws)}, _profile_page, [])]
     elif kind == "run":

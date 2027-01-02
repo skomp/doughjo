@@ -102,6 +102,7 @@ class SvgTest(unittest.TestCase):
             svg("<use href='other.svg#a'/>"), svg("<image href='data:image/png;base64,AA'/>"),
             svg("<image href='file:///etc/passwd'/>"),
             svg("<h:img src='https://a.b/c.png' xmlns:h='http://www.w3.org/1999/xhtml'/>"),
+            svg("<h:img srcset='https://a.b/c.png' xmlns:h='http://www.w3.org/1999/xhtml'/>"),
             svg("<rect fill='url(https://a.b/c#d)'/>"), svg("<rect style='fill:URL( \"c.svg#d\")'/>"),
             svg("<style>@import 'https://a.b/c.css';</style>"),
             svg("<style>a { fill: url(&#x68;ttps://a.b) }</style>"),

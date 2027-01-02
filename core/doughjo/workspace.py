@@ -520,7 +520,8 @@ def _way_out(recipe: dict, loaded: bundle.Bundle) -> str:
     refused = [] if several else [key for key in ("workflow", "based_on") if key in recipe]
     if several and recipe.get("based_on") not in (None, *loaded.references):
         refused.append("based_on")
-    if not several and any("in_pieces" in item for item in recipe["ingredients"]):
+    if not several and any(isinstance(item, dict) and "in_pieces" in item
+                           for item in recipe.get("ingredients") or ()):
         refused.append("in_pieces")
     return (("store a new revision of it" if is_personal(recipe["id"])
              else "make a recipe of your own from it")
@@ -529,7 +530,7 @@ def _way_out(recipe: dict, loaded: bundle.Bundle) -> str:
             + (" and 'workflow' to one of its workflows" if several else "")
             + (f"; leave out {', '.join(map(repr, refused))}" if refused else "")
             + ("; in 'step_overrides' keep only steps that its workflow has"
-               if recipe["step_overrides"] else ""))
+               if recipe.get("step_overrides") else ""))
 
 
 def workflow_of(workspace: Workspace, recipe: dict, loaded: bundle.Bundle) -> dict:
@@ -549,10 +550,15 @@ def workflow_of(workspace: Workspace, recipe: dict, loaded: bundle.Bundle) -> di
             f"again, or {_way_out(recipe, loaded)}",
             "not_found") from None
     if not isinstance(ident, str) or ident not in loaded.workflows:
+        try:
+            snapshot(workspace, recipe["bundle"])
+            back = "Select the release it was made for, which is still installed,"
+        except DoughjoError:
+            back = "Install the release it was made for again,"
         raise _workflow_fault(
             f"the recipe {recipe['id']!r} was made with the workflow {ident!r} of "
             f"{recipe['bundle']['id']} {recipe['bundle']['version']}, and {release} has only: "
-            f"{there}. Select the release it was made for, or {_way_out(recipe, loaded)}")
+            f"{there}. {back} or {_way_out(recipe, loaded)}")
     return loaded.workflows[ident]
 
 

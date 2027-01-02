@@ -252,7 +252,11 @@ def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
     try:
         loaded = bundle.load(snapshot / "content")
     except DoughjoError as error:
-        if not error.details or bundle.digest_of(snapshot / "content") != digest:
+        try:
+            unchanged = bundle.tree_digest(snapshot / "content") == digest
+        except DoughjoError:  # with a file that was never installed
+            unchanged = False
+        if not unchanged or not error.details:
             raise corrupt from None
         faults = [f for f in error.details if f["level"] == "error"]
         # The version explains the others.

@@ -280,6 +280,19 @@ class InstallTest(InstallCase):
                 self.assertEqual("unsupported schema_version 7" in error.message, newer)
                 self.assertEqual("a newer one is needed" in error.message, newer)
 
+    def test_a_file_that_was_put_in_is_damage(self):
+        _, source = self.published()
+        ref = self.install(source)["bundle"]
+        content = self.root / "bundles" / ID / self.snapshots()[0] / "content"
+        content.chmod(0o755)
+        for name, put in (("x.exe", lambda p: p.write_text("x")),
+                          ("link.md", lambda p: p.symlink_to("bundle.json"))):
+            with self.subTest(name=name):
+                put(content / name)
+                self.assertCode("corrupt", install.load, self.root, ID, "0.1.0", ref["digest"])
+                (content / name).unlink()
+        install.load(self.root, ID, "0.1.0", ref["digest"])
+
     def test_damaged_provenance_is_corrupt(self):
         _, source = self.published()
         record = self.install(source)

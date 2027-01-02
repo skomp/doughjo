@@ -200,6 +200,9 @@ class Scene:
                 (folder / name).write_text(json.dumps(content, ensure_ascii=False), "utf-8")
             with (folder / "instructions.md").open("a", encoding="utf-8") as text:
                 text.write(new["instructions"])
+        else:
+            text = folder / "instructions.md"
+            text.write_text(text.read_text("utf-8").replace(new["instructions"], ""), "utf-8")
         (folder / recipes[0]).write_text(json.dumps(quick, ensure_ascii=False), "utf-8")
 
         def manifest(content):

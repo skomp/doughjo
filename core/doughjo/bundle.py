@@ -166,12 +166,6 @@ def _digest(files: dict[str, bytes]) -> str:
     return records.hexdigest()
 
 
-def digest_of(path) -> str | None:
-    """The digest of the files in a bundle directory, whether or not it can be understood."""
-    files, _ = _read_tree(_directory(path), _Report())
-    return None if files is None else _digest(files)
-
-
 class _Report:
     def __init__(self):
         self.findings = []

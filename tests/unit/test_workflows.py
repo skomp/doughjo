@@ -87,6 +87,21 @@ class WorkflowOfTest(WorkflowCase):
         error = self.assertCode("invalid", plan.create, self.ws, "slow")
         self.assertIn("'overnight'", error.message)
 
+    def test_a_release_that_is_gone_is_not_called_installed(self):
+        made_for = workspace.recipe_get(self.ws, "slow")["bundle"]
+        self.version_1("0.0.9")
+        gone = self.ws.root / f"bundles/two-ways/{made_for['version']}-{made_for['digest'][:12]}"
+        gone.rename(self.ws.root / "elsewhere")
+        error = self.assertCode("invalid", plan.create, self.ws, "slow")
+        self.assertIn("Install the release it was made for again, or make a recipe", error.message)
+
+    def test_a_damaged_recipe_gets_the_same_answer(self):
+        loaded = workspace.snapshot(self.ws, self.version_1("0.0.9"))
+        recipe = workspace.recipe_get(self.ws, "slow")
+        del recipe["step_overrides"], recipe["ingredients"]
+        error = self.assertCode("invalid", workspace.workflow_of, self.ws, recipe, loaded)
+        self.assertIn("'overnight'", error.message)
+
     def test_the_ways_out_work(self):
         """What the message says to do is done here, for each kind of recipe and release."""
         mine = self.own()
@@ -105,8 +120,9 @@ class WorkflowOfTest(WorkflowCase):
                     ("my-slow", "store a new revision of it", 1)):
                 with self.subTest(version=version, recipe=name):
                     error = self.assertCode("invalid", plan.create, self.ws, name)
-                    self.assertIn(f"Select the release it was made for, or {first} for two-ways "
-                                  f"{version}: set 'bundle' to the 'selected_bundle' of "
+                    self.assertIn("Select the release it was made for, which is still installed, "
+                                  f"or {first} for two-ways {version}: set 'bundle' to the "
+                                  "'selected_bundle' of "
                                   f"'doughjo workspace show'{way}", error.message)
                     self.assertIn("in 'step_overrides' keep only steps that its workflow has",
                                   error.message)

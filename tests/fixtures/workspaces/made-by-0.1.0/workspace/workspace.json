@@ -1,0 +1,11 @@
+{
+  "id": "beafd0765c6f42c097941973bca3cfb7",
+  "language": "en",
+  "schema_version": 1,
+  "selected_bundle": {
+    "digest": "66fb953ef43ab46d8bf7e7528e25430d7259dfa899806f1c528fbebec8c143a3",
+    "id": "two-ways",
+    "version": "0.1.0"
+  },
+  "timezone": "Europe/Berlin"
+}

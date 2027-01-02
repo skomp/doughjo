@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "id": "baseline",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {
+    "id": "berliner",
+    "version": "0.1.0"
+  },
+  "workflow": "fry-then-fill",
+  "title": {
+    "en": "Berliner with jam (untested fixture)",
+    "de": "Berliner mit Konfitüre (ungeprüfte Testdaten)"
+  },
+  "goal": {
+    "en": "An untested test fixture of Doughjo. Nobody has made this.",
+    "de": "Ungeprüfte Testdaten von Doughjo. Das hat noch niemand gemacht."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green.",
+    "de": "Die Tests bleiben grün."
+  },
+  "changes": [],
+  "ingredients": [
+    {
+      "id": "flour",
+      "name": {
+        "en": "Wheat flour",
+        "de": "Weizenmehl"
+      },
+      "role": "flour",
+      "mass_g": 500,
+      "optional": false
+    },
+    {
+      "id": "milk",
+      "name": {
+        "en": "Milk",
+        "de": "Milch"
+      },
+      "role": "liquid",
+      "mass_g": 250,
+      "optional": false
+    },
+    {
+      "id": "egg",
+      "name": {
+        "en": "Egg",
+        "de": "Ei"
+      },
+      "role": "egg",
+      "mass_g": 50,
+      "optional": false
+    },
+    {
+      "id": "butter",
+      "name": "Butter",
+      "role": "fat",
+      "mass_g": 50,
+      "optional": false
+    },
+    {
+      "id": "sugar",
+      "name": {
+        "en": "Sugar",
+        "de": "Zucker"
+      },
+      "role": "sugar",
+      "mass_g": 50,
+      "optional": false
+    },
+    {
+      "id": "yeast",
+      "name": {
+        "en": "Fresh yeast",
+        "de": "Frische Hefe"
+      },
+      "role": "leaven",
+      "mass_g": 20,
+      "optional": false
+    },
+    {
+      "id": "salt",
+      "name": {
+        "en": "Salt",
+        "de": "Salz"
+      },
+      "role": "salt",
+      "mass_g": 8,
+      "optional": false
+    },
+    {
+      "id": "jam",
+      "name": {
+        "en": "Smooth jam, for filling",
+        "de": "Glatte Konfitüre zum Füllen"
+      },
+      "role": "filling",
+      "mass_g": 210,
+      "optional": false,
+      "in_pieces": false
+    },
+    {
+      "id": "frying-fat",
+      "name": {
+        "en": "Fat for frying, or as much as the fryer needs",
+        "de": "Fett zum Frittieren, oder so viel die Fritteuse braucht"
+      },
+      "role": "frying_fat",
+      "mass_g": 2000,
+      "optional": false,
+      "in_pieces": false
+    }
+  ],
+  "pieces": {
+    "count": 14,
+    "target_mass_g": 66
+  },
+  "formula": {},
+  "step_overrides": {},
+  "sources": [
+    "Untested test fixture of Doughjo: amounts, times and temperatures are made up.",
+    "Safety texts: see knowledge/safety.md for the sources."
+  ]
+}

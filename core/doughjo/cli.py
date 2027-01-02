@@ -257,7 +257,13 @@ def _show_bundle(args):
     opened = _open(args)
     reference, loaded = _installed_bundle(opened, args)
     return {**reference, "path": str(loaded.root.resolve()),
-            "selected": reference == opened.selected()}
+            "selected": reference == opened.selected(),
+            "workflows": [{"id": ident, "title": workflow["title"], "recipes": list(dict.fromkeys(
+                recipe["id"] for recipe in loaded.recipes
+                if loaded.only_workflow or recipe["workflow"] == ident))}
+                          for ident, workflow in loaded.workflows.items()],
+            "references": [{key: reference[key] for key in ("id", "title", "publisher")}
+                           for reference in loaded.references.values()]}
 
 
 def _read_bundle(args):
@@ -336,8 +342,8 @@ def _register_bundle(subparsers):
         "use an installed snapshot and its recipes")
     select.add_argument("--version", metavar="V")
     select.add_argument("--digest", metavar="PREFIX", help="the start of the digest")
-    show = command("show", _show_bundle, "the folder of an installed bundle, or of the one that "
-                   "a plan or run uses", bundle_id=False)
+    show = command("show", _show_bundle, "the folder, workflows and references of an installed "
+                   "bundle, or of the one that a plan or run uses", bundle_id=False)
     which = show.add_mutually_exclusive_group(required=True)
     which.add_argument("id", metavar="ID", nargs="?", help="the selected version, else the newest")
     which.add_argument("--plan", metavar="PLAN")

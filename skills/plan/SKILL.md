@@ -52,18 +52,21 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
 
 ## Choose the way
 
-- **First bake:** the bundle's starting recipe unchanged, if it fits.
+- **First bake:** the bundle's starting recipe unchanged, if it fits. With several, the person chooses
+  first, see "Choose a recipe together" in the guide that the contract names for it.
 - **Other times or settings for this bake only:** pass them when making the plan. Take the ids from
   the recipe or an earlier plan, and what may be changed together from the bundle's instructions.
 - **Other ingredients or amounts, or a change to keep:** a recipe of their own. Start from
-  `doughjo recipe get RECIPE` and change only what is meant. Give it an `id` that starts with `my-`,
+  `doughjo recipe get RECIPE` and change only what is meant. Set `bundle` to `selected_bundle` from
+  `doughjo workspace show`; what you read may name an older version. Give it an `id` that starts with `my-`,
   `status` `hypothesis`, `changes`, a true `goal`, `hypothesis` and `sources`, and `derived_from`
   with the `id` and `revision` of the origin. Leave `revision` out. `parent_revision` is null for a
   new id, else the revision it follows. Amounts come from the calculation below, not from your head.
+  Keep `workflow` and `based_on` if the origin has them.
   Send it to `doughjo recipe validate --input -`, then to `doughjo recipe create --input -`.
 
-For another number or size of pieces, with `id`, `role` and `mass_g` of every ingredient as in the
-recipe:
+For another number or size of pieces, with `id`, `role`, `mass_g` and, if it is there, `in_pieces` of
+every ingredient as in the recipe:
 
 ```sh
 doughjo calc scale --input - <<'JSON'
@@ -72,7 +75,8 @@ doughjo calc scale --input - <<'JSON'
 JSON
 ```
 
-Instead of the pieces a total can be given, see `doughjo calc scale --help`.
+Instead of the pieces a total can be given, see `doughjo calc scale --help`. What is in `not_scaled`
+keeps its amount: agree with the person how much of it is needed.
 
 One main change per bake.
 
@@ -100,15 +104,18 @@ Read `findings`:
 - `error`: the plan cannot be approved. Say what clashes, with the numbers, and offer a way that
   the bundle or the finding names. A limit is never raised to make a plan fit.
 - `warning`: say every one. If the person can clear it now, such as an unknown limit or a thing
-  they may have, ask, and store the answer.
+  they may have, ask, and store the answer. With `workflow_changed` they have to choose first: the
+  contract names the guide.
 
 ## Show it
 
 So that someone can judge it without knowing the recipe. Keep this order:
 
 1. What is made, how many and how heavy; what is different from last time and why. If the recipe
-   is untested (`status` `hypothesis`), say so.
-2. Ingredients in grams, with percentages if the plan has them. Mark optional ones.
+   is untested (`status` `hypothesis`), say so. If the plan has a `reference`, say that this is an
+   adaptation of it, and what was changed or added.
+2. Ingredients in grams, with percentages if the plan has them. Mark optional ones, and those with
+   `in_pieces` false as extra: they are needed, but not part of the pieces.
 3. The way from start to end in a few lines, by phase, with times as ranges.
 4. Temperature **and** kind of heat, how long the heating takes and when it goes on.
 5. What they need. Name what is unknown or missing.

@@ -148,6 +148,41 @@ class ScaleTest(Base):
         self.assertInvalid("flour", calc.scale, [ingredient("w", "water", 1)], dough_g=10)
 
 
+class NotInThePiecesTest(Base):
+    EXTRA = [{**ingredient("fat", "fat", 1500), "in_pieces": False},
+             {**ingredient("dusting", "flour", 30), "in_pieces": False},
+             {**ingredient("bath", "water", 2000), "in_pieces": False}]
+    IDS = ["fat", "dusting", "bath"]
+
+    def test_no_figure_counts_them_and_they_are_named(self):
+        for function in (calc.bakers_percentages, calc.hydration):
+            with self.subTest(function.__name__):
+                self.assertEqual(function(TEN_ROLLS + self.EXTRA),
+                                 {**function(TEN_ROLLS), "not_in_pieces": self.IDS})
+
+    def test_true_is_the_default(self):
+        said = [{**item, "in_pieces": True} for item in TEN_ROLLS]
+        self.assertEqual(calc.bakers_percentages(said), calc.bakers_percentages(TEN_ROLLS))
+
+    def test_scaling_leaves_them_as_they_are_and_says_so(self):
+        for target in ({"flour_g": 1000}, {"dough_g": 500}, {"pieces": 20, "piece_g": 85}):
+            with self.subTest(target=target):
+                plain = calc.scale(TEN_ROLLS, **target)
+                found = calc.scale(self.EXTRA + TEN_ROLLS, **target)
+                self.assertEqual(found.pop("ingredients"), self.EXTRA + plain.pop("ingredients"))
+                self.assertEqual(found.pop("not_scaled"), self.IDS)
+                self.assertIn("as they are", found.pop("note"))
+                self.assertEqual(found, plain)
+
+    def test_flour_has_to_count(self):
+        self.assertInvalid("flour", calc.bakers_percentages, self.EXTRA)
+
+    def test_only_true_or_false(self):
+        for wrong in (None, 0, "no"):
+            self.assertInvalid("in_pieces of 'a'", calc.bakers_percentages,
+                               [{**ingredient("a", "flour", 1), "in_pieces": wrong}])
+
+
 class HugeNumberTest(Base):
     def test_an_integer_too_large_for_a_float_is_invalid(self):
         self.assertInvalid("target_c", calc.water_temperature, 10**400, 20, 20, 1)

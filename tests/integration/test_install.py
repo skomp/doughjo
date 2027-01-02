@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from doughjo import catalog, cli, gitsource, install, workspace
+from doughjo import bundle, catalog, cli, gitsource, install, workspace
 from tests import ROOT
 from tests.unit.test_catalog import CatalogCase, document, entry
 from tests.unit.test_gitsource import alive, wait_for
@@ -247,6 +247,52 @@ class InstallTest(InstallCase):
         self.assertCode("corrupt", self.install, source)
         self.assertEqual(list(self.root.glob("bundles/.staging-*")), [])
 
+    def test_a_snapshot_of_a_newer_doughjo_is_not_called_damaged(self):
+        _, source = self.published()
+        ref = self.install(source)["bundle"]
+        key = (self.root, ID, "0.1.0")
+        holder = self.root / "bundles" / ID
+        for version, inner, newer in ((7, 1, True), (1, 1, False), (1, 7, True)):
+            with self.subTest(version=version, inner=inner):
+                old = holder / f"0.1.0-{ref['digest'][:12]}"
+                manifest = old / "content/bundle.json"
+                manifest.chmod(0o644)
+                manifest.write_text(json.dumps({**json.loads(manifest.read_text()),
+                                                "schema_version": version, "unheard_of": 1}))
+                workflow = old / "content/workflows/main.json"
+                workflow.chmod(0o644)
+                workflow.write_text(json.dumps({**json.loads(workflow.read_text()),
+                                                "schema_version": inner}))
+                # Changed by hand, whatever version it claims.
+                self.assertCode("corrupt", install.load, *key, ref["digest"])
+                # As another program installed it: everything fits together.
+                files = {p.relative_to(old / "content").as_posix(): p.read_bytes()
+                         for p in (old / "content").rglob("*") if p.is_file()}
+                ref = {**ref, "digest": bundle._digest(files)}
+                old.chmod(0o755)
+                record = json.loads((old / "provenance.json").read_text())
+                (old / "provenance.json").chmod(0o644)
+                (old / "provenance.json").write_text(json.dumps({**record, "bundle": ref}))
+                old.rename(holder / f"0.1.0-{ref['digest'][:12]}")
+                error = self.assertCode("unsupported_version", install.load, *key, ref["digest"])
+                self.assertIn("is not damaged", error.message)
+                self.assertNotIn("was changed", error.message)
+                self.assertEqual("unsupported schema_version 7" in error.message, newer)
+                self.assertEqual("a newer one is needed" in error.message, newer)
+
+    def test_a_file_that_was_put_in_is_damage(self):
+        _, source = self.published()
+        ref = self.install(source)["bundle"]
+        content = self.root / "bundles" / ID / self.snapshots()[0] / "content"
+        content.chmod(0o755)
+        for name, put in (("x.exe", lambda p: p.write_text("x")),
+                          ("link.md", lambda p: p.symlink_to("bundle.json"))):
+            with self.subTest(name=name):
+                put(content / name)
+                self.assertCode("corrupt", install.load, self.root, ID, "0.1.0", ref["digest"])
+                (content / name).unlink()
+        install.load(self.root, ID, "0.1.0", ref["digest"])
+
     def test_damaged_provenance_is_corrupt(self):
         _, source = self.published()
         record = self.install(source)
@@ -463,6 +509,7 @@ class UpdateTest(InstallCase):
         self.assertEqual(found["changes"], {
             "recipes": {**nothing, "changed": ["recipes/baseline.json"]},
             "workflow": {**nothing, "changed": ["workflows/main.json"]},
+            "references": nothing,
             "knowledge": {**nothing, "added": ["knowledge/new.md"]},
             "schemas": {**nothing, "changed": ["schemas/evaluation.json"]},
             "other": {**nothing, "changed": ["bundle.json"]}})

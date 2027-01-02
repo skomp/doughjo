@@ -1157,7 +1157,8 @@ class LookingUpTest(RunCase):
                 self.assertEqual(json.loads((folder / "bundle.json").read_text())["version"],
                                  version)
                 self.assertEqual(shown["selected"], version == "0.2.0")
-                self.assertEqual(set(shown), {"id", "version", "digest", "path", "selected"})
+                self.assertEqual(set(shown), {"id", "version", "digest", "path", "selected",
+                                              "workflows", "references"})
         self.assertEqual(shown["digest"], old["digest"])
         self.assertIsNotNone(new)
         for argv, code in ((("--plan", plan_id, "--revision", "7"), "not_found"),

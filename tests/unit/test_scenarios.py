@@ -1,6 +1,7 @@
 """The parts of the scenario runner that need no model: what is loaded, allowed and checked."""
 
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -82,6 +83,14 @@ class ChecksTest(ScenesTest):
         self.assertTrue(self.found(turns, reply="all", not_matches="250 g")[0])
         rule = {"reply": "all", "with": "said_before", "not_matches": "250 g"}
         self.assertEqual(self.found(turns, **rule), (False, "250 g"))
+
+    def test_an_installed_doughjo_is_not_found_before_the_one_under_test(self):
+        installed = Path(self.scene.tmp) / "installed"
+        installed.mkdir()
+        (installed / "doughjo").touch()
+        with mock.patch.dict(os.environ, {"PATH": f"{installed}{os.pathsep}/usr/bin"}):
+            scene = runner.Scene(installed, ROOT, None, "en")
+        self.assertEqual(scene.env["PATH"], "/usr/bin")
 
     def test_every_file_in_the_folder_is_seen(self):
         self.assertEqual(self.found([], files="*", **{"is": []}), (True, []))

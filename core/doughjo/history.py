@@ -6,7 +6,7 @@ What nobody knows of either run is a difference that cannot be ruled out, so it 
 and never taken for equal.
 """
 
-from . import plan as plans, review as reviews, run as runs, state as states
+from . import calc, plan as plans, review as reviews, run as runs, state as states
 from .errors import DoughjoError
 from .workspace import Workspace, is_unknown, unknown
 
@@ -77,6 +77,7 @@ class _Comparison:
         ):
             if _differ(values):  # names; what they stand for is compared below
                 self._add(self.not_counted, "recipe", item, values)
+        self.check("workflow", "workflow", tuple(p["workflow"]["id"] for p in self.plans))
         self.ingredients()
         self.check("pieces", "pieces", tuple(p["recipe"]["pieces"] for p in self.plans))
         formulas = [_leaves(p["recipe"]["formula"]) for p in self.plans]
@@ -88,19 +89,21 @@ class _Comparison:
                 self.check("formula", item, values)
 
     def ingredients(self):
-        masses, shares = [], []
-        for plan in self.plans:
-            masses.append({i["id"]: i["mass_g"] for i in plan["recipe"]["ingredients"]})
-            shares.append(plan["computed"].get("bakers_percentages"))
-        for item, values in self.pairs(*({i["id"]: i["name"] for i in p["recipe"]["ingredients"]}
-                                         for p in self.plans)):
-            if None not in values:
-                self.check("ingredient_name", item, values)
-        if _differ(masses) and shares[0] is not None and not _differ(shares):
-            # Every mass was multiplied alike.
+        listed = [{i["id"]: i for i in p["recipe"]["ingredients"]} for p in self.plans]
+        masses = [{ident: i["mass_g"] for ident, i in items.items()} for items in listed]
+        shares = [plan["computed"].get("bakers_percentages") for plan in self.plans]
+        for item, values in self.pairs(*listed):
+            if _ABSENT not in values:
+                self.check("ingredient_name", item, tuple(i["name"] for i in values))
+                self.check("ingredient_in_pieces", item, tuple(map(calc.counts, values)))
+        counted = [{ident: mass for ident, mass in of_plan.items() if calc.counts(items[ident])}
+                   for of_plan, items in zip(masses, listed)]
+        if _differ(counted) and shares[0] is not None and not _differ(shares):
+            # Every mass that counts was multiplied alike.
             self.check("batch_size", "total_g", tuple(
                 p["computed"]["total_g"] for p in self.plans))
-            return
+            masses = [{ident: mass for ident, mass in of_plan.items() if ident not in counted[0]}
+                      for of_plan in masses]
         for item, values in self.pairs(*masses):
             self.check("ingredient", item, values)
 

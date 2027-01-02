@@ -6,7 +6,7 @@ a person wrote goes through ``page.text``, which escapes it.
 
 import re
 
-from . import plan as plans, schema
+from . import calc, plan as plans, schema
 from .workspace import is_personal
 
 _WORDS = {
@@ -14,12 +14,17 @@ _WORDS = {
         "state": "Revision {revision}, {approved}",
         "approved": "approved", "not_approved": "NOT APPROVED: nobody has agreed to it yet",
         "point": ".", "goal": "Goal", "note": "Note",
+        "adapted": "An adaptation, not the original. It is based on: {source}",
         "emergency": "If something goes wrong",
         "stop": "If you cannot go on, switch off every source of heat.",
         "whole": "All steps together: {time}, if they take as long as usual",
         "at_least": "at least {time}", "between": "{low} to {high}",
         "warnings": "Look out", "ingredients": "Ingredients", "optional": "optional",
         "total": "Together", "percent": "Percentages are of the mass of all flour.",
+        "extra": "extra, not counted in the total",
+        "extra_apart": "What is marked as extra is not counted here.",
+        "percent_counted": "Percentages are of the mass of all flour in the total.",
+        "water_counted": "Water in the total",
         "water": "Water, all of it", "pieces": "Pieces: {count} of {mass} g each",
         "things": "What you need", "if_there": "Helpful, but not needed",
         "step": "step {step}",
@@ -38,12 +43,17 @@ _WORDS = {
         "approved": "freigegeben",
         "not_approved": "NICHT FREIGEGEBEN: Noch hat niemand zugestimmt",
         "point": ",", "goal": "Ziel", "note": "Notiz",
+        "adapted": "Eine Bearbeitung, nicht das Original. Sie beruht auf: {source}",
         "emergency": "Wenn etwas schiefgeht",
         "stop": "Wenn du nicht weitermachen kannst, schalte jede Hitzequelle aus.",
         "whole": "Alle Schritte zusammen: {time}, wenn sie so lange dauern wie üblich",
         "at_least": "mindestens {time}", "between": "{low} bis {high}",
         "warnings": "Darauf achten", "ingredients": "Zutaten", "optional": "nicht unbedingt nötig",
         "total": "Zusammen", "percent": "Die Prozente beziehen sich auf die gesamte Mehlmenge.",
+        "extra": "extra, zählt nicht zur Gesamtmenge",
+        "extra_apart": "Was als extra bezeichnet ist, zählt hier nicht mit.",
+        "percent_counted": "Die Prozente beziehen sich auf das Mehl in der Gesamtmenge.",
+        "water_counted": "Wasser in der Gesamtmenge",
         "water": "Wasser insgesamt", "pieces": "Stücke: {count} zu je {mass} g",
         "things": "Was du brauchst", "if_there": "Hilfreich, aber nicht nötig",
         "step": "Schritt {step}",
@@ -91,6 +101,11 @@ _WARNINGS = {
                                  "{workflow_minutes} min are usual.",
         "recipe_from_other_version": "The recipe was made for version {recipe_version} of the "
                                      "instructions, and this plan follows {plan_version}.",
+        "workflow_changed": "The recipe was written for version {recipe_version} of the "
+                            "instructions, which has another process than version "
+                            "{plan_version}, the one this plan follows.",
+        "reference_missing": "The recipe is based on “{reference}”, which version {plan_version} "
+                             "of the instructions does not describe.",
     },
     "de": {
         "pieces_exceed_total": "{pieces} Stücke zu {piece_mass_g} g brauchen {pieces_total_g} g, "
@@ -122,6 +137,11 @@ _WARNINGS = {
                                  "üblich sind {workflow_minutes} min.",
         "recipe_from_other_version": "Das Rezept wurde für Version {recipe_version} der "
                                      "Anleitung gemacht, dieser Plan folgt {plan_version}.",
+        "workflow_changed": "Das Rezept wurde für Version {recipe_version} der Anleitung "
+                            "geschrieben. Die hat einen anderen Ablauf als Version "
+                            "{plan_version}, der dieser Plan folgt.",
+        "reference_missing": "Das Rezept beruht auf „{reference}“, das in Version {plan_version} "
+                             "der Anleitung nicht beschrieben ist.",
     },
 }
 _LINE = "_" * 12  # to write on; between spaces it is no markup
@@ -138,6 +158,8 @@ class _Sheet:
         self.numbers = {step["id"]: n for n, step in enumerate(plan["steps"], 1)}
         self.titles = {item["id"]: item["title"]
                        for item in (*plan["steps"], *plan["preparations"])}
+        self.counted = ("" if all(map(calc.counts, plan["recipe"]["ingredients"]))
+                        else "_counted")  # the words that say so
 
     def say(self, word: str, **values) -> str:
         return self.words[word].format(**values)
@@ -215,6 +237,9 @@ class _Sheet:
             self.lines += [f"- {self.page.text(entry['title'])}: "
                            f"{self.value(entry['value'], entry.get('unit'))}"
                            for entry in plans.assumptions(recipe, self.page.language)]
+        if plan.get("reference"):
+            source = self.page.reference(plan["reference"])
+            self.lines.append(f"- {self.say('adapted', source=source)}")
         if plan.get("note"):
             self.lines.append(f"- {self.words['note']}: {self.page.text(plan['note'])}")
         self.lines.append(f"- {self.say('whole', time=whole)}")
@@ -237,7 +262,10 @@ class _Sheet:
         if code == "equipment_unknown" and "temperature" in values:
             code = "equipment_unknown_heated"
         said = self.warnings.get(code)
-        return self.page.text(finding["message"]) if said is None else said.format(**shown)
+        if said is None:
+            return self.page.text(finding["message"])
+        apart = self.counted and "ingredients_total_g" in values
+        return said.format(**shown) + (f" {self.words['extra_apart']}" if apart else "")
 
     def ingredients(self):
         computed, recipe = self.plan["computed"], self.plan["recipe"]
@@ -247,17 +275,19 @@ class _Sheet:
             self.lines.append(
                 f"- [ ] {self.page.text(item['name'])}: **{self.number(item['mass_g'])} g**"
                 + (f" ({self.percent(shares[item['id']])} %)" if item["id"] in shares else "")
-                + (f", {self.words['optional']}" if item["optional"] else ""))
+                + (f", {self.words['optional']}" if item["optional"] else "")
+                + ("" if calc.counts(item) else f", {self.words['extra']}"))
         self.lines.append(f"- {self.words['total']}: {self.number(computed['total_g'])} g")
         if schema.is_number(computed.get("hydration_percent")):
-            self.lines.append(f"- {self.words['water']}: {self.number(computed['water_g'])} g "
+            self.lines.append(f"- {self.words['water' + self.counted]}: "
+                              f"{self.number(computed['water_g'])} g "
                               f"({self.percent(computed['hydration_percent'])} %)")
         if recipe["pieces"]:
             self.lines.append("- " + self.say(
                 "pieces", count=self.number(recipe["pieces"]["count"]),
                 mass=self.number(recipe["pieces"]["target_mass_g"])))
         if shares:
-            self.lines += ["", self.words["percent"]]
+            self.lines += ["", self.words["percent" + self.counted]]
 
     def things(self):
         items = (*self.plan["steps"], *self.plan["preparations"])

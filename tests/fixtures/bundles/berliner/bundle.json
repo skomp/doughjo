@@ -1,0 +1,21 @@
+{
+  "id": "berliner",
+  "version": "0.1.0",
+  "schema_version": 2,
+  "name": {
+    "en": "Berliner (untested fixture)",
+    "de": "Berliner (ungeprüfte Testdaten)"
+  },
+  "recipe_schema": "schemas/recipe.json",
+  "workflows": [
+    "workflows/main.json"
+  ],
+  "baseline_recipes": [
+    "recipes/baseline.json"
+  ],
+  "knowledge": [
+    "knowledge/safety.md"
+  ],
+  "evaluation_schema": "schemas/evaluation.json",
+  "coach_instructions": "instructions.md"
+}

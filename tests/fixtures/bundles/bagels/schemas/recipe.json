@@ -1,0 +1,15 @@
+{
+  "title": "Untested test fixture of Doughjo.",
+  "type": "object",
+  "required": [
+    "boil_seconds"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "boil_seconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 120
+    }
+  }
+}

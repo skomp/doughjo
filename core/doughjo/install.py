@@ -237,7 +237,11 @@ def _snapshot(root: Path, bundle_id: str, version: str, digest: str) -> Path:
 
 
 def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
-    """The installed bundle, after checking that its files are still those of ``digest``."""
+    """The installed bundle, after checking that its files are still those of ``digest``.
+
+    One that is unchanged and cannot be read is ``unsupported_version``: another version of
+    this program installed it.
+    """
     snapshot = _snapshot(_workspace(root), bundle_id, version, digest)
     if not snapshot.is_dir():
         raise DoughjoError("not_found", f"{bundle_id} {version} is not installed")
@@ -247,8 +251,20 @@ def load(root, bundle_id: str, version: str, digest: str) -> bundle.Bundle:
         raise corrupt
     try:
         loaded = bundle.load(snapshot / "content")
-    except DoughjoError:
-        raise corrupt from None
+    except DoughjoError as error:
+        try:
+            unchanged = bundle.tree_digest(snapshot / "content") == digest
+        except DoughjoError:  # with a file that was never installed
+            unchanged = False
+        if not unchanged or not error.details:
+            raise corrupt from None
+        faults = [f for f in error.details if f["level"] == "error"]
+        # The version explains the others.
+        first = next((f for f in faults if f["path"].endswith("#/schema_version")), faults[0])
+        raise DoughjoError(
+            "unsupported_version", f"the installed bundle {bundle_id} {version} is not damaged, "
+            f"but this version of doughjo cannot read it: {first['path']}: {first['message']}",
+            error.details) from None
     if loaded.digest != digest:
         raise corrupt
     return loaded
@@ -404,7 +420,8 @@ def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
     kinds = {}
     for manifest in (old.manifest, new.manifest):
         for kind, names in (("recipes", manifest["baseline_recipes"]),
-                            ("workflow", [manifest["workflow"]]),
+                            ("workflow", manifest.get("workflows") or [manifest["workflow"]]),
+                            ("references", manifest.get("references", [])),
                             ("knowledge", manifest["knowledge"]),
                             ("schemas", [manifest["recipe_schema"],
                                          manifest["evaluation_schema"]])):
@@ -412,7 +429,7 @@ def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
                 kinds[posixpath.normpath(PurePosixPath(name).as_posix())] = kind
     before, after = _files(old), _files(new)
     changes = {kind: {"added": [], "changed": [], "removed": []}
-               for kind in ("recipes", "workflow", "knowledge", "schemas", "other")}
+               for kind in ("recipes", "workflow", "references", "knowledge", "schemas", "other")}
     for name in sorted(before.keys() | after.keys()):
         if before.get(name) == after.get(name):
             continue

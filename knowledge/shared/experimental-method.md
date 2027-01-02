@@ -5,7 +5,7 @@
 - **Agree on the target first.** What should be good at the end, and how will the person notice?
   Use something they can see, feel, weigh or taste.
 - **Change one thing.** One main change per bake, or a small group that cannot be separated. Keep
-  the rest as it was as far as possible.
+  the rest as it was as far as possible. Another process is never one small change.
 - **Write down what else was different:** a new bag, a warmer kitchen, another tool. Such things
   may explain the result too.
 - **Predict.** A change comes with its hypothesis, the effect expected and how it will be judged.

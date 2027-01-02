@@ -1,0 +1,403 @@
+{
+  "bundle": {
+    "digest": "66fb953ef43ab46d8bf7e7528e25430d7259dfa899806f1c528fbebec8c143a3",
+    "id": "two-ways",
+    "name": {
+      "de": "Zwei Wege (synthetisch)",
+      "en": "Two ways (synthetic)"
+    },
+    "version": "0.1.0"
+  },
+  "computed": {
+    "bakers_percentages": {
+      "flour": 100.0,
+      "leaven": 2.0,
+      "water": 60.0
+    },
+    "flour_g": 500.0,
+    "formula": "bakers_percent",
+    "hydration_percent": 60.0,
+    "pieces": {
+      "count": 4,
+      "target_mass_g": 200,
+      "total_g": 800.0
+    },
+    "total_g": 810.0,
+    "water_g": 300.0
+  },
+  "created_at": "2026-12-30T10:00:00+01:00",
+  "emergency": [
+    {
+      "de": "Synthetisch: Den Backofen ausschalten.",
+      "en": "Synthetic: switch the oven off."
+    }
+  ],
+  "equipment": {
+    "bowl": {
+      "heated": false,
+      "title": {
+        "de": "Schüssel",
+        "en": "Bowl"
+      }
+    },
+    "oven": {
+      "title": {
+        "de": "Backofen",
+        "en": "Oven"
+      }
+    },
+    "tray": {
+      "title": {
+        "de": "Backblech",
+        "en": "Baking tray"
+      }
+    }
+  },
+  "evaluation_schema": {
+    "properties": {
+      "crumb": {
+        "maximum": 5,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "title": "Synthetic test data for Doughjo. It is not a recipe to make.",
+    "type": "object"
+  },
+  "findings": [],
+  "id": "plan-953091095f81",
+  "measurements": {
+    "dough_temperature": {
+      "maximum": 60,
+      "minimum": 0,
+      "title": {
+        "de": "Teigtemperatur",
+        "en": "Dough temperature"
+      },
+      "unit": "C"
+    }
+  },
+  "note": null,
+  "operations": {
+    "bake": {
+      "title": {
+        "de": "Backen",
+        "en": "Bake"
+      }
+    },
+    "mix": {
+      "title": {
+        "de": "Mischen",
+        "en": "Mix"
+      }
+    },
+    "rest": {
+      "title": {
+        "de": "Ruhen",
+        "en": "Rest"
+      }
+    }
+  },
+  "overrides": {
+    "bake": {
+      "settings": {
+        "temperature_c": 210
+      }
+    },
+    "heat-oven": {
+      "duration_minutes": 20,
+      "settings": {
+        "temperature_c": 210
+      }
+    }
+  },
+  "phases": [
+    {
+      "id": "dough",
+      "title": {
+        "de": "Teig",
+        "en": "Dough"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "de": "Backen",
+        "en": "Baking"
+      }
+    }
+  ],
+  "preparations": [
+    {
+      "before_step": "bake",
+      "duration_minutes": 20,
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "id": "heat-oven",
+      "optional_equipment": [],
+      "settings": {
+        "temperature_c": 210
+      },
+      "start_at": {
+        "offset_minutes": 0,
+        "step": "rest"
+      },
+      "title": {
+        "de": "Backofen vorheizen",
+        "en": "Heat the oven"
+      }
+    }
+  ],
+  "profile": {
+    "equipment": {
+      "bowl": {
+        "available": true,
+        "max_temperature_c": {
+          "unknown_reason": "not_asked",
+          "value": null
+        }
+      },
+      "oven": {
+        "available": true,
+        "max_temperature_c": 250
+      },
+      "tray": {
+        "available": true,
+        "max_temperature_c": 230
+      }
+    },
+    "revision": 1
+  },
+  "recipe": {
+    "bundle": {
+      "digest": "66fb953ef43ab46d8bf7e7528e25430d7259dfa899806f1c528fbebec8c143a3",
+      "id": "two-ways",
+      "version": "0.1.0"
+    },
+    "changes": [],
+    "formula": {
+      "thickness_mm": 15
+    },
+    "goal": {
+      "de": "Synthetische Testdaten für Doughjo. Das ist kein Rezept zum Nachmachen.",
+      "en": "Synthetic test data for Doughjo. It is not a recipe to make."
+    },
+    "hypothesis": {
+      "de": "Die Tests bleiben grün.",
+      "en": "The tests stay green."
+    },
+    "id": "quick",
+    "ingredients": [
+      {
+        "id": "flour",
+        "mass_g": 500,
+        "name": {
+          "de": "Mehl",
+          "en": "Flour"
+        },
+        "optional": false,
+        "role": "flour"
+      },
+      {
+        "id": "water",
+        "mass_g": 300,
+        "name": {
+          "de": "Wasser",
+          "en": "Water"
+        },
+        "optional": false,
+        "role": "water"
+      },
+      {
+        "id": "leaven",
+        "mass_g": 10,
+        "name": {
+          "de": "Triebmittel",
+          "en": "Leaven"
+        },
+        "optional": false,
+        "role": "leaven"
+      }
+    ],
+    "parent_revision": null,
+    "pieces": {
+      "count": 4,
+      "target_mass_g": 200
+    },
+    "revision": 1,
+    "schema_version": 1,
+    "sources": [
+      "Synthetic test data for Doughjo. It is not a recipe to make."
+    ],
+    "status": "hypothesis",
+    "step_overrides": {
+      "rest": {
+        "duration_minutes": {
+          "max": 50,
+          "min": 40
+        }
+      }
+    },
+    "title": {
+      "de": "Schnell (synthetisch)",
+      "en": "Quick (synthetic)"
+    }
+  },
+  "revision": 1,
+  "schedule": {
+    "entries": [
+      {
+        "earliest": 0,
+        "id": "mix",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 0,
+        "usual_min": 0
+      },
+      {
+        "earliest": 5,
+        "id": "rest",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 10,
+        "usual_min": 5
+      },
+      {
+        "earliest": 45,
+        "id": "bake",
+        "kind": "step",
+        "lower_bound": false,
+        "usual_max": 60,
+        "usual_min": 45
+      },
+      {
+        "earliest": 5,
+        "id": "heat-oven",
+        "kind": "preparation",
+        "lower_bound": false,
+        "usual_max": 10,
+        "usual_min": 5
+      }
+    ],
+    "steps_without_duration": [],
+    "total": {
+      "earliest": 53,
+      "lower_bound": false,
+      "usual_max": 72,
+      "usual_min": 53
+    }
+  },
+  "schema_version": 1,
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "de": "Temperatur",
+        "en": "Temperature"
+      },
+      "unit": "C"
+    }
+  },
+  "steps": [
+    {
+      "duration_minutes": {
+        "earliest": 5,
+        "max": 10,
+        "min": 5
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "id": "mix",
+      "instruction": {
+        "de": "Mischen, bis kein trockenes Mehl übrig ist.",
+        "en": "Mix until no dry flour is left."
+      },
+      "measurements": [
+        "dough_temperature"
+      ],
+      "operation": "mix",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "dough",
+      "readiness": [],
+      "settings": {},
+      "title": {
+        "de": "Teig mischen",
+        "en": "Mix the dough"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 40,
+        "max": 50,
+        "min": 40
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "id": "rest",
+      "instruction": {
+        "de": "Den Teig abdecken und stehen lassen.",
+        "en": "Cover the dough and leave it."
+      },
+      "measurements": [],
+      "operation": "rest",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": true,
+      "phase": "dough",
+      "readiness": [
+        {
+          "de": "Er ist entspannt.",
+          "en": "It has relaxed."
+        }
+      ],
+      "settings": {},
+      "title": {
+        "de": "Teig ruhen lassen",
+        "en": "Rest the dough"
+      }
+    },
+    {
+      "duration_minutes": {
+        "earliest": 8,
+        "max": 12,
+        "min": 8
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "id": "bake",
+      "instruction": {
+        "de": "Auf dem heißen Blech backen.",
+        "en": "Bake on the hot tray."
+      },
+      "measurements": [],
+      "operation": "bake",
+      "optional": false,
+      "optional_equipment": [],
+      "passive": false,
+      "phase": "baking",
+      "readiness": [],
+      "settings": {
+        "temperature_c": 210
+      },
+      "title": {
+        "de": "Backen",
+        "en": "Bake"
+      }
+    }
+  ],
+  "workflow": {
+    "formula": "bakers_percent",
+    "id": "direct",
+    "title": {
+      "de": "In einem Zug (synthetisch)",
+      "en": "In one go (synthetic)"
+    }
+  }
+}

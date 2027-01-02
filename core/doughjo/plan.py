@@ -362,7 +362,7 @@ def override_findings(workflow: dict, steps: list, preparations: list,
 
 
 def _total(ingredients: list) -> Decimal:
-    return sum((_decimal(i["mass_g"]) for i in ingredients), Decimal(0))
+    return sum((_decimal(i["mass_g"]) for i in ingredients if calc.counts(i)), Decimal(0))
 
 
 def _computed(recipe: dict, formula: str) -> dict:
@@ -375,7 +375,7 @@ def _computed(recipe: dict, formula: str) -> dict:
         percentages = calc.bakers_percentages(ingredients)
         computed["flour_g"] = percentages["flour_g"]
         computed["bakers_percentages"] = percentages["percentages"]
-        if any(i["role"] == "water" for i in ingredients):
+        if any(i["role"] == "water" and calc.counts(i) for i in ingredients):
             water = calc.hydration(ingredients)
             computed["water_g"] = water["water_g"]
             computed["hydration_percent"] = water["percent"]
@@ -391,7 +391,8 @@ def _piece_findings(recipe: dict) -> list:
     count, mass = recipe["pieces"]["count"], recipe["pieces"]["target_mass_g"]
     wanted = count * _decimal(mass)
     said = (f"{count} pieces of {_number(mass)} g are {_number(wanted)} g, and the "
-            f"ingredients are {_number(total)} g")
+            f"ingredients {'' if all(map(calc.counts, recipe['ingredients'])) else 'that count '}"
+            f"are {_number(total)} g")
     values = {"pieces": count, "piece_mass_g": mass, "pieces_total_g": wanted,
               "ingredients_total_g": total}
     if wanted > total:
@@ -419,6 +420,52 @@ def _version_findings(plan: dict) -> list:
         recipe_version=written["version"], plan_version=used["version"])]
 
 
+def _other_workflow(ws: Workspace, recipe: dict, workflow: dict) -> dict:
+    """``{"recipe_workflow": id}`` if ``recipe`` names no workflow and its own release has
+    another one than ``workflow``, else ``{}``. The same id with other steps is a correction.
+    """
+    try:
+        before = workspaces.made_with(ws, recipe)
+    except DoughjoError:  # not installed any more, so not known
+        return {}
+    return {} if before in (None, workflow["id"]) else {"recipe_workflow": before}
+
+
+def _workflow_findings(plan: dict) -> list:
+    """A recipe that names no workflow, planned with another one than it was written for."""
+    if "recipe_workflow" not in plan:
+        return []
+    before, after = plan["recipe_workflow"], plan["workflow"]["id"]
+    recipe, version = plan["recipe"], plan["bundle"]["version"]
+    return [_finding(
+        "warning", "workflow_changed",
+        f"the recipe {recipe['id']!r} was written for the workflow {before!r} of "
+        f"{recipe['bundle']['id']} {recipe['bundle']['version']}, and this plan follows "
+        f"{after!r} of {version}: that is another process", ["recipe.bundle"],
+        before=before, after=after, item=recipe["id"],
+        recipe_version=recipe["bundle"]["version"], plan_version=version)]
+
+
+def _reference_findings(plan: dict) -> list:
+    """What a recipe says it is based on, where the release that the plan follows lacks it."""
+    ident = plan["recipe"].get("based_on")
+    if ident is None or "reference" in plan:
+        return []
+    version = plan["bundle"]["version"]
+    return [_finding(
+        "warning", "reference_missing", f"the recipe is based on the reference {ident!r}, and "
+        f"{plan['bundle']['id']} {version} has none of that name", ["recipe.based_on"],
+        reference=ident, plan_version=version)]
+
+
+def reference_of(recipe: dict, loaded: bundle.Bundle) -> dict:
+    """``{"reference": ...}`` with what ``loaded`` says of the source of ``recipe``, or ``{}``."""
+    found = loaded.references.get(recipe.get("based_on"))
+    return {} if found is None else {"reference": {
+        key: found[key] for key in ("id", "title", "publisher", "source", "url", "read_on")
+        if key in found}}
+
+
 def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
     """Every finding about ``plan`` with the equipment of a profile.
 
@@ -434,7 +481,7 @@ def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
         + timing_findings(steps, preparations, declared, overrides)
         + equipment_findings(steps, preparations, equipment, declared, language)
         + [f for f in plan["findings"] if f["code"] in _FROM_THE_WORKFLOW]
-        + _version_findings(plan))
+        + _version_findings(plan) + _workflow_findings(plan) + _reference_findings(plan))
 
 
 @contextlib.contextmanager
@@ -454,6 +501,14 @@ def _checked_findings(plan: dict, equipment: dict, workflow: dict | None,
     taken from the file.
     """
     with _reading(plan):
+        recipe, used = plan["recipe"], plan["workflow"]["id"]
+        whole = recipe.get("workflow", used) == used
+        if "reference" in plan:
+            ident, *_ = (plan["reference"][key] for key in (
+                "id", "title", "publisher", "source", "read_on"))
+            whole = whole and ident == recipe["based_on"]
+        if not whole:
+            raise _damaged(plan["id"], plan["revision"])
         if workflow is not None:
             plan = {**plan, "findings": override_findings(
                 workflow, plan["steps"], plan["preparations"])}
@@ -466,7 +521,9 @@ def _checked_findings(plan: dict, equipment: dict, workflow: dict | None,
 
 def _workflow_of(ws: Workspace, plan: dict) -> dict:
     """The workflow of the snapshot ``plan`` was made from; ``not_found`` without it."""
-    return workspaces.snapshot(ws, plan["bundle"]).workflow
+    loaded = workspaces.snapshot(ws, plan["bundle"])
+    with _reading(plan):
+        return loaded.workflows[plan["workflow"]["id"]]
 
 
 def equipment_of_bundle(ws: Workspace) -> list | None:
@@ -475,12 +532,12 @@ def equipment_of_bundle(ws: Workspace) -> list | None:
     if selected is None:
         return None
     try:
-        workflow = workspaces.snapshot(ws, selected).workflow
+        workflows = workspaces.snapshot(ws, selected).workflows.values()
     except DoughjoError:
         return None
-    return sorted({*workflow.get("equipment", {}), *(
+    return sorted({name for workflow in workflows for name in (*workflow.get("equipment", {}), *(
         name for item in (*workflow["steps"], *workflow.get("preparations", []))
-        for kind in ("equipment", "optional_equipment") for name in item.get(kind, []))})
+        for kind in ("equipment", "optional_equipment") for name in item.get(kind, [])))})
 
 
 def _damaged(plan_id: str, revision: int) -> DoughjoError:
@@ -591,25 +648,26 @@ def _override_faults(findings: list, workflow: dict) -> list:
     return faults
 
 
-def _check_overrides(recipe: dict, changes, loaded: bundle.Bundle) -> None:
+def _check_overrides(recipe: dict, changes, loaded: bundle.Bundle, workflow: dict) -> None:
     """The overrides of a plan have the form of a recipe's, so are checked as one's."""
     try:
-        workspaces.check_against({**recipe, "step_overrides": changes}, loaded)
+        workspaces.check_against({**recipe, "step_overrides": changes}, loaded, workflow)
     except DoughjoError as error:
-        faults = _override_faults(error.details, loaded.workflow)
+        faults = _override_faults(error.details, workflow)
         raise DoughjoError("invalid", f"the overrides have {len(faults)} fault(s), the first: "
                            f"{faults[0]['message']}", faults) from None
 
 
 def _snapshot_for(ws: Workspace, recipe: dict) -> tuple:
-    """``(reference, bundle)`` to plan ``recipe`` with: the selected snapshot of its bundle,
-    or without one the snapshot the recipe names.
+    """``(reference, bundle, workflow)`` to plan ``recipe`` with: the selected snapshot of its
+    bundle, or without one the snapshot the recipe names.
     """
     written, selected = recipe["bundle"], ws.selected()
     used = selected if selected and selected["id"] == written["id"] else written
     loaded = workspaces.snapshot(ws, used)
+    workflow = workspaces.workflow_of(ws, recipe, loaded)
     try:
-        workspaces.check_against(recipe, loaded)
+        workspaces.check_against(recipe, loaded, workflow)
     except DoughjoError as error:
         if used == written:
             raise
@@ -619,7 +677,7 @@ def _snapshot_for(ws: Workspace, recipe: dict) -> tuple:
             + "; ".join(f"{f['path']}: {f['message']}" for f in error.details)
             + ". Change the recipe, or select the version it was made for",
             error.details) from None
-    return used, loaded
+    return used, loaded, workflow
 
 
 def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
@@ -628,9 +686,8 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
     changes, note = _overrides(overrides)
     with ws.lock():
         recipe = workspaces.recipe_get(ws, recipe_id, recipe_revision, bundle_id)
-        used, loaded = _snapshot_for(ws, recipe)
-        _check_overrides(recipe, changes, loaded)
-        workflow = loaded.workflow
+        used, loaded, workflow = _snapshot_for(ws, recipe)
+        _check_overrides(recipe, changes, loaded, workflow)
         layers = [recipe["step_overrides"], changes]
         steps = _resolve(workflow["steps"], _STEP_DEFAULTS, layers)
         for step in steps:
@@ -652,7 +709,9 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
             "created_at": ws.now(),
             "bundle": {**used, "name": loaded.manifest["name"]},
             "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
-            "recipe": recipe, "overrides": changes, "note": note,
+            **({"workflows": [*loaded.workflows]} if len(loaded.workflows) > 1 else {}),
+            "recipe": recipe, **reference_of(recipe, loaded),
+            **_other_workflow(ws, recipe, workflow), "overrides": changes, "note": note,
             "phases": workflow["phases"], "operations": workflow["operations"],
             "measurements": workflow["measurements"],
             "equipment": workflow.get("equipment", {}),
@@ -754,19 +813,24 @@ def _view(plan: dict, language: str) -> dict:
     recipe, computed = plan["recipe"], plan["computed"]
     percentages = computed.get("bakers_percentages", {})
     declared, assumed = plan["equipment"], assumptions(recipe, language)
+    reference = plan.get("reference")
     return {
         "id": plan["id"], "revision": plan["revision"], "language": language,
         "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest")},
         "recipe": {"bundle": recipe["bundle"]["id"], "id": recipe["id"],
                    "revision": recipe["revision"]},
+        **({"workflow": {"id": plan["workflow"]["id"], "title": said(plan["workflow"]["title"])}}
+           if "workflows" in plan else {}),
         "title": said(recipe["title"]), "goal": said(recipe["goal"]),
         "hypothesis": said(recipe["hypothesis"]),
         "changes": [said(change) for change in recipe["changes"]],
+        **({"reference": {**reference, "title": said(reference["title"])}} if reference else {}),
         "note": plan["note"], **({"assumptions": assumed} if assumed else {}),
         "ingredients": [
             {"id": i["id"], "name": said(i["name"]), "mass_g": i["mass_g"],
              **({"percent": percentages[i["id"]]} if i["id"] in percentages else {}),
-             "optional": i["optional"]} for i in recipe["ingredients"]],
+             "optional": i["optional"], **({} if calc.counts(i) else {"in_pieces": False})}
+            for i in recipe["ingredients"]],
         "pieces": computed["pieces"],
         "totals": {key: value for key, value in computed.items()
                    if key not in ("pieces", "bakers_percentages")},
@@ -864,10 +928,11 @@ def check_changes(plan: dict, changes) -> list:
         if (step_id, field) in seen:
             raise DoughjoError("invalid", f"{field} of {step_id!r} is changed twice")
         seen.add((step_id, field))
-    workflow = {"steps": plan["steps"], "preparations": plan["preparations"], "formula": "none"}
+    workflow = {"id": plan["workflow"]["id"], "steps": plan["steps"],
+                "preparations": plan["preparations"], "formula": "none"}
     faults = [f for f in bundle.check_recipe(
         {**plan["recipe"], "step_overrides": _as_overrides(changes)}, workflow, {},
-        digest_required=True) if f["level"] == "error"]
+        digest_required=True, version=2) if f["level"] == "error"]
     if faults:
         faults = _override_faults(faults, workflow)
         raise DoughjoError("invalid", f"a change does not fit: {faults[0]['message']}", faults)

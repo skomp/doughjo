@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "overnight",
+  "title": {
+    "en": "With a preferment (synthetic)",
+    "de": "Mit Vorteig (synthetisch)"
+  },
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {
+      "title": {
+        "en": "Mix",
+        "de": "Mischen"
+      }
+    },
+    "rest": {
+      "title": {
+        "en": "Rest",
+        "de": "Ruhen"
+      }
+    },
+    "bake": {
+      "title": {
+        "en": "Bake",
+        "de": "Backen"
+      }
+    }
+  },
+  "measurements": {
+    "dough_temperature": {
+      "title": {
+        "en": "Dough temperature",
+        "de": "Teigtemperatur"
+      },
+      "unit": "C",
+      "minimum": 0,
+      "maximum": 60
+    }
+  },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    }
+  },
+  "equipment": {
+    "bowl": {
+      "title": {
+        "en": "Bowl",
+        "de": "Schüssel"
+      },
+      "heated": false
+    },
+    "jar": {
+      "title": {
+        "en": "Jar with a lid",
+        "de": "Glas mit Deckel"
+      },
+      "heated": false
+    },
+    "oven": {
+      "title": {
+        "en": "Oven",
+        "de": "Backofen"
+      }
+    },
+    "tray": {
+      "title": {
+        "en": "Baking tray",
+        "de": "Backblech"
+      }
+    }
+  },
+  "emergency": [
+    {
+      "en": "Synthetic: switch the oven off.",
+      "de": "Synthetisch: Den Backofen ausschalten."
+    }
+  ],
+  "phases": [
+    {
+      "id": "preferment",
+      "title": {
+        "en": "Preferment",
+        "de": "Vorteig"
+      }
+    },
+    {
+      "id": "dough",
+      "title": {
+        "en": "Dough",
+        "de": "Teig"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "en": "Baking",
+        "de": "Backen"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "mix-preferment",
+      "phase": "preferment",
+      "operation": "mix",
+      "title": {
+        "en": "Mix the preferment",
+        "de": "Vorteig mischen"
+      },
+      "instruction": {
+        "en": "Mix a part of the flour and water with the leaven.",
+        "de": "Einen Teil von Mehl und Wasser mit dem Triebmittel mischen."
+      },
+      "duration_minutes": {
+        "min": 5,
+        "max": 10
+      },
+      "equipment": [
+        "jar"
+      ]
+    },
+    {
+      "id": "ripen",
+      "phase": "preferment",
+      "operation": "rest",
+      "title": {
+        "en": "Let the preferment ripen",
+        "de": "Vorteig reifen lassen"
+      },
+      "instruction": {
+        "en": "Cover the jar and leave it overnight.",
+        "de": "Das Glas abdecken und über Nacht stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 600,
+        "max": 840,
+        "earliest": 480
+      },
+      "equipment": [
+        "jar"
+      ],
+      "readiness": [
+        {
+          "en": "It is full of bubbles.",
+          "de": "Er ist voller Blasen."
+        }
+      ]
+    },
+    {
+      "id": "mix",
+      "phase": "dough",
+      "operation": "mix",
+      "title": {
+        "en": "Mix the dough",
+        "de": "Teig mischen"
+      },
+      "instruction": {
+        "en": "Mix until no dry flour is left.",
+        "de": "Mischen, bis kein trockenes Mehl übrig ist."
+      },
+      "duration_minutes": {
+        "min": 5,
+        "max": 10
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "measurements": [
+        "dough_temperature"
+      ]
+    },
+    {
+      "id": "rest",
+      "phase": "dough",
+      "operation": "rest",
+      "title": {
+        "en": "Rest the dough",
+        "de": "Teig ruhen lassen"
+      },
+      "instruction": {
+        "en": "Cover the dough and leave it.",
+        "de": "Den Teig abdecken und stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 90,
+        "max": 150,
+        "earliest": 75
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "readiness": [
+        {
+          "en": "It has relaxed.",
+          "de": "Er ist entspannt."
+        }
+      ]
+    },
+    {
+      "id": "bake",
+      "phase": "baking",
+      "operation": "bake",
+      "title": {
+        "en": "Bake",
+        "de": "Backen"
+      },
+      "instruction": {
+        "en": "Bake on the hot tray.",
+        "de": "Auf dem heißen Blech backen."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220
+      }
+    }
+  ],
+  "preparations": [
+    {
+      "id": "heat-oven",
+      "title": {
+        "en": "Heat the oven",
+        "de": "Backofen vorheizen"
+      },
+      "duration_minutes": 15,
+      "start_at": {
+        "step": "rest",
+        "offset_minutes": 0
+      },
+      "before_step": "bake",
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220
+      }
+    }
+  ]
+}

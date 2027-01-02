@@ -42,7 +42,8 @@ that last case, skip points 2 and 3.
 4. `doughjo profile get`. Then read the bundle's instructions and its questions (the contract says
    where they are). Leave out what the profile answers already.
 5. Ask one question at a time, in the person's words and language. Choose by what the bundle's
-   instructions name as able to stop or change the first recipe, and by what a plan warns about.
+   instructions name as able to stop or change the first recipe, and by what a plan warns about. If there
+   are several recipes, begin with what decides between them, but leave the choice to the plan.
    **Stop after about four.** The rest can wait for the plan or the bake. Say why a question matters
    only if that helps to answer it. Several facts in one answer are all kept.
 6. Store each answer at once. `N` is the `revision` of the profile; leave `--expect-revision` out

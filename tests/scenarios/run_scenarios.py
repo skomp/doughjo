@@ -82,6 +82,10 @@ class Scene:
         for name in [n for n in self.env if n == "CLAUDECODE" or n.startswith("CLAUDE_")]:
             if name != "CLAUDE_CONFIG_DIR":
                 del self.env[name]
+        # An installed Doughjo would be found before the one under test.
+        self.env["PATH"] = os.pathsep.join(
+            folder for folder in self.env.get("PATH", "").split(os.pathsep)
+            if not (Path(folder) / "doughjo").exists())
 
     def git(self, repo, *args):
         env = {**self.env, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
@@ -159,6 +163,68 @@ class Scene:
                 text = text.replace(edit["replace"], edit["with"])
             path.write_text(text)
         self.commit(self.repo)
+
+    def set_second_way(self, way):
+        """The next release of the Brötchen bundle: with the other process, recipe and published
+        recipe of second-way.json if ``way`` is ``added``, and without them if it is ``gone``."""
+        new = json.loads((HERE / "second-way.json").read_text("utf-8"))
+        folder = self.repo / "broetchen"
+
+        def change(path, edit):
+            content = json.loads(path.read_text("utf-8"))
+            edit(content)
+            path.write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n", "utf-8")
+
+        version = new["version"] if way == "added" else "0.3.0"
+        quick = json.loads((folder / "recipes/direct-baseline.json").read_text("utf-8"))
+        quick.update(revision=quick["revision"] + 1, parent_revision=quick["revision"],
+                     bundle={"id": "broetchen", "version": version}, workflow="direct-yeast-dough")
+        workflows, recipes = ["workflows/direct-yeast-dough.json"], ["recipes/direct-baseline.json"]
+        if way == "added":
+            workflow = json.loads((folder / workflows[0]).read_text("utf-8"))
+            workflow.update(id=new["workflow"]["id"], title=new["workflow"]["title"])
+            for step in workflow["steps"]:
+                step.update(new["workflow"]["steps"].get(step["id"], {}))
+            slow = json.loads(json.dumps(quick))
+            recipe = dict(new["recipe"])
+            mass, percent = recipe.pop("yeast_g"), recipe.pop("yeast_percent")
+            slow.update(recipe, revision=1, parent_revision=None, workflow=workflow["id"],
+                        based_on=new["reference"]["id"])
+            slow["ingredients"][3]["mass_g"] = mass
+            slow["formula"]["bakers_percent"]["yeast"] = percent
+            workflows.append("workflows/overnight-dough.json")
+            recipes.append("recipes/overnight-rolls.json")
+            (folder / "references").mkdir()
+            for name, content in ((workflows[1], workflow), (recipes[1], slow),
+                                  ("references/bakers-school.json", new["reference"])):
+                (folder / name).write_text(json.dumps(content, ensure_ascii=False), "utf-8")
+            with (folder / "instructions.md").open("a", encoding="utf-8") as text:
+                text.write(new["instructions"])
+        else:
+            text = folder / "instructions.md"
+            text.write_text(text.read_text("utf-8").replace(new["instructions"], ""), "utf-8")
+        (folder / recipes[0]).write_text(json.dumps(quick, ensure_ascii=False), "utf-8")
+
+        def manifest(content):
+            content.pop("workflow", None)
+            content.update(version=version, schema_version=2, workflows=workflows,
+                           baseline_recipes=recipes,
+                           references=["references/bakers-school.json"] if way == "added" else [])
+        change(folder / "bundle.json", manifest)
+        change(self.repo / "catalog.json", lambda c: c["bundles"][0].update(version=version))
+        self.commit(self.repo)
+
+    def set_own_recipe(self, origin):
+        """A recipe of the person's own, like ``origin`` but with a little more salt."""
+        recipe = self.doughjo("recipe", "get", origin)
+        old = {"id": recipe["id"], "revision": recipe.pop("revision")}
+        for key in [k for k in recipe if k.startswith("bundle_") or k == "digest"]:
+            del recipe[key]
+        recipe.update(id="my-night-rolls", parent_revision=None, derived_from=old, title={
+            "en": "My night rolls", "de": "Meine Nachtbrötchen"}, changes=["Salt 11 g, not 10 g"])
+        recipe["ingredients"][2]["mass_g"] = 11
+        recipe["formula"]["bakers_percent"]["salt"] = 2.2
+        self.doughjo("recipe", "create", "--input", "-", given=recipe)
 
     def set_second_repository(self, _):
         shutil.copytree(self.repo, self.tmp / "other-bundles")

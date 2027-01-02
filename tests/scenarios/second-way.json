@@ -1,0 +1,61 @@
+{
+ "about": "Made up for scenarios W01 to W04: a second way to make the product of the Brötchen bundle, and a published recipe that does not exist. Nobody has baked this.",
+ "version": "0.2.0",
+ "workflow": {
+  "id": "overnight-dough",
+  "title": {"en": "Rolls from a dough that stands overnight", "de": "Brötchen aus einem Teig, der über Nacht steht"},
+  "steps": {
+   "bulk": {
+    "title": {"en": "Long rise overnight", "de": "Lange Gare über Nacht"},
+    "instruction": {
+     "en": "Cover the bowl and let it stand at room temperature overnight. Nothing to do until the time given has passed; then look at the dough.",
+     "de": "Schüssel abdecken und über Nacht bei Raumtemperatur stehen lassen. Bis die angegebene Zeit um ist, gibt es nichts zu tun; dann den Teig ansehen."
+    },
+    "duration_minutes": {"min": 720, "max": 960, "earliest": 600}
+   }
+  }
+ },
+ "recipe": {
+  "id": "overnight-rolls",
+  "title": {"en": "Wheat rolls that rise overnight", "de": "Weizenbrötchen mit Gare über Nacht"},
+  "goal": {
+   "en": "Nine scored wheat rolls with more flavour and a crisp crust, from very little yeast and a long rise.",
+   "de": "Neun Schnittbrötchen mit mehr Aroma und knuspriger Kruste, mit sehr wenig Hefe und langer Gare."
+  },
+  "hypothesis": {
+   "en": "Untested. We expect that 0.2% fresh yeast raises the dough in 12 to 16 hours at 18 to 22 °C.",
+   "de": "Nicht erprobt. Wir erwarten, dass 0,2 % Frischhefe den Teig bei 18 bis 22 °C in 12 bis 16 Stunden gehen lassen."
+  },
+  "changes": [
+   {"en": "Half of the published amounts.", "de": "Die Hälfte der veröffentlichten Mengen."},
+   {"en": "Water 62% in place of 60%, for kneading by hand.", "de": "Wasser 62 % statt 60 %, weil von Hand geknetet wird."},
+   {"en": "Final rise, oven temperature and baking time are taken from the quick recipe of this bundle. The published recipe does not state them.", "de": "Letztes Gehen, Ofentemperatur und Backzeit stammen aus dem schnellen Rezept dieses Bundles. Das veröffentlichte Rezept nennt sie nicht."}
+  ],
+  "yeast_g": 1,
+  "yeast_percent": 0.2,
+  "sources": ["Adapted from the published recipe that `based_on` names. What was changed or added is in `changes`."]
+ },
+ "reference": {
+  "schema_version": 1,
+  "id": "bakers-school",
+  "title": {"en": "Rolls with a long standing time", "de": "Brötchen mit langer Stehzeit"},
+  "publisher": "Bäckerfachschule Musterstadt",
+  "source": "Worksheet 4, rolls",
+  "read_on": "2027-01-02",
+  "ingredients": [
+   {"name": {"en": "Wheat flour Type 550", "de": "Weizenmehl Type 550"}, "as_published": "1000 g", "amount": 1000, "unit": "g"},
+   {"name": {"en": "Water", "de": "Wasser"}, "as_published": "600 ml", "amount": 600, "unit": "ml"},
+   {"name": {"en": "Salt", "de": "Salz"}, "as_published": "20 g", "amount": 20, "unit": "g"},
+   {"name": {"en": "Yeast", "de": "Hefe"}, "as_published": "2 g", "amount": 2, "unit": "g"}
+  ],
+  "parameters": [{"name": {"en": "Standing time", "de": "Stehzeit"}, "as_published": "14 Stunden"}],
+  "not_stated": [
+   {"en": "Oven temperature", "de": "Ofentemperatur"},
+   {"en": "Baking time", "de": "Backzeit"},
+   {"en": "Time of the final rise", "de": "Dauer des letzten Gehens"},
+   {"en": "Temperature during the standing time", "de": "Temperatur während der Stehzeit"},
+   {"en": "Fresh or dried yeast", "de": "Frische oder getrocknete Hefe"}
+  ]
+ },
+ "instructions": "\n## Two recipes\n\n`direct-baseline` is made in one day. `overnight-rolls` has very little yeast and stands 12 to 16 hours before the rolls are divided; from there to the cooled rolls it takes another three to four hours. Fan, dried yeast and limits are treated the same way in both.\n"
+}

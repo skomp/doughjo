@@ -21,7 +21,8 @@ This changes nothing: no record, no profile, no plan.
 2. Answer in a few sentences: the answer first, then why, then what the person can see or try
    themselves. Use their own bake as the example if there is one.
 3. Say where it comes from and how sure the file is of it: a source it names, a rule of thumb, or a
-   guess. Not covered: say so. Do not fill the gap from another product.
+   guess. Not covered: say so. Do not fill the gap from another product. Where a recipe comes from stands
+   in its published recipe, if it has one; the contract names the guide for that.
 4. A number that must be worked out comes from `doughjo calc`. If a value is missing, say which. Do not
    assume it.
 5. Offer one small thing to observe at the next bake, if it helps. No course unless asked for.

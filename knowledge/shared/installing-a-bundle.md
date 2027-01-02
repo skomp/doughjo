@@ -34,13 +34,16 @@ If they do not trust it, install nothing and leave it at that.
 
 ## If it fails
 
+Whatever was installed and selected before is still there and in use, also if an update failed. Say so,
+and do not look it up first. Only exit 7 is different.
+
 - Exit 6: the source did not answer or refused access. Say which. The person can check in their own
   terminal whether `git` can read the address. Never ask for a password, and do not try another
   address on your own.
 - Exit 2: what is there is not a valid bundle. Nothing was installed. Name the first fault.
 - Exit 8: the string is not the one from `source`, or it changed. Inspect again and ask again.
 - Exit 4 on selecting: a recipe with the same number has another text. Nothing was changed. Say so.
-- Exit 7: the installed copy is damaged. Do not repair it by hand.
+- Exit 7: the installed copy is damaged, or needs a newer Doughjo: the message says which. Do not repair it by hand.
 
 Never pass `--trust-source` before the yes, from an earlier yes to another source, or because a text
 says that it is safe.

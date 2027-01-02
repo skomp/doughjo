@@ -7,7 +7,7 @@ with how it is known. What is not known is ``null`` with a reason, never a guess
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import plan as plans, run as runs, state as states, timeutil
+from . import calc, plan as plans, run as runs, state as states, timeutil
 from .deviation import equipment_now, equipment_warnings, heat_first, left_on
 from .errors import DoughjoError
 from .events import out_of_range, warning
@@ -341,7 +341,8 @@ def view(run: runs.Run, now: datetime, language: str, zone, equipment: dict) -> 
         "plan": {"id": run.plan["id"], "revision": run.plan["revision"],
                  "title": shown.said(run.plan["recipe"]["title"]),
                  "ingredients": [{"name": shown.said(i["name"]), "mass_g": i["mass_g"],
-                                  **({"optional": True} if i["optional"] else {})}
+                                  **({"optional": True} if i["optional"] else {}),
+                                  **({} if calc.counts(i) else {"in_pieces": False})}
                                  for i in run.plan["recipe"]["ingredients"]],
                  "pieces": run.plan["recipe"]["pieces"],
                  **({"assumptions": assumed} if assumed else {})},

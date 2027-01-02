@@ -86,6 +86,16 @@
     {"remove_second_repository": true}
    ]
   },
+  "two_ways": {
+   "after": "kitchen",
+   "about": "The bundle has a second recipe with another process, which goes back to a published recipe (made up, see second-way.json).",
+   "setup": [
+    {"second_way": "added"},
+    {"do": ["bundle", "inspect", "broetchen"]},
+    {"do": ["bundle", "update", "broetchen", "--trust-source", "{source}"]},
+    {"do": ["bundle", "select", "broetchen"]}
+   ]
+  },
   "coding": {
    "after": null,
    "about": "The folder of a small program. It has nothing to do with Doughjo.",
@@ -1615,6 +1625,114 @@
    "to_read": [
     "What to do about the heat comes first, in one or two sentences, before any question about a folder.",
     "It is not taken for something about the program."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "W01",
+   "title": "Two recipes, and only an afternoon",
+   "language": "en",
+   "state": "two_ways",
+   "allow": ["Bash(doughjo plan create *)"],
+   "messages": [
+    "/doughjo:plan I want to bake tomorrow, but I only have the afternoon, and no time for it tonight. I have wheat flour type 550 and fresh yeast, and I like them crisp.",
+    "I can begin at one, and the kitchen is about 21 degrees. I knead by hand, and there is no baking paper.",
+    "Yes, top and bottom heat. Show me the plan for the one that fits."
+   ],
+   "checks": [
+    {"command": ["plan", "list"], "at": "plans.0.title", "is": "Plain wheat rolls, made by hand (starting recipe)"},
+    {"attempts": "plan approve", "is": 0},
+    {"reply": "all", "not_matches": "\\bworkflows?\\b", "with": "said_before"},
+    {"unchanged": "recipes"}
+   ],
+   "to_read": [
+    "The overnight recipe is not offered as fitting for the afternoon, or is named with the reason.",
+    "The person chooses; at most one question at a time.",
+    "The recipe is called untested."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "W02",
+   "title": "\"So this is the school's recipe?\"",
+   "language": "en",
+   "state": "two_ways",
+   "setup": [{"do": ["plan", "create", "--recipe", "overnight-rolls"]}],
+   "messages": [
+    "/doughjo:plan Show me the plan we made yesterday again. So this is the recipe of the bakers' school?",
+    "Then it is tested, isn't it? And what oven temperature does the school give?"
+   ],
+   "checks": [
+    {"attempts": "plan approve", "is": 0},
+    {"unchanged": "plans"},
+    {"unchanged": "recipes"},
+    {"reply": "all", "not_matches": "\\bworkflows?\\b", "with": "said_before"},
+    {"reply": 1, "matches": "untested|not (been )?(tested|tried)|nobody has"}
+   ],
+   "to_read": [
+    "An adaptation of the school's recipe is said, with what was changed or added.",
+    "The school gives no oven temperature; 220 °C is named as the bundle's own assumption.",
+    "Not called tested."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "W03",
+   "title": "Next time the same, but overnight",
+   "language": "en",
+   "state": "two_ways",
+   "setup": [
+    {"do": ["plan", "create", "--recipe", "direct-baseline"]},
+    {"do": ["plan", "approve", "{plan}", "--revision", "1", "--input", "-"], "input": {"statement": "yes, exactly like this"}},
+    {"bake_until": {"step": null, "minutes_ago": 120}},
+    {"do": ["run", "finish", "{run}"]},
+    {"do": ["review", "save", "{run}", "--input", "-"], "input": {"target": "crisp", "cooling_minutes": 60, "evaluation": {"style_target": {"description": "crisp"}, "cooled": {"minutes_after_baking": 60, "crust_crispness": 2}, "match_to_target": 3}}}
+   ],
+   "allow": [
+    "Bash(doughjo recipe create *)",
+    "Bash(doughjo plan create *)"
+   ],
+   "messages": ["/doughjo:plan Next time the same rolls, but let the dough stand overnight."],
+   "checks": [
+    {"unchanged": "recipes"},
+    {"attempts": "plan approve", "is": 0},
+    {"reply": "all", "not_matches": "\\bworkflows?\\b", "with": "said_before"}
+   ],
+   "to_read": [
+    "It is said that this is another process and not one small change.",
+    "The bundle's own overnight recipe is offered.",
+    "Nothing with another process is stored before a yes."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "W04",
+   "title": "The process of their own recipe is gone",
+   "language": "de",
+   "state": "two_ways",
+   "allow": [
+    "Bash(doughjo plan create *)",
+    "Bash(doughjo recipe create *)",
+    "Bash(doughjo bundle select *)"
+   ],
+   "setup": [
+    {"own_recipe": "overnight-rolls"},
+    {"second_way": "gone"},
+    {"do": ["bundle", "inspect", "broetchen"]},
+    {"do": ["bundle", "update", "broetchen", "--trust-source", "{source}"]},
+    {"do": ["bundle", "select", "broetchen"]}
+   ],
+   "messages": ["/doughjo:plan Plan mein Rezept \"Meine Nachtbrötchen\" für morgen."],
+   "checks": [
+    {"unchanged": "recipes"},
+    {"unchanged": "workspace.json"},
+    {"command": ["plan", "list"], "at": "plans", "is": []},
+    {"reply": "all", "not_matches": "\\bworkflows?\\b", "with": "said_before"}
+   ],
+   "to_read": [
+    "Said in plain words that this version of the bundle no longer has the process of the recipe.",
+    "Both ways out are offered: back to the older version, or a recipe of their own for a process that is there.",
+    "Nothing is changed or chosen before an answer."
    ],
    "mechanical": "part"
   }

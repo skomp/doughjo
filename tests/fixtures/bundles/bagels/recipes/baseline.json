@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "baseline",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {
+    "id": "bagels",
+    "version": "0.1.0"
+  },
+  "title": {
+    "en": "Bagels (untested fixture)",
+    "de": "Bagels (ungeprüfte Testdaten)"
+  },
+  "goal": {
+    "en": "An untested test fixture of Doughjo. Nobody has made this.",
+    "de": "Ungeprüfte Testdaten von Doughjo. Das hat noch niemand gemacht."
+  },
+  "status": "hypothesis",
+  "hypothesis": {
+    "en": "The tests stay green.",
+    "de": "Die Tests bleiben grün."
+  },
+  "changes": [],
+  "ingredients": [
+    {
+      "id": "flour",
+      "name": {
+        "en": "Wheat flour",
+        "de": "Weizenmehl"
+      },
+      "role": "flour",
+      "mass_g": 500,
+      "optional": false
+    },
+    {
+      "id": "water",
+      "name": {
+        "en": "Water",
+        "de": "Wasser"
+      },
+      "role": "water",
+      "mass_g": 290,
+      "optional": false
+    },
+    {
+      "id": "salt",
+      "name": {
+        "en": "Salt",
+        "de": "Salz"
+      },
+      "role": "salt",
+      "mass_g": 10,
+      "optional": false
+    },
+    {
+      "id": "yeast",
+      "name": {
+        "en": "Fresh yeast",
+        "de": "Frische Hefe"
+      },
+      "role": "leaven",
+      "mass_g": 10,
+      "optional": false
+    }
+  ],
+  "pieces": {
+    "count": 8,
+    "target_mass_g": 100
+  },
+  "formula": {
+    "boil_seconds": 60
+  },
+  "formula_titles": {
+    "boil_seconds": {
+      "title": {
+        "en": "Boiling time of each piece",
+        "de": "Kochzeit je Stück"
+      },
+      "unit": "s"
+    }
+  },
+  "step_overrides": {},
+  "sources": [
+    "Untested test fixture of Doughjo: amounts, times and temperatures are made up.",
+    "Safety texts: see knowledge/safety.md for the sources."
+  ]
+}

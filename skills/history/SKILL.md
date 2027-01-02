@@ -17,7 +17,8 @@ Name a bake by its date, not by its id. A run under `damaged` cannot be read: sa
 
 1. The result: what they judged differently (`results`), and whether both were judged after a
    similar time (`cooling_minutes`). If not, say that this alone can explain a difference.
-2. What was different (`variables`), the most important first.
+2. What was different (`variables`), the most important first. With `workflow` among them, say first
+   that they had different processes; most other differences follow from that.
 3. What nobody knows (`unknown`), in one sentence, not as a list. It may matter.
 4. What may be concluded: exactly what `causal_note` allows, see the experimental method. Claim no
    cause beyond it, even if the person asks for one. Say how it could be found out.

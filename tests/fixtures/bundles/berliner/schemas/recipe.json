@@ -1,0 +1,6 @@
+{
+  "title": "Untested test fixture of Doughjo.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

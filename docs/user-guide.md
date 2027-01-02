@@ -114,6 +114,27 @@ file:
 - `guide`, `run status`, `run note` and `run changed` were only seen in the message that called the skill.
 - Not seen at all: `run prepare`, `run reopen`, `run skip`, `run pause` and `run resume`.
 
+## Several ways to make one product
+
+A bundle can have several recipes for one product, for example one that is done in an afternoon and one
+that waits overnight. The coach first asks what you want: the result, your time, your equipment. Then it
+shows the recipes that fit and the process of each, and you choose. If there is only one recipe, you are
+not asked.
+
+Another process is more than a small change. If the result is different, nobody can say which
+part was the reason. So the coach treats it as a new beginning, and never switches without telling you.
+
+If a new version of a bundle has another process than the one your recipe was written for, the coach
+says so before you approve a plan. If the old process is gone and nothing takes its place, there is no
+plan. In both cases you can go back to the older version, or begin anew with a process that is there.
+
+## Published recipes as the starting point
+
+A recipe can go back to one that a school, a book or a website has published. The coach then tells you
+who published it, what it says, what it leaves open, and what the bundle has changed or added. **You
+bake the adaptation, not the original.** That the original was published does not show that the
+adaptation works: until somebody has baked it, it counts as untested.
+
 ## Your own recipes
 
 Say what you want to change when you plan the next bake. For other times or temperatures in one bake,
@@ -176,7 +197,7 @@ folder of the plugin in your baking folder. Its exit status says what kind of fa
 | 4 | another bake is not over, a name is taken, or something was changed in another window | finish or give up the other bake; use one window only |
 | 5 | not approved, or not possible now | plan the bake again (`/doughjo:plan`), or tell the coach which step you are at |
 | 6 | a repository could not be fetched | is there a network? Can `git ls-remote` read the address in your terminal? What is installed works without a network |
-| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. Otherwise put back the named file from your backup |
+| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. If the message says that a newer Doughjo is needed, update the plugin. Otherwise put back the named file from your backup |
 | 8 | you have not agreed to the source yet | ask the coach to install the bundle (`/doughjo:bundle`): it shows the source and asks |
 | 1 | a fault in Doughjo | please report it, without personal data |
 

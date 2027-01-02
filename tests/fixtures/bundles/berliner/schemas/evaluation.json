@@ -1,0 +1,16 @@
+{
+  "title": "Untested test fixture of Doughjo.",
+  "type": "object",
+  "properties": {
+    "crumb": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "filling": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    }
+  }
+}

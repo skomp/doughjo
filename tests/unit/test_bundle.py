@@ -59,15 +59,15 @@ class Base(unittest.TestCase):
 
 
 class FixtureTest(Base):
-    def test_both_fixtures_have_no_findings(self):
-        for name in ("boil-and-bake", "no-bake"):
+    def test_the_fixtures_have_no_findings(self):
+        for name in ("boil-and-bake", "no-bake", "two-ways"):
             with self.subTest(name=name):
                 self.assertEqual(bundle.validate(FIXTURES / name), [])
 
     def test_load(self):
         loaded = bundle.load(FIXTURES / "boil-and-bake")
         self.assertEqual(loaded.manifest["id"], "boil-and-bake")
-        self.assertEqual([s["id"] for s in loaded.workflow["steps"]],
+        self.assertEqual([s["id"] for s in loaded.only_workflow["steps"]],
                          ["prepare", "prove", "boil", "bake", "cool"])
         self.assertEqual([r["id"] for r in loaded.recipes], ["baseline"])
         self.assertEqual(loaded.recipe_schema["required"], ["boil_seconds"])
@@ -79,7 +79,7 @@ class FixtureTest(Base):
     def test_load_without_profile_questions(self):
         loaded = bundle.load(FIXTURES / "no-bake")
         self.assertIsNone(loaded.profile_questions)
-        self.assertEqual(loaded.workflow["formula"], "none")
+        self.assertEqual(loaded.only_workflow["formula"], "none")
 
     def test_load_raises_with_every_finding(self):
         self.copy()
@@ -176,10 +176,12 @@ class ManifestTest(Base):
         self.assertFindings()
 
     def test_unsupported_schema_version(self):
-        for version in (2, "1", True, 1.0):
+        for version in (3, 0, "1", True, 1.0, 2.0):
             with self.subTest(version=version):
                 self.edit(MANIFEST, lambda m: m.update(schema_version=version, added_later=1))
-                self.assertFindings(("bundle.json#/schema_version", "unsupported"))
+                self.assertFindings(("bundle.json#/schema_version", "reads 1 or 2"))
+                message = bundle.validate(self.root)[0]["message"]
+                self.assertEqual("a newer one is needed" in message, version == 3)
 
     def test_unsupported_schema_version_of_other_files(self):
         self.edit(WORKFLOW, lambda w: w.update(schema_version=2, added_later=1))
@@ -398,7 +400,7 @@ class HiddenCharacterTest(Base):
     def test_in_a_recipe_of_a_workspace(self):
         loaded = bundle.load(self.root)
         recipe = {**loaded.recipes[0], "goal": chr(0x202e)}
-        found = bundle.check_recipe(recipe, loaded.workflow, loaded.recipe_schema,
+        found = bundle.check_recipe(recipe, loaded.only_workflow, loaded.recipe_schema,
                                     digest_required=False)
         self.assertEqual([f["path"] for f in found], ["recipe#/goal"])
 
@@ -525,8 +527,8 @@ class CheckRecipeTest(Base):
         self.recipe = json.loads(json.dumps(self.loaded.recipes[0]))
 
     def check(self, recipe, **kwargs):
-        found = bundle.check_recipe(recipe, self.loaded.workflow, self.loaded.recipe_schema,
-                                    **kwargs)
+        found = bundle.check_recipe(recipe, self.loaded.only_workflow,
+                                    self.loaded.recipe_schema, **kwargs)
         return [(f["path"], f["level"]) for f in found]
 
     def test_without_digest(self):
@@ -980,6 +982,437 @@ class RecipeTest(Base):
         self.write("recipes/copy.json", self.read(RECIPE))
         self.edit(MANIFEST, lambda m: m.update(baseline_recipes=[RECIPE, "recipes/copy.json"]))
         self.assertFindings(("recipes/copy.json#/id", "used twice"))
+
+
+DIRECT, OVERNIGHT = "workflows/direct.json", "workflows/overnight.json"
+QUICK, SLOW = "recipes/quick.json", "recipes/slow.json"
+SCHOOL = "references/school.json"
+
+
+class SeveralWorkflowsTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy("two-ways")
+
+    def both(self, change):
+        for name in (DIRECT, OVERNIGHT):
+            self.edit(name, change)
+
+    def test_load(self):
+        loaded = bundle.load(self.root)
+        self.assertEqual(list(loaded.workflows), ["direct", "overnight"])
+        self.assertEqual(loaded.workflows["overnight"], self.read(OVERNIGHT))
+        self.assertEqual(loaded.references, {"school": self.read(SCHOOL)})
+        self.assertIsNone(loaded.only_workflow)
+        self.edit(MANIFEST, lambda m: m["workflows"].reverse())
+        self.assertEqual(list(bundle.load(self.root).workflows), ["overnight", "direct"])
+
+    def test_load_version_1(self):
+        loaded = bundle.load(FIXTURES / "boil-and-bake")
+        self.assertEqual(loaded.workflows, {"boil-and-bake": loaded.only_workflow})
+        self.assertEqual(loaded.references, {})
+
+    def test_one_workflow_in_version_2_is_still_not_chosen_unasked(self):
+        self.edit(MANIFEST, lambda m: m.update(workflows=[DIRECT], baseline_recipes=[QUICK]))
+        for name in (OVERNIGHT, SLOW):
+            (self.root / name).unlink()
+        self.assertFindings()
+        self.assertIsNone(bundle.load(self.root).only_workflow)
+
+    def test_each_version_has_its_own_keys(self):
+        self.edit(MANIFEST, lambda m: m.update(workflow=DIRECT))
+        self.assertFindings(("bundle.json#/workflow", "unknown key"))
+        self.edit(MANIFEST, lambda m: m.pop("workflow"))
+        self.edit(MANIFEST, lambda m: m.pop("workflows"))
+        self.assertIn(("bundle.json#/workflows", "required key is missing"),
+                      [(f["path"], f["message"]) for f in bundle.validate(self.root)])
+        self.copy()
+        self.edit(MANIFEST, lambda m: m.update(workflows=[WORKFLOW], references=[]))
+        self.assertFindings(("bundle.json#/references", "needs schema_version 2"),
+                            ("bundle.json#/workflows", "needs schema_version 2"))
+
+    def test_a_forgotten_schema_version_is_the_only_finding(self):
+        keys = [("bundle.json#/references", "needs schema_version 2"),
+                ("bundle.json#/workflows", "needs schema_version 2")]
+        self.edit(MANIFEST, lambda m: m.update(schema_version=1))
+        self.assertFindings(*keys)
+        self.edit(MANIFEST, lambda m: m.pop("schema_version"))
+        self.assertFindings(keys[0], ("bundle.json#/schema_version", "missing"), keys[1])
+        # With one workflow, and nothing but the references too early.
+        self.edit(MANIFEST, lambda m: (m.pop("workflows"), m.update(
+            schema_version=1, workflow=OVERNIGHT, baseline_recipes=[SLOW])))
+        (self.root / DIRECT).unlink()
+        (self.root / QUICK).unlink()
+        self.edit(SLOW, lambda r: r.pop("workflow"))
+        self.assertFindings(keys[0])
+
+    def test_a_file_has_one_role(self):
+        for change, at, role in (
+            (lambda m: m["references"].append(DIRECT), "references/1", "a workflow"),
+            (lambda m: m["baseline_recipes"].append(f"./{DIRECT}"), "baseline_recipes/2",
+             "a workflow"),
+            (lambda m: m["baseline_recipes"].append(SCHOOL), "baseline_recipes/2", "a reference"),
+        ):
+            with self.subTest(at=at, role=role):
+                self.copy_again()
+                self.edit(MANIFEST, change)
+                self.assertFindings((f"bundle.json#/{at}", f"is already listed as {role}"))
+        for change, at, role in (
+            (lambda m: m["workflows"].append(QUICK), "baseline_recipes/0", "a workflow"),
+            (lambda m: m["workflows"].insert(0, SCHOOL), "references/0", "a workflow"),
+            (lambda m: m["references"].append(SLOW), "baseline_recipes/1", "a reference"),
+        ):
+            with self.subTest(at=at, role=role):
+                self.copy_again()
+                self.edit(MANIFEST, change)
+                self.assertFindings((f"bundle.json#/{at}", f"is already listed as {role}"))
+        self.copy()
+        self.edit(MANIFEST, lambda m: m["baseline_recipes"].append(WORKFLOW))
+        self.assertFindings(("bundle.json#/baseline_recipes/1", "is already listed as a workflow"))
+
+    def test_the_other_files_stay_at_version_1(self):
+        for name in (DIRECT, QUICK, SCHOOL):
+            self.edit(name, lambda value: value.update(schema_version=2))
+        self.assertFindings((f"{QUICK}#/schema_version", "reads 1"),
+                            (f"{SCHOOL}#/schema_version", "reads 1"),
+                            (f"{DIRECT}#/schema_version", "reads 1"))
+
+    def test_the_list_of_workflows(self):
+        at = "bundle.json#/workflows"
+        for workflows, expected in (
+            ([], (at, "must not be empty")), (DIRECT, (at, "must be a list")),
+            ([DIRECT, OVERNIGHT, f"./{DIRECT}"], (f"{at}/2", "this workflow is listed twice")),
+            ([DIRECT, OVERNIGHT, "workflows/gone.json"], (f"{at}/2", "no such file")),
+            ([DIRECT, OVERNIGHT, "instructions.md"], (f"{at}/2", ".json")),
+            ([DIRECT, OVERNIGHT, 1], (f"{at}/2", "non-empty text")),
+        ):
+            with self.subTest(workflows=workflows):
+                self.edit(MANIFEST, lambda m: m.update(workflows=workflows))
+                found = [(f["path"], f["message"]) for f in bundle.validate(self.root)
+                         if f["level"] == "error"]
+                self.assertEqual([path for path, _ in found], [expected[0]], found)
+                self.assertIn(expected[1], found[0][1])
+
+    def test_two_workflows_with_one_id(self):
+        self.edit(OVERNIGHT, lambda w: w.update(id="direct"))
+        self.edit(SLOW, lambda r: r.update(workflow="direct"))
+        self.assertFindings((f"{OVERNIGHT}#/id", "'direct' is used twice"))
+        # Which one a recipe means cannot be told, so its overrides are not held against either.
+        self.edit(MANIFEST, lambda m: m["workflows"].reverse())
+        self.assertFindings((f"{DIRECT}#/id", "'direct' is used twice"))
+
+    def test_every_workflow_is_checked(self):
+        self.both(lambda w: w["steps"][0].update(phase="x"))
+        self.assertFindings((f"{DIRECT}#/steps/0/phase", "no phase 'x'"),
+                            (f"{OVERNIGHT}#/steps/0/phase", "no phase 'x'"))
+
+    def test_a_piece_of_equipment_is_the_same_in_all_workflows(self):
+        at = f"{OVERNIGHT}#/equipment"
+        self.edit(OVERNIGHT, lambda w: w["equipment"]["tray"]["title"].update(de="Blech"))
+        self.edit(OVERNIGHT, lambda w: w["equipment"]["bowl"].pop("heated"))
+        self.edit(OVERNIGHT, lambda w: w["equipment"]["oven"].update(heated=True))  # the default
+        self.assertFindings((f"{at}/bowl/heated", DIRECT), (f"{at}/tray/title", DIRECT))
+
+    def test_equipment_declared_in_one_workflow_only(self):
+        self.edit(DIRECT, lambda w: w["equipment"].pop("tray"))
+        self.assertFindings((f"{DIRECT}#/equipment/tray", OVERNIGHT))
+        self.edit(DIRECT, lambda w: w.pop("equipment"))
+        self.assertFindings(*((f"{DIRECT}#/equipment/{name}", OVERNIGHT)
+                              for name in ("bowl", "oven", "tray")))
+        self.edit(OVERNIGHT, lambda w: w.pop("equipment"))
+        self.assertFindings()
+
+    def test_units_are_the_same_in_all_workflows(self):
+        self.both(lambda w: w["settings"].update(
+            height={"title": {"en": "Height"}, "unit": "mm"}))
+        self.assertFindings()
+        self.edit(OVERNIGHT, lambda w: w["settings"]["height"].update(unit="cm"))
+        self.edit(OVERNIGHT, lambda w: w["measurements"]["dough_temperature"].update(unit="F"))
+        self.assertFindings((f"{OVERNIGHT}#/measurements/dough_temperature/unit", DIRECT),
+                            (f"{OVERNIGHT}#/settings/height/unit", DIRECT))
+
+    def test_a_missing_unit_is_not_another_unit(self):
+        self.edit(OVERNIGHT, lambda w: w["settings"]["temperature_c"].pop("unit"))
+        self.assertFindings()
+
+    def test_a_faulty_value_says_nothing_about_the_other_workflows(self):
+        for first, second in ((DIRECT, OVERNIGHT), (OVERNIGHT, DIRECT)):
+            for path, value, needle in (
+                ("equipment/tray/title", "Tray", "language map"),
+                ("equipment/tray/title/en", chr(0x202e), "hidden"),
+                ("equipment/bowl/heated", "no", "true or false"),
+                ("measurements/dough_temperature/unit", 5, "text"),
+                ("settings/temperature_c/unit", "F", "one of C"),
+                ("equipment", [], "object"), ("equipment", None, "object"),
+                ("equipment/tray", 5, "object"),
+            ):
+                with self.subTest(name=first, path=path, value=value):
+                    self.copy_again()
+
+                    def change(workflow):
+                        *way, last = path.split("/")
+                        for key in way:
+                            workflow = workflow[key]
+                        workflow[last] = value
+                    self.edit(first, change)
+                    self.assertFindings((f"{first}#/{path}", needle))
+
+    def test_a_faulty_definition_does_not_hide_a_difference_of_the_others(self):
+        third = self.read(OVERNIGHT)
+        third.update(id="third")
+        third["equipment"]["tray"]["title"]["de"] = "Blech"
+        self.write("workflows/third.json", third)
+        self.edit(MANIFEST, lambda m: m["workflows"].append("workflows/third.json"))
+        self.edit(DIRECT, lambda w: w["equipment"]["tray"].update(title="Tray"))
+        found = [(f["path"], f["message"]) for f in bundle.validate(self.root)
+                 if f["level"] == "error"]
+        self.assertEqual([path for path, _ in found], [
+            f"{DIRECT}#/equipment/tray/title", "workflows/third.json#/equipment/tray/title"])
+        self.assertIn(OVERNIGHT, found[1][1])
+
+    def test_titles_and_limits_of_a_measurement_may_differ(self):
+        self.edit(OVERNIGHT, lambda w: w["measurements"]["dough_temperature"].update(
+            title={"en": "Temperature of the preferment"}, maximum=40))
+        self.assertFindings()
+
+    def test_a_workflow_that_no_recipe_uses_is_a_warning(self):
+        self.edit(SLOW, lambda r: r.update(workflow="direct", step_overrides={}))
+        self.assertFindings((OVERNIGHT, "no baseline recipe uses this workflow"), level="warning")
+
+    def test_a_recipe_names_a_workflow_of_the_bundle(self):
+        at = f"{SLOW}#/workflow"
+        for value in ("gone", 1, None, [], {}):
+            with self.subTest(value=value):
+                self.edit(SLOW, lambda r: r.update(workflow=value))
+                self.assertFindings((at, "direct, overnight"))
+        self.edit(SLOW, lambda r: r.pop("workflow"))
+        self.assertFindings((at, "direct, overnight"))
+
+    def test_a_recipe_of_a_version_1_bundle_has_neither_key(self):
+        self.copy()
+        self.edit(RECIPE, lambda r: r.update(workflow="boil-and-bake", based_on="school"))
+        self.assertFindings((f"{RECIPE}#/based_on", "unknown key"),
+                            (f"{RECIPE}#/workflow", "unknown key"))
+
+    def test_overrides_are_checked_against_the_workflow_of_the_recipe(self):
+        change = {"ripen": {"duration_minutes": {"min": 1, "max": 2}}}
+        self.edit(QUICK, lambda r: r.update(step_overrides=change))
+        self.assertFindings((f"{QUICK}#/step_overrides/ripen", "no step or preparation 'ripen'"))
+        # A preparation is moved among the steps of its own workflow.
+        move = {"heat-oven": {"start_at": {"step": "ripen", "offset_minutes": 0}}}
+        self.edit(QUICK, lambda r: r.update(step_overrides=move))
+        self.edit(SLOW, lambda r: r.update(step_overrides=move))
+        self.assertFindings((f"{QUICK}#/step_overrides/heat-oven/start_at/step", "no step"))
+
+    def test_the_formula_kind_is_that_of_the_workflow_of_the_recipe(self):
+        self.edit(DIRECT, lambda w: w.update(formula="none"))
+        for name in (QUICK, SLOW):
+            self.edit(name, lambda r: r["ingredients"][0].update(role="meal"))
+        self.assertFindings((f"{SLOW}#/ingredients", "'flour'"))
+
+    def test_an_ingredient_that_is_not_in_the_pieces(self):
+        at = f"{QUICK}#/ingredients"
+        for value, expected in ((False, ()), (True, ()), ("no", ((f"{at}/2/in_pieces", "true"),)),
+                                (None, ((f"{at}/2/in_pieces", "true or false"),))):
+            self.edit(QUICK, lambda r: r["ingredients"][2].update(in_pieces=value))
+            self.assertFindings(*expected)
+        self.edit(QUICK, lambda r: r["ingredients"][2].pop("in_pieces"))
+        self.edit(QUICK, lambda r: r["ingredients"][0].update(in_pieces=False))
+        self.assertFindings((at, "in_pieces"))
+        self.edit(DIRECT, lambda w: w.update(formula="none"))
+        self.assertFindings()
+        self.copy()
+        self.edit(RECIPE, lambda r: r["ingredients"][2].update(in_pieces=False))
+        self.assertFindings((f"{RECIPE}#/ingredients/2/in_pieces", "unknown key"))
+
+    def test_an_unreadable_workflow_has_no_follow_up_errors(self):
+        self.write(OVERNIGHT, "{")
+        self.assertFindings((OVERNIGHT, "not valid JSON"))
+        self.copy_again()
+        self.edit(OVERNIGHT, lambda w: w.update(id="No"))
+        self.assertFindings((f"{OVERNIGHT}#/id", "must be an id"))
+
+    def copy_again(self):
+        shutil.rmtree(self.root)
+        self.copy("two-ways")
+
+    def test_a_reference_that_a_recipe_is_based_on_exists(self):
+        at = f"{SLOW}#/based_on"
+        for value in ("gone", 1, None, []):
+            with self.subTest(value=value):
+                self.edit(SLOW, lambda r: r.update(based_on=value))
+                self.assertFindings((at, "school"))
+        self.edit(MANIFEST, lambda m: m.pop("references"))
+        (self.root / SCHOOL).unlink()
+        self.assertFindings((at, "has none"))
+        self.edit(SLOW, lambda r: r.pop("based_on"))
+        self.assertFindings()
+
+    def test_a_long_list_of_ids_is_cut(self):
+        names = [f"references/{number}.json" for number in range(100)]
+        for number, name in enumerate(names):
+            self.write(name, {**self.read(SCHOOL), "id": f"{number}-{'x' * 50}"})
+        self.edit(MANIFEST, lambda m: m.update(references=[SCHOOL, *names]))
+        self.edit(SLOW, lambda r: r.update(based_on="gone"))
+        self.assertFindings((f"{SLOW}#/based_on", "school, 0-xx"))
+        self.assertLess(len(bundle.validate(self.root)[0]["message"]), 600)
+
+    def test_no_wrong_shape_ends_in_a_fault_of_the_program(self):
+        deep = "[" * 900 + "]" * 900
+        for name in (MANIFEST, OVERNIGHT, SLOW, SCHOOL):
+            original = (self.root / name).read_text("utf-8")
+            keys = json.loads(original)
+            inside = [(key, part) for key, value in keys.items() if isinstance(value, dict)
+                      for part in value]
+            for place in [(), *((key,) for key in keys), *inside]:
+                for wrong in (None, 5, "x", [], {}, [[]], {"x": []}):
+                    changed = value = json.loads(original)
+                    for key in place[:-1]:
+                        value = value[key]
+                    if place:
+                        value[place[-1]] = wrong
+                    else:
+                        changed = wrong
+                    self.write(name, changed)
+                    with self.subTest(name=name, place=place, wrong=wrong):
+                        json.dumps(bundle.validate(self.root))
+            self.write(name, original)
+        for name in (DIRECT, OVERNIGHT):
+            self.edit(name, lambda w: w["equipment"]["tray"].update(title="DEEP"))
+            self.write(name, (self.root / name).read_text("utf-8").replace('"DEEP"', deep))
+        self.assertFindings((f"{DIRECT}#/equipment/tray/title", "language map"),
+                            (f"{OVERNIGHT}#/equipment/tray/title", "language map"))
+
+
+class ReferenceTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.copy("two-ways")
+
+    def assertReference(self, change, *expected):
+        original = self.read(SCHOOL)
+        self.edit(SCHOOL, change)
+        self.assertFindings(*((f"{SCHOOL}#{pointer}", needle) for pointer, needle in expected))
+        self.write(SCHOOL, original)
+
+    def test_required_and_optional_keys(self):
+        for key in ("title", "publisher", "source", "read_on", "ingredients", "parameters",
+                    "not_stated", "schema_version", "id"):
+            with self.subTest(key=key):
+                self.assertReference(lambda r: r.pop(key), (f"/{key}", "required key is missing"))
+        self.assertReference(lambda r: [r.pop(key) for key in ("url", "notes")])
+
+    def test_it_cannot_be_planned(self):
+        self.assertReference(lambda r: r.update(steps=[], status="tested"),
+                             ("/status", "unknown key"), ("/steps", "unknown key"))
+
+    def test_texts(self):
+        self.assertReference(lambda r: r.update(title="Plain", not_stated=["Plain"], notes=["P"]))
+        self.assertReference(lambda r: r.update(
+            title={"de": "x"}, publisher={"en": "x"}, source=" ", not_stated=[1], notes=[""]),
+            ("/not_stated/0", "text"), ("/notes/0", "text"), ("/publisher", "text"),
+            ("/source", "text"), ("/title", "'en'"))
+
+    def test_lists(self):
+        self.assertReference(lambda r: r.update(parameters=[], not_stated=[], notes=[]))
+        self.assertReference(lambda r: r.update(ingredients=[], parameters={}, not_stated=""),
+                             ("/ingredients", "empty"), ("/not_stated", "list"),
+                             ("/parameters", "list"))
+
+    def test_url(self):
+        for url in ("https://example.org", "https://example.org:8443/a?b=c#d"):
+            self.assertReference(lambda r: r.update(url=url))
+        for url in ("http://example.org", "example.org", "https://", "https:///a", "", 1,
+                    "https://example.org/a b", "https://example.org@evil.example/"):
+            with self.subTest(url=url):
+                self.assertReference(lambda r: r.update(url=url), ("/url", "https://"))
+        for url in ("https://b\u00e4cker.example/x", "https://a@b.example/"):
+            with self.subTest(url=url):
+                self.assertReference(lambda r: r.update(url=url), ("/url", "a host of"))
+
+    def test_read_on_is_a_real_day(self):
+        self.assertReference(lambda r: r.update(read_on="2024-02-29"))
+        for day in ("2027-02-29", "2027-1-2", "20270102", "2027-W01-1", "2027-01-02T10:00",
+                    "02.01.2027", "", 20270102, None):
+            with self.subTest(day=day):
+                self.assertReference(lambda r: r.update(read_on=day), ("/read_on", "YYYY-MM-DD"))
+
+    def test_ingredients_and_parameters(self):
+        for bad, pointer, needle in (
+            ({"name": "Salt"}, "/as_published", "missing"),
+            ({"as_published": "20 g"}, "/name", "missing"),
+            ({"name": "Salt", "as_published": 20}, "/as_published", "text"),
+            ({"name": "Salt", "as_published": "20 g", "amount": 20}, "", "amount and unit"),
+            ({"name": "Salt", "as_published": "20 g", "unit": "g"}, "", "amount and unit"),
+            ({"name": "Salt", "as_published": "20 g", "amount": "20", "unit": "g"},
+             "/amount", "number"),
+            ({"name": "Salt", "as_published": "-20 g", "amount": -20, "unit": "g"},
+             "/amount", "at least 0"),
+            ({"name": "Salt", "as_published": "20", "amount": 20, "unit": ""}, "/unit", "text"),
+            ({"name": "Salt", "as_published": "20 g", "mass_g": 20}, "/mass_g", "unknown key"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertReference(lambda r: r.update(ingredients=[bad]),
+                                     (f"/ingredients/0{pointer}", needle))
+        self.assertReference(
+            lambda r: r.update(parameters=[{"name": "x", "amount": 1}]),
+            ("/parameters/0/amount", "unknown key"), ("/parameters/0/as_published", "missing"))
+
+    def test_the_list_of_references(self):
+        at = "bundle.json#/references"
+        self.edit(MANIFEST, lambda m: m.update(references=[SCHOOL, SCHOOL]))
+        self.assertFindings((f"{at}/1", "this reference is listed twice"))
+        self.edit(MANIFEST, lambda m: m.update(references=[SCHOOL, "knowledge/basics.md"]))
+        self.assertFindings((f"{at}/1", ".json"))
+        self.edit(MANIFEST, lambda m: m.update(references=5))
+        self.assertEqual([(f["level"], f["path"]) for f in bundle.validate(self.root)],
+                         [("error", at), ("warning", SCHOOL)])
+
+    def test_two_references_with_one_id(self):
+        self.write("references/copy.json", self.read(SCHOOL))
+        self.edit(MANIFEST, lambda m: m["references"].append("references/copy.json"))
+        self.assertFindings(("references/copy.json#/id", "'school' is used twice"))
+
+    def test_an_unreadable_reference_has_no_follow_up_errors(self):
+        self.write(SCHOOL, "{")
+        self.assertFindings((SCHOOL, "not valid JSON"))
+
+
+class CheckRecipeOfVersion2Test(Base):
+    def check(self, recipe, workflow="overnight", **kwargs):
+        loaded = bundle.load(FIXTURES / "two-ways")
+        found = bundle.check_recipe(recipe, loaded.workflows[workflow], loaded.recipe_schema,
+                                    **{"digest_required": True, "version": 2, **kwargs})
+        return [f["path"] for f in found]
+
+    def setUp(self):
+        super().setUp()
+        loaded = bundle.load(FIXTURES / "two-ways")
+        self.recipe = {**loaded.recipes[1], "bundle": {
+            "id": "two-ways", "version": "0.1.0", "digest": loaded.digest}}
+
+    def test_one_recipe_against_its_workflow(self):
+        self.assertEqual(self.check(self.recipe), [])
+        self.assertEqual(self.check({**self.recipe, "step_overrides": {}}, "direct"),
+                         ["recipe#/workflow"])
+
+    def test_an_older_recipe_of_a_workspace_names_no_workflow(self):
+        del self.recipe["workflow"]
+        self.assertEqual(self.check(self.recipe), [])
+        del self.recipe["bundle"]["digest"]
+        self.assertEqual(self.check(self.recipe, digest_required=False), ["recipe#/workflow"])
+
+    def test_a_reference_is_looked_up_where_the_caller_gives_them(self):
+        self.assertEqual(self.check({**self.recipe, "based_on": "gone"}), [])
+        self.assertEqual(self.check({**self.recipe, "based_on": 1}), ["recipe#/based_on"])
+        self.assertEqual(self.check(self.recipe, references=["school"]), [])
+        for references in (["other"], []):
+            self.assertEqual(self.check(self.recipe, references=references),
+                             ["recipe#/based_on"])
+
+    def test_version_1_knows_neither_key(self):
+        self.assertEqual(self.check(self.recipe, version=1),
+                         ["recipe#/based_on", "recipe#/workflow"])
 
 
 class AllFaultsTest(Base):

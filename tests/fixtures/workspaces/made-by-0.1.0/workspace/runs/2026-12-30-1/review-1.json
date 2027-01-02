@@ -1,0 +1,92 @@
+{
+  "bake_loss": {
+    "percent": null,
+    "reason": "not given: input_g, cooled_g, input_cohort, cooled_cohort"
+  },
+  "comparison": {
+    "deviations": [],
+    "not_done": [],
+    "preparations": [
+      {
+        "actual": {
+          "minutes": null,
+          "precision": "unknown",
+          "reason": "start time is unknown"
+        },
+        "planned_minutes": 15,
+        "preparation_id": "heat-oven",
+        "status": "open"
+      }
+    ],
+    "skipped": [],
+    "steps": [
+      {
+        "actual": {
+          "minutes": 10.0,
+          "precision": "exact",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 5,
+          "max": 10,
+          "min": 5
+        },
+        "status": "completed",
+        "step_id": "mix"
+      },
+      {
+        "actual": {
+          "minutes": 40.0,
+          "precision": "exact",
+          "reason": null
+        },
+        "duration": "within",
+        "planned_minutes": {
+          "earliest": 40,
+          "max": 50,
+          "min": 40
+        },
+        "status": "completed",
+        "step_id": "rest"
+      },
+      {
+        "actual": {
+          "minutes": 15.0,
+          "precision": "exact",
+          "reason": null
+        },
+        "duration": "longer",
+        "planned_minutes": {
+          "earliest": 8,
+          "max": 12,
+          "min": 8
+        },
+        "status": "completed",
+        "step_id": "bake"
+      }
+    ],
+    "total": {
+      "minutes": 65.0,
+      "precision": "exact",
+      "reason": null
+    }
+  },
+  "number": 1,
+  "run_id": "2026-12-30-1",
+  "said": {
+    "cooling_minutes": 40,
+    "evaluation": {
+      "crumb": 3
+    },
+    "hypotheses": [],
+    "masses": null,
+    "next_experiment": null,
+    "observations": [
+      "a little dry"
+    ],
+    "target": "a soft crumb"
+  },
+  "saved_at": "2026-12-30T11:05:00+01:00",
+  "schema_version": 1
+}

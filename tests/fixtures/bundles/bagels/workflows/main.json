@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "id": "boil-then-bake",
+  "title": {
+    "en": "Boil, then bake",
+    "de": "Erst kochen, dann backen"
+  },
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {
+      "title": {
+        "en": "Mix",
+        "de": "Mischen"
+      }
+    },
+    "shape": {
+      "title": {
+        "en": "Shape",
+        "de": "Formen"
+      }
+    },
+    "prove": {
+      "title": {
+        "en": "Prove",
+        "de": "Gehen lassen"
+      }
+    },
+    "boil": {
+      "title": {
+        "en": "Boil",
+        "de": "Kochen"
+      }
+    },
+    "bake": {
+      "title": {
+        "en": "Bake",
+        "de": "Backen"
+      }
+    },
+    "cool": {
+      "title": {
+        "en": "Cool",
+        "de": "Abkühlen"
+      }
+    }
+  },
+  "measurements": {
+    "water_temperature": {
+      "title": {
+        "en": "Water temperature",
+        "de": "Wassertemperatur"
+      },
+      "unit": "C",
+      "minimum": 0,
+      "maximum": 110
+    }
+  },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    }
+  },
+  "equipment": {
+    "bowl": {
+      "title": {
+        "en": "Bowl",
+        "de": "Schüssel"
+      },
+      "heated": false
+    },
+    "pot": {
+      "title": {
+        "en": "Wide pot",
+        "de": "Weiter Topf"
+      }
+    },
+    "skimmer": {
+      "title": {
+        "en": "Skimmer",
+        "de": "Schaumlöffel"
+      }
+    },
+    "oven": {
+      "title": {
+        "en": "Oven",
+        "de": "Backofen"
+      }
+    },
+    "tray": {
+      "title": {
+        "en": "Baking tray",
+        "de": "Backblech"
+      }
+    },
+    "rack": {
+      "title": {
+        "en": "Cooling rack",
+        "de": "Abkühlgitter"
+      },
+      "heated": false
+    }
+  },
+  "emergency": [
+    {
+      "en": "Somebody is burnt or scalded: cool it at once under cool running water for 20 minutes. Take off clothing and jewellery near it, unless it sticks to the skin. If it is large, deep, or on the face, genitals or bottom, call 112 or your local emergency number.",
+      "de": "Jemand hat sich verbrannt oder verbrüht: sofort 20 Minuten unter kühlem fließendem Wasser kühlen. Nimm Kleidung und Schmuck in der Nähe ab, außer was an der Haut klebt. Ist es groß, tief oder im Gesicht, an den Genitalien oder am Po, ruf 112 oder deinen örtlichen Notruf an."
+    },
+    {
+      "en": "Nobody can stay at the stove: switch off the hob and the oven.",
+      "de": "Niemand kann am Herd bleiben: Schalte Herdplatte und Backofen aus."
+    }
+  ],
+  "phases": [
+    {
+      "id": "dough",
+      "title": {
+        "en": "Dough",
+        "de": "Teig"
+      }
+    },
+    {
+      "id": "boiling",
+      "title": {
+        "en": "Boiling",
+        "de": "Kochen"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "en": "Baking",
+        "de": "Backen"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "mix",
+      "phase": "dough",
+      "operation": "mix",
+      "title": {
+        "en": "Mix the dough",
+        "de": "Teig mischen"
+      },
+      "instruction": {
+        "en": "Knead everything to a firm dough.",
+        "de": "Alles zu einem festen Teig kneten."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      },
+      "equipment": [
+        "bowl"
+      ]
+    },
+    {
+      "id": "shape",
+      "phase": "dough",
+      "operation": "shape",
+      "title": {
+        "en": "Shape rings",
+        "de": "Ringe formen"
+      },
+      "instruction": {
+        "en": "Divide the dough and shape rings.",
+        "de": "Den Teig teilen und Ringe formen."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      }
+    },
+    {
+      "id": "prove",
+      "phase": "dough",
+      "operation": "prove",
+      "title": {
+        "en": "Let the rings prove",
+        "de": "Ringe gehen lassen"
+      },
+      "instruction": {
+        "en": "Cover the rings and leave them.",
+        "de": "Die Ringe abdecken und stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 30,
+        "max": 60,
+        "earliest": 25
+      },
+      "readiness": [
+        {
+          "en": "They look a little puffy.",
+          "de": "Sie sehen etwas aufgegangen aus."
+        }
+      ],
+      "check_in": {
+        "en": "How do the rings look?",
+        "de": "Wie sehen die Ringe aus?"
+      }
+    },
+    {
+      "id": "boil",
+      "phase": "boiling",
+      "operation": "boil",
+      "title": {
+        "en": "Boil the rings",
+        "de": "Ringe kochen"
+      },
+      "instruction": {
+        "en": "Boiling water and its steam scald. Keep your face and arms out of the steam. Lower a few rings at a time with the skimmer, do not drop them. Turn them once, lift them out and let them drain.",
+        "de": "Kochendes Wasser und sein Dampf verbrühen. Halte Gesicht und Arme aus dem Dampf. Lass immer nur wenige Ringe mit dem Schaumlöffel hineingleiten, wirf sie nicht. Wende sie einmal, heb sie heraus und lass sie abtropfen."
+      },
+      "duration_minutes": {
+        "min": 5,
+        "max": 10
+      },
+      "equipment": [
+        "pot",
+        "skimmer"
+      ],
+      "settings": {
+        "temperature_c": 100
+      },
+      "measurements": [
+        "water_temperature"
+      ]
+    },
+    {
+      "id": "bake",
+      "phase": "baking",
+      "operation": "bake",
+      "title": {
+        "en": "Bake the rings",
+        "de": "Ringe backen"
+      },
+      "instruction": {
+        "en": "Switch off the hob. Bake the rings until they are golden.",
+        "de": "Schalte die Herdplatte aus. Backe die Ringe goldgelb."
+      },
+      "duration_minutes": {
+        "min": 18,
+        "max": 22
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220
+      }
+    },
+    {
+      "id": "cool",
+      "phase": "baking",
+      "operation": "cool",
+      "title": {
+        "en": "Let them cool",
+        "de": "Abkühlen lassen"
+      },
+      "instruction": {
+        "en": "Switch off the oven. Leave them on the rack. Empty the pot only when the water has cooled.",
+        "de": "Schalte den Backofen aus. Lass sie auf dem Gitter liegen. Leere den Topf erst, wenn das Wasser abgekühlt ist."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 20,
+        "max": 30
+      },
+      "equipment": [
+        "rack"
+      ]
+    }
+  ],
+  "preparations": [
+    {
+      "id": "heat-water",
+      "title": {
+        "en": "Heat the water",
+        "de": "Wasser erhitzen"
+      },
+      "instruction": {
+        "en": "Use a back hob and turn the handles away from the edge. Keep children away.",
+        "de": "Nimm eine hintere Herdplatte und dreh die Griffe vom Rand weg. Halte Kinder fern."
+      },
+      "duration_minutes": 15,
+      "start_at": {
+        "step": "prove",
+        "offset_minutes": 10
+      },
+      "before_step": "boil",
+      "equipment": [
+        "pot"
+      ],
+      "settings": {
+        "temperature_c": 100
+      }
+    },
+    {
+      "id": "heat-oven",
+      "title": {
+        "en": "Heat the oven",
+        "de": "Backofen vorheizen"
+      },
+      "duration_minutes": 30,
+      "start_at": {
+        "step": "shape",
+        "offset_minutes": 0
+      },
+      "before_step": "bake",
+      "equipment": [
+        "oven"
+      ],
+      "settings": {
+        "temperature_c": 220
+      }
+    }
+  ]
+}

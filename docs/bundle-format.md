@@ -1,7 +1,12 @@
-# Writing a Doughjo bundle, `schema_version` 1
+# Writing a Doughjo bundle
 
 A bundle is a directory that teaches Doughjo one product. It holds JSON files and Markdown text,
 no code. You can write one in any Git repository, as the whole repository or a folder in it.
+
+There are two versions of `bundle.json`. In version 1 a bundle has one workflow. In version 2 it has
+a list of them, and can hold published references. An ingredient can be left out of the total. Write
+version 1 if you need none of these: both are read, and Doughjo 0.1.0 reads only version 1. See
+[Several workflows](#several-workflows).
 
 Check it with:
 
@@ -44,7 +49,8 @@ harmless. Test what you publish, and say in the text what is untested.
 - An image (`.svg`, `.png`, `.jpg`) counts as named when a Markdown file of the bundle links to
   it by relative path: `![alt](../images/crumb.png)`, a `[label]: path` definition, or
   `<img src="path">`.
-- In `bundle.json`, the workflow, a recipe and the questions file, an unknown key is an error.
+- In `bundle.json`, a workflow, a recipe, a reference and the questions file, an unknown key is an
+  error.
 
 ## Words used below
 
@@ -67,15 +73,17 @@ or a piece of equipment.
 |---|---|---|---|
 | `id` | id | yes | identifies the bundle; recipes, plans and runs refer to it |
 | `version` | semantic version (`1.2.3`, at most 64 characters) | yes | identifies a release; raise it when anything changes |
-| `schema_version` | the number `1` | yes | the version of this format |
+| `schema_version` | the number `1` or `2` | yes | the version of `bundle.json`; every other file stays at `1` |
 | `name` | language map | yes | what people see |
 | `recipe_schema` | path to `.json` | yes | checks the `formula` object of every recipe |
-| `workflow` | path to `.json` | yes | the steps of a run |
+| `workflow` | path to `.json` | in version 1 only | the steps of a run |
+| `workflows` | list of paths to `.json`, at least one, none twice | in version 2 only | the workflows; each recipe names its own |
 | `baseline_recipes` | list of paths to `.json`, at least one, none twice | yes | the recipes people start from |
 | `knowledge` | list of paths to `.md` or `.txt`, may be empty | yes | what the coach reads to explain things |
 | `evaluation_schema` | path to `.json` | yes | checks the `evaluation` object of a review |
 | `coach_instructions` | path to `.md` or `.txt` | yes | how the coach guides this product |
 | `profile_questions` | path to `.json` | no | what to ask a person about themselves and their kitchen |
+| `references` | list of paths to `.json`, none twice | no, and in version 2 only | formulas that others published; see [References](#references) |
 
 Instructions and knowledge are teaching material. They cannot relax the rules on approval, saved
 records, safety or evidence.
@@ -186,12 +194,17 @@ name may not be in both `equipment` and `optional_equipment` of one step or prep
 with offset `0`. Planning also checks that the preparation can finish when the steps in between end
 at their `earliest` times, so choose a start early enough for that.
 
+If a preparation is dangerous, such as heating fat, somebody has to stay with it. It may run during a
+`passive` step, which says that there is nothing to do, only if the `instruction` of that step says to
+stay with it from then on. Nothing checks this.
+
 ## Recipes
 
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
 Two recipes may not share both `id` and `revision`. An `id` may not start with `my-`: such ids are
 for the recipes people make themselves, so that a release of yours never collides with their work.
-Only those have the key `derived_from`. The key `formula_titles` is optional.
+Only those have the key `derived_from`. The key `formula_titles` is optional. `workflow` and
+`based_on` exist only in a bundle of version 2.
 
 A workspace keeps every recipe revision it has copied and never overwrites one. It knows your
 recipe by bundle id, recipe id and `revision`, and compares it without the bundle `version`. So a
@@ -216,9 +229,18 @@ older one cannot select your release.
 | `formula_titles` | object: key of `formula` → `{"title": text or map, "unit"?: text}` (optional) | shows these values to people; see below |
 | `step_overrides` | object: step or preparation id → `{"instruction"?, "duration_minutes"?, "settings"?}` | changes these parts of that step or preparation for this recipe (see Planning); `instruction` is a text or map; `duration_minutes` is a duration for a step and a number greater than 0 for a preparation |
 | `sources` | list of texts | where the recipe and its claims come from |
+| `workflow` | id of a workflow of the bundle | the workflow this recipe follows, and its `step_overrides` are checked against; required in version 2, unknown in version 1 |
+| `based_on` | id of a reference of the bundle (optional) | the published formula this recipe was made from; unknown in version 1 |
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
 (name), `mass_g` (number of at least 0, in grams) and `optional` (`true` or `false`).
+
+In a bundle of version 2 it can also have `in_pieces` (`true` or `false`, default `true`). Set it to
+`false` for what does not become part of the pieces as they are weighed: fat for frying, flour for the
+board, a filling put in after baking. It is listed as an extra, and counts neither in the total nor in the
+percentages nor in the comparison with `pieces`. The command `calc scale` leaves its mass as it is, lists it
+in `not_scaled` and says in `note` that somebody has to decide how much is needed: fat follows from the
+pan, not from the pieces. With `bakers_percent` at least one flour has to count.
 
 `formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
 ingredient masses are read, the recipe's object holds further values that you define.
@@ -241,11 +263,76 @@ its value a number, a text, `true` or `false`, or an object of just the numbers 
 text is shown as it is, in every language. Adding or changing titles changes what the recipe says,
 so it needs a new `revision` once people have the recipe.
 
+## Several workflows
+
+In version 2 each recipe names its workflow. There is no default, even if the list has only one.
+The ids of the workflows are unique in the bundle. A workflow that no baseline recipe uses is a
+warning. All recipes share one `recipe_schema` and one `evaluation_schema`.
+
+**Override or new workflow?** Use `step_overrides` while the steps and their order stay the same:
+another temperature, time or setting, or other words for a step. Write a new workflow when a step is
+added, left out or moved, or when one needs other equipment, signs or measurements. An override
+cannot change those. More water or a hotter oven is an override. A preferment is a new workflow.
+
+**A name means one thing in the whole bundle**, since a person's profile knows a piece of equipment
+only by its name. So these are errors:
+
+- A piece of equipment has another `title` or `heated` in another workflow. Leaving `heated` out is
+  the same as `true`. A language that one title lacks is a difference too.
+- A piece of equipment is declared in one workflow, and used but not declared in another.
+- A measurement or a setting has another `unit` in another workflow. A setting with a `unit` in one
+  workflow and none in another passes.
+
+**Keep the `id` of a workflow** when you correct it, so that the correction reaches the recipes people
+have. Give another process another `id`, in version 1 too: then people are told.
+
+Steps, phases and operations belong to their workflow. Two workflows can both have a step `rest`,
+with different times.
+
+**From version 1 to 2:**
+
+1. In `bundle.json`, set `schema_version` to `2`, put the path from `workflow` into a list
+   `workflows`, and raise `version`.
+2. Keep the `id` of the workflow you had. A recipe that people already have names no workflow, and
+   finds its own by that id.
+3. Add `workflow` to every recipe. This changes what the recipe says, so give it a new `revision`,
+   with the old one as `parent_revision`. Set the new version in its `bundle`.
+
+Doughjo 0.1.0 refuses a bundle of version 2 as an unsupported version. People need a newer Doughjo
+first, so say so where you publish the bundle.
+
+## References
+
+A reference records what a book, a school or a website published, as it stands there. It has no
+steps, so nobody can plan with it. A recipe made from it names it in `based_on`, and says in
+`changes` and `sources` what it adds or changes. It is still a `hypothesis`: that a formula was
+published does not show that your recipe works.
+
+| Key | Type | Required | What it holds |
+|---|---|---|---|
+| `schema_version` | `1` | yes | format version |
+| `id` | id, unique among references | yes | `based_on` refers to it |
+| `title` | text or map | yes | what people see |
+| `publisher` | text | yes | who published it |
+| `source` | text | yes | the name of the book, page or sheet |
+| `url` | address that starts with `https://`, with only `a-z`, `A-Z`, `0-9`, `.` and `-` in the host | no | where it can be read |
+| `read_on` | day, `YYYY-MM-DD` | yes | when you read it |
+| `ingredients` | list, at least one | yes | each has `name` (text or map) and `as_published` (text), and can have `amount` (number of at least 0) together with `unit` (text) |
+| `parameters` | list, may be empty | yes | other published values, each with `name` (text or map) and `as_published` (text) |
+| `not_stated` | list of texts or maps, may be empty | yes | what the source leaves open |
+| `notes` | list of texts or maps | no | anything else worth knowing |
+
+Write only what you read in the source. Do not fill a gap: name it in `not_stated`, and put your own
+value into the recipe. The second example below has a reference.
+
 ## Planning
 
-A plan is one recipe revision resolved against your workflow and what a person has. It follows the
+A plan is one recipe revision resolved against its workflow and what a person has. It follows the
 release of your bundle that the person has selected, so a corrected workflow reaches the recipes
-they already have. What a plan does with your files:
+they already have. In version 2 it is the workflow the recipe names. If the selected release has no
+such workflow, no plan is made; another workflow is never taken instead.
+
+What a plan does with your files:
 
 **Overrides** are applied to the workflow, the recipe's first and then any the person asks for
 when the plan is made. `settings` are merged key by key: `{"temperature_c": 200}` changes the
@@ -320,7 +407,8 @@ compares very long lists comes near.
 
 ## A minimal bundle
 
-Seven files. Copy them, then change them. A test of Doughjo checks that they validate.
+Seven files, `schema_version` 1. Copy them, then change them. A test of Doughjo checks that they
+validate.
 
 <!-- file: bundle.json -->
 ```json
@@ -435,4 +523,127 @@ Ask one question at a time. Warn that the pan and the steam are hot.
 <!-- file: knowledge/heat.md -->
 ```markdown
 A pan that is too cool dries the bread before it browns. This is a rule of thumb.
+```
+
+## A second workflow
+
+The bundle above, moved to version 2, with a dough that rests in the fridge overnight. That adds a
+step, so it is a new workflow. A test of Doughjo checks this one too.
+
+Change these keys of `bundle.json`, and remove `workflow`:
+
+<!-- second bundle, keys of: bundle.json -->
+```json
+{
+  "version": "0.2.0",
+  "schema_version": 2,
+  "workflows": ["workflows/pan.json", "workflows/overnight.json"],
+  "baseline_recipes": ["recipes/baseline.json", "recipes/overnight.json"],
+  "references": ["references/school.json"]
+}
+```
+
+Change these keys of the recipe there is:
+
+<!-- second bundle, keys of: recipes/baseline.json -->
+```json
+{
+  "revision": 2,
+  "parent_revision": 1,
+  "bundle": {"id": "flatbread", "version": "0.2.0"},
+  "workflow": "pan",
+  "changes": [{"en": "Names its workflow. Nothing else is different."}]
+}
+```
+
+Add three files:
+
+<!-- second bundle, file: workflows/overnight.json -->
+```json
+{
+  "schema_version": 1,
+  "id": "overnight",
+  "title": {"en": "Flatbread with a night in the fridge"},
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {"title": {"en": "Mix"}},
+    "rest": {"title": {"en": "Rest"}},
+    "cook": {"title": {"en": "Cook"}}
+  },
+  "measurements": {
+    "cook_seconds": {"title": {"en": "Cooking time per side"}, "unit": "s", "minimum": 0}
+  },
+  "phases": [
+    {"id": "dough", "title": {"en": "Dough"}},
+    {"id": "cooking", "title": {"en": "Cooking"}}
+  ],
+  "steps": [
+    {"id": "mix", "phase": "dough", "operation": "mix", "title": {"en": "Mix"},
+     "instruction": {"en": "Mix everything until no dry flour is left."},
+     "duration_minutes": {"min": 5, "max": 10}, "equipment": ["bowl"]},
+    {"id": "chill", "phase": "dough", "operation": "rest", "title": {"en": "Chill"},
+     "instruction": {"en": "Cover the dough and put it into the fridge overnight."},
+     "passive": true, "duration_minutes": {"min": 600, "max": 900},
+     "equipment": ["bowl", "fridge"]},
+    {"id": "rest", "phase": "dough", "operation": "rest", "title": {"en": "Warm up"},
+     "instruction": {"en": "Leave the covered dough in the kitchen."}, "passive": true,
+     "duration_minutes": {"min": 45, "max": 60}},
+    {"id": "cook", "phase": "cooking", "operation": "cook", "title": {"en": "Cook"},
+     "instruction": {"en": "Roll thin and cook on both sides in the hot pan."},
+     "equipment": ["pan"], "settings": {"temperature_c": 220},
+     "measurements": ["cook_seconds"]}
+  ],
+  "preparations": [
+    {"id": "heat-pan", "title": {"en": "Heat the pan"}, "duration_minutes": 5,
+     "start_at": {"step": "rest", "offset_minutes": 40}, "before_step": "cook",
+     "equipment": ["pan"], "settings": {"temperature_c": 220}}
+  ]
+}
+```
+
+<!-- second bundle, file: recipes/overnight.json -->
+```json
+{
+  "schema_version": 1,
+  "id": "overnight",
+  "revision": 1,
+  "parent_revision": null,
+  "bundle": {"id": "flatbread", "version": "0.2.0"},
+  "workflow": "overnight",
+  "based_on": "school",
+  "title": {"en": "Overnight flatbread"},
+  "goal": {"en": "More flavour, still foldable."},
+  "status": "hypothesis",
+  "hypothesis": {"en": "A night in the fridge adds flavour."},
+  "changes": [{"en": "Half the published amounts. The heat of the pan is our own assumption."}],
+  "ingredients": [
+    {"id": "flour", "name": {"en": "Wheat flour"}, "role": "flour", "mass_g": 250, "optional": false},
+    {"id": "water", "name": {"en": "Water"}, "role": "water", "mass_g": 150, "optional": false},
+    {"id": "salt", "name": {"en": "Salt"}, "role": "salt", "mass_g": 5, "optional": false}
+  ],
+  "pieces": {"count": 5, "target_mass_g": 80},
+  "formula": {"thickness_mm": 2},
+  "step_overrides": {},
+  "sources": ["Untested example from the Doughjo authoring guide."]
+}
+```
+
+<!-- second bundle, file: references/school.json -->
+```json
+{
+  "schema_version": 1,
+  "id": "school",
+  "title": {"en": "Flatbread, rested overnight"},
+  "publisher": "Example School (made up)",
+  "source": "Worksheet 1",
+  "url": "https://example.org/worksheet-1",
+  "read_on": "2027-01-02",
+  "ingredients": [
+    {"name": {"en": "Wheat flour"}, "as_published": "500 g", "amount": 500, "unit": "g"},
+    {"name": {"en": "Water"}, "as_published": "300 ml", "amount": 300, "unit": "ml"},
+    {"name": {"en": "Salt"}, "as_published": "2 tsp"}
+  ],
+  "parameters": [{"name": {"en": "Rest"}, "as_published": "overnight, in the fridge"}],
+  "not_stated": [{"en": "How hot the pan is, and how long each side cooks"}]
+}
 ```

@@ -281,6 +281,6 @@ class PersonalRecipeTest(Base):
         recipe = copy.deepcopy(loaded.recipes[0])
         recipe["bundle"]["digest"] = loaded.digest
         recipe["formula_titles"]["nothing"] = {"title": {"en": "x"}}
-        found = bundle.check_recipe(recipe, loaded.workflow, loaded.recipe_schema,
+        found = bundle.check_recipe(recipe, loaded.only_workflow, loaded.recipe_schema,
                                     digest_required=True)
         self.assertEqual([f["path"] for f in found], ["recipe#/formula_titles/nothing"])

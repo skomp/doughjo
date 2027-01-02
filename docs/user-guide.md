@@ -22,6 +22,7 @@ or when you made a mistake.
 | "My rolls from the last bake came out too soft" | judges a finished bake and picks one change for next time | `/doughjo:review` |
 | "What was different between my last two bakes?" | lists or compares your bakes | `/doughjo:history` |
 | "Why does dough need rest?" | explains something; changes nothing | `/doughjo:learn` |
+| "Show me my recipe", "Zeig mir mein Rezept" | opens the recipe as a page with its steps and pictures | `/doughjo:show` |
 | "Can I print the plan of the bake?" | writes records, or the kitchen sheet of a plan, to a new folder | `/doughjo:export` |
 
 The sentences are examples, and other words are fine. This is meant for English and German; other
@@ -31,7 +32,7 @@ sentence. The command always works. You can write more behind it, such as
 
 When one part is done, the coach names the next one and goes on with it if you agree. What needs your
 clear yes is still asked each time: making the folder, trusting a source, a plan, the start of a bake,
-giving one up, an export, adding or removing a catalogue.
+giving one up, an export, a page to pass on, adding or removing a catalogue.
 
 ## If there is no bundle for your wish
 
@@ -104,7 +105,7 @@ measurement, heat, a preparation, a correction, a pause. None of them can change
 you agreed to something, or end a bake.
 
 Claude Code still asks when you agree to a change of the plan, when a bake starts or ends, when you
-agree to a plan or a source, and for an export. Leave those questions in place.
+agree to a plan or a source, for an export, and for the page of a recipe. Leave those questions in place.
 
 **Tried so far,** in test conversations that were given such rules on the command line, not in this
 file:
@@ -131,9 +132,9 @@ plan. In both cases you can go back to the older version, or begin anew with a p
 ## Published recipes as the starting point
 
 A recipe can go back to one that a school, a book or a website has published. The coach then tells you
-who published it, what it says, what it leaves open, and what the bundle has changed or added. **You
-bake the adaptation, not the original.** That the original was published does not show that the
-adaptation works: until somebody has baked it, it counts as untested.
+who published it, what it says, what it leaves open, and what the bundle does differently or adds. **You
+bake a recipe of its own, not the original.** That the original was published does not show that this
+recipe works: until somebody has baked it, it counts as untested.
 
 ## Your own recipes
 
@@ -141,6 +142,22 @@ Say what you want to change when you plan the next bake. For other times or temp
 the starting recipe stays as it is and only the plan differs. For other ingredients or amounts, or for a
 change you want to keep, the coach makes a recipe of your own. Its id starts with `my-`. A changed
 recipe is a new revision, and the old one stays.
+
+## Your recipe as a page
+
+"Show me my recipe" makes one page of it: ingredients, equipment, every step with times and signs, the
+safety texts, the sources, and pictures if the bundle has some. It says at the top whether the recipe is
+untested. Your own bakes follow, with their ratings and photos, apart from the pictures of the bundle. The
+page opens in your browser, if the computer has a screen. Otherwise the coach tells you where the file is. It
+needs no network, and you can print it. It is a copy, made anew each time you ask.
+
+It shows the recipe and not your plan. For the bake itself, take the kitchen sheet.
+
+**To pass it on,** say so: "I want to give my recipe to a friend". The coach makes a separate file without
+your bakes, photos, ratings, notes and profile, after saying what is in it. In a recipe of your own, what
+you wrote in it stays. Photos and ratings come along only if you ask for them. The place and other hidden
+data are taken out of the photos, and a photo where that is not possible is left out. Look yourself at what is to be seen in them. Doughjo sends the file nowhere:
+you do that yourself.
 
 ## Catalogues
 
@@ -174,6 +191,15 @@ a bundle come in your language if the bundle has it, otherwise the coach transla
 - **Without Doughjo:** all records are JSON files. In `.doughjo/runs/<date>-<number>`, `plan.json`
   is the plan and `events.jsonl` what happened, one line each. Do not change these files by hand.
 
+## Updating Doughjo
+
+```sh
+claude plugin marketplace update doughjo
+claude plugin update doughjo@doughjo
+```
+
+Then start Claude Code again. Your records in `.doughjo` stay as they are.
+
 ## Removing Doughjo
 
 ```sh
@@ -197,7 +223,7 @@ folder of the plugin in your baking folder. Its exit status says what kind of fa
 | 4 | another bake is not over, a name is taken, or something was changed in another window | finish or give up the other bake; use one window only |
 | 5 | not approved, or not possible now | plan the bake again (`/doughjo:plan`), or tell the coach which step you are at |
 | 6 | a repository could not be fetched | is there a network? Can `git ls-remote` read the address in your terminal? What is installed works without a network |
-| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. If the message says that a newer Doughjo is needed, update the plugin. Otherwise put back the named file from your backup |
+| 7 | a file is damaged, from a newer version, or Python is too old | `python3 --version` must say 3.11 or newer. If the message says that a newer Doughjo is needed, update the plugin ([how](#updating-doughjo)). Otherwise put back the named file from your backup |
 | 8 | you have not agreed to the source yet | ask the coach to install the bundle (`/doughjo:bundle`): it shows the source and asks |
 | 1 | a fault in Doughjo | please report it, without personal data |
 

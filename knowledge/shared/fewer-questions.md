@@ -38,5 +38,5 @@ Say with it:
 - **What it allows:** reading Doughjo's records and texts, and writing down what they report during a
   bake.
 - **What still asks:** starting and ending a bake, agreeing to a plan, to a change of it or to a source,
-  and exports. That is meant to be so.
+  exports, and the page of a recipe. That is meant to be so.
 - It holds in this folder only, and taking the lines out ends it.

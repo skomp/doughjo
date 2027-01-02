@@ -20,13 +20,16 @@ Where the two differ, the differences are listed in **Divergences from the brief
 | From manifest version 2 on, a bundle lists its workflows and every recipe names one; there is no default | A guess could plan a bake with the wrong process. Version 1 stays as it was, so no bundle has to change |
 | A published formula is a file of its own (`references`) that cannot be planned; a recipe names it in `based_on` | What a source states, what it leaves open and what the bundle added stay apart. As knowledge text only, nothing could check the link |
 | Changing the workflow of a recipe is a warning, not an error | It is allowed, but it is another process and no single change that explains a result |
+| The page of a recipe has a command (`page`) and a skill (`show`) of its own, and is kept in `.doughjo/pages` | `export` writes records to a new folder after a yes. A page is asked for to be looked at, and is a copy that the next one replaces |
+| `show` lists no rule for `page` in `allowed-tools`, so Claude Code asks each time | A rule such as `Bash(doughjo page *)` would cover `--share`, `--with-bakes` and `--to` too, and with them personal data could be written to any place unasked |
+| Metadata is taken out of every photo on a page to pass on, or the photo is left out | A photo can hold the place of somebody's home |
 | MIT licence | The maintainer wanted a permissive one; the belay repositories use it too |
 
 ## Layers
 
 1. **Host adapter**: `.claude-plugin/`, `skills/`, `bin/doughjo`. Dialogue only.
    The skills are `start`, `setup`, `catalog`, `bundle`, `plan`, `bake`, `resume`, `status`, `review`,
-   `history`, `learn` and `export`.
+   `history`, `learn`, `show` and `export`.
 2. **Core**: `core/doughjo/`. Calculations, legality, revisions, persistence, catalogues.
    No product vocabulary: an operation or measurement name is an identifier from a bundle.
 3. **Bundle**: declarative files in another repository, copied into the workspace on install.
@@ -44,7 +47,8 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 | `paths.py` | identifier and contained-path checks |
 | `timeutil.py` | aware timestamps, elapsed time with precision |
 | `calc.py` | baking calculations |
-| `bundle.py` | load and validate a bundle directory, including its workflows and references |
+| `bundle.py` | load and validate a bundle directory, including its workflows, references and pictures |
+| `picture.py` | what kind of picture a file is, whether it is whole, and a photo without metadata |
 | `gitsource.py` | URL policy, fetch, read a subtree at a commit |
 | `catalog.py` | catalogue configuration, cache, discovery |
 | `install.py` | resolve, materialise, select, update preview |
@@ -59,6 +63,7 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 | `review.py` | review form, reviews, findings |
 | `history.py` | list and compare runs |
 | `export.py` | Markdown and JSON exports |
+| `page.py` | a recipe with its steps and pictures as one HTML page |
 | `cli.py` | argument parsing and JSON output |
 
 ## CLI conventions
@@ -91,12 +96,13 @@ In `pattern`, a final `$` matches only the end of the text, not a position befor
 `bundle.json`: `id`, `version` (semver), `schema_version`, `name` (language map), `recipe_schema`,
 `workflow`, `baseline_recipes`, `knowledge`, `evaluation_schema`, `coach_instructions`, and
 optional `profile_questions` (a path). Each path is relative, stays inside the bundle and exists.
-Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`. No symlinks or executables.
+Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`, and `.webp` in version 2. No symlinks or executables.
 The top level may also hold `LICENSE`, `NOTICE`, `.gitignore` and `.gitattributes`; a real `.git`
 is skipped. A `.git` that is a symlink is an error.
 
 Version 2 has a list `workflows` in place of `workflow`, and optionally `references`. Only the manifest
 has a version 2; the other files stay at 1. Each of its recipes has `workflow` and may have `based_on`.
+A recipe, a step and a preparation may have `pictures`.
 A name of equipment, a measurement or a setting means the same in all workflows, since the profile knows
 things by name. Doughjo 0.1.0 refuses version 2. All keys are in [bundle-format.md](bundle-format.md).
 
@@ -183,6 +189,7 @@ Bundle source types: `relative` (`path` from the catalogue's directory), `git` (
   runs/<run-id>/review-<n>.json
   findings.jsonl
   attachments/
+  pages/<recipe-id>.html         a copy to look at, replaced each time; no record
 ```
 
 - Written once, never edited: recipe revisions, plan revisions, approvals, `plan.json`, reviews,
@@ -368,6 +375,21 @@ folder of the installed revision after checking its digest.
 `export run` includes only fields on an allow-list and names the rest in `left_out`: profile data,
 attachments and free notes stay out unless `--include-personal` is given. A personal recipe keeps
 its own words. `export review` exports the whole review.
+
+`page RECIPE` works out the steps as `plan create` does, without storing a plan, and writes one HTML file. It
+says that it is a recipe and no approved plan, and what its `status` means. Rules:
+
+- No script, nothing from the network, a content security policy that forbids both, and every text escaped.
+- Without `--to` the file is `.doughjo/pages/RECIPE.html`. With `--to` it must be new. `--share` needs `--to`.
+- `--share` leaves out bakes, photos, ratings, free notes and profile. `--with-bakes` adds bakes with ratings
+  and photos, never free notes or the profile. `left_out` names what is missing. The words of a person's own
+  recipe stay, and `own_words` warns. So do their target and ratings with `--with-bakes` (`own_words_of_bakes`).
+- Metadata is taken out of the photos on a person's own page too. Where it cannot be, the photo is shown there
+  with the warning `photo_with_metadata`, and left out of a page to pass on (`photo_not_cleaned`).
+- `--open` asks for a browser. If there is none, `opened` is false and the command still succeeds.
+- At most 6 photos, and 20 MiB of pictures and photos together. What does not fit is counted on the page.
+- Pictures are read from the installed release. A stored recipe and a plan have none, so a release may add or
+  change a picture without a new `revision` of the recipe.
 
 ## Divergences from the brief
 

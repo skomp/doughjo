@@ -1,9 +1,9 @@
 """Argument parsing and JSON output.
 
-A command is ``doughjo [--workspace DIR] <group> <command>``; ``guide`` alone has no commands
-below it. Each group has a ``register(subparsers)`` function listed in ``GROUPS``; each command
-sets ``handler``, a function of the parsed arguments that returns the ``data`` of the answer,
-or a ``_Text``, which is printed as it is.
+A command is ``doughjo [--workspace DIR] <group> <command>``; only ``guide`` and ``page`` have no
+commands below them. Each group has a ``register(subparsers)`` function listed in ``GROUPS``; each
+command sets ``handler``, a function of the parsed arguments that returns the ``data`` of the
+answer, or a ``_Text``, which is printed as it is.
 """
 
 import argparse
@@ -16,8 +16,8 @@ import sys
 import threading
 from pathlib import Path
 
-from . import (bundle, calc, catalog, export, history, install, jsonio, plan, reading, review,
-               run, status, workspace)
+from . import (bundle, calc, catalog, export, history, install, jsonio, page, plan, reading,
+               review, run, status, workspace)
 from .deviation import heat_first
 from .errors import EXIT_STATUS, DoughjoError
 from .events import warning
@@ -880,9 +880,30 @@ def _register_export(subparsers):
                                 + (", and the pictures" if kind == "run" else ""))
 
 
+def _register_page(subparsers):
+    parser = subparsers.add_parser("page", help="a recipe with its steps and pictures as one "
+                                   "HTML file")
+    parser.set_defaults(handler=lambda args: page.make(
+        _open(args), args.id, args.revision, bundle_id=args.bundle, language=args.language,
+        share=args.share, with_bakes=args.with_bakes, to=args.to, show=args.open))
+    parser.add_argument("id", metavar="RECIPE")
+    parser.add_argument("--revision", type=int, metavar="N", help="default: the latest")
+    parser.add_argument("--bundle", metavar="ID", help="the bundle it belongs to")
+    parser.add_argument("--language", metavar="CODE", help="default: the profile's, else en")
+    parser.add_argument("--share", action="store_true", help="without your bakes, photos and "
+                        "ratings; needs --to")
+    parser.add_argument("--with-bakes", action="store_true", help="with --share: with them, and "
+                        "without the metadata of the photos")
+    parser.add_argument("--to", metavar="FILE", help="a new file; default: the page kept in the "
+                        "workspace, which is replaced")
+    parser.add_argument("--open", action="store_true", help="show it in the browser")
+    _shows(parser, "page recipe-id --open", "page recipe-id --share --to recipe.html")
+
+
 GROUPS = (_register_workspace, _register_profile, _register_calc, _register_catalog,
           _register_bundle, _register_guide, _register_recipe, _register_plan, _register_run,
-          _register_review, _register_findings, _register_history, _register_export)
+          _register_review, _register_findings, _register_history, _register_export,
+          _register_page)
 
 
 def _parser() -> _Parser:

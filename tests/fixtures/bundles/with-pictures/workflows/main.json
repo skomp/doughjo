@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "id": "main",
+  "title": {
+    "en": "In one go (synthetic)",
+    "de": "In einem Zug (synthetisch)"
+  },
+  "formula": "bakers_percent",
+  "operations": {
+    "mix": {
+      "title": {
+        "en": "Mix",
+        "de": "Mischen"
+      }
+    },
+    "rest": {
+      "title": {
+        "en": "Rest",
+        "de": "Ruhen"
+      }
+    },
+    "bake": {
+      "title": {
+        "en": "Bake",
+        "de": "Backen"
+      }
+    }
+  },
+  "measurements": {
+    "dough_temperature": {
+      "title": {
+        "en": "Dough temperature",
+        "de": "Teigtemperatur"
+      },
+      "unit": "C",
+      "minimum": 0,
+      "maximum": 60
+    }
+  },
+  "settings": {
+    "temperature_c": {
+      "title": {
+        "en": "Temperature",
+        "de": "Temperatur"
+      },
+      "unit": "C"
+    },
+    "oven_mode": {
+      "title": {
+        "en": "Heat",
+        "de": "Heizart"
+      },
+      "values": {
+        "top_bottom_heat": {
+          "en": "top and bottom heat",
+          "de": "Ober-/Unterhitze"
+        }
+      }
+    }
+  },
+  "equipment": {
+    "bowl": {
+      "title": {
+        "en": "Bowl",
+        "de": "Schüssel"
+      },
+      "heated": false
+    },
+    "oven": {
+      "title": {
+        "en": "Oven",
+        "de": "Backofen"
+      }
+    },
+    "tray": {
+      "title": {
+        "en": "Baking tray",
+        "de": "Backblech"
+      }
+    }
+  },
+  "emergency": [
+    {
+      "en": "Synthetic: switch the oven off.",
+      "de": "Synthetisch: Den Backofen ausschalten."
+    }
+  ],
+  "phases": [
+    {
+      "id": "dough",
+      "title": {
+        "en": "Dough",
+        "de": "Teig"
+      }
+    },
+    {
+      "id": "baking",
+      "title": {
+        "en": "Baking",
+        "de": "Backen"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "mix",
+      "phase": "dough",
+      "operation": "mix",
+      "title": {
+        "en": "Mix the dough",
+        "de": "Teig mischen"
+      },
+      "instruction": {
+        "en": "Mix until no dry flour is left.",
+        "de": "Mischen, bis kein trockenes Mehl übrig ist."
+      },
+      "duration_minutes": {
+        "min": 5,
+        "max": 10
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "measurements": [
+        "dough_temperature"
+      ],
+      "pictures": [
+        {
+          "file": "images/fold.svg",
+          "alt": {
+            "en": "An arrow that points down at a folded line",
+            "de": "Ein Pfeil, der nach unten auf eine gefaltete Linie zeigt"
+          },
+          "credit": {
+            "en": "Drawn for the tests of Doughjo",
+            "de": "Für die Tests von Doughjo gezeichnet"
+          },
+          "licence": "CC0 1.0"
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "phase": "dough",
+      "operation": "rest",
+      "title": {
+        "en": "Rest the dough",
+        "de": "Teig ruhen lassen"
+      },
+      "instruction": {
+        "en": "Cover the dough and leave it.",
+        "de": "Den Teig abdecken und stehen lassen."
+      },
+      "passive": true,
+      "duration_minutes": {
+        "min": 30,
+        "max": 60,
+        "earliest": 20
+      },
+      "equipment": [
+        "bowl"
+      ],
+      "readiness": [
+        {
+          "en": "It has relaxed.",
+          "de": "Er ist entspannt."
+        }
+      ]
+    },
+    {
+      "id": "bake",
+      "phase": "baking",
+      "operation": "bake",
+      "title": {
+        "en": "Bake",
+        "de": "Backen"
+      },
+      "instruction": {
+        "en": "Bake on the hot tray.",
+        "de": "Auf dem heißen Blech backen."
+      },
+      "duration_minutes": {
+        "min": 10,
+        "max": 15
+      },
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220,
+        "oven_mode": "top_bottom_heat"
+      },
+      "readiness": [
+        {
+          "en": "The crust is golden.",
+          "de": "Die Kruste ist goldbraun."
+        }
+      ],
+      "pictures": [
+        {
+          "file": "images/crumb.png",
+          "alt": {
+            "en": "Round pieces, close",
+            "de": "Runde Stücke aus der Nähe"
+          },
+          "caption": {
+            "en": "Golden all over",
+            "de": "Rundum goldbraun"
+          },
+          "credit": {
+            "en": "Drawn for the tests of Doughjo",
+            "de": "Für die Tests von Doughjo gezeichnet"
+          },
+          "licence": "CC0 1.0"
+        },
+        {
+          "file": "images/baked.jpg",
+          "alt": {
+            "en": "Six round pieces on a board",
+            "de": "Sechs runde Stücke auf einem Brett"
+          },
+          "credit": {
+            "en": "Drawn for the tests of Doughjo",
+            "de": "Für die Tests von Doughjo gezeichnet"
+          },
+          "licence": "CC0 1.0"
+        }
+      ]
+    }
+  ],
+  "preparations": [
+    {
+      "id": "heat-oven",
+      "title": {
+        "en": "Heat the oven",
+        "de": "Backofen vorheizen"
+      },
+      "duration_minutes": 15,
+      "start_at": {
+        "step": "rest",
+        "offset_minutes": 0
+      },
+      "before_step": "bake",
+      "equipment": [
+        "oven",
+        "tray"
+      ],
+      "settings": {
+        "temperature_c": 220,
+        "oven_mode": "top_bottom_heat"
+      },
+      "pictures": [
+        {
+          "file": "images/hot.webp",
+          "alt": {
+            "en": "An area of one colour",
+            "de": "Eine Fläche in einer Farbe"
+          },
+          "credit": {
+            "en": "Drawn for the tests of Doughjo",
+            "de": "Für die Tests von Doughjo gezeichnet"
+          },
+          "licence": "CC0 1.0"
+        }
+      ]
+    }
+  ]
+}

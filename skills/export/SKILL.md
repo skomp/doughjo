@@ -1,5 +1,5 @@
 ---
-description: Write Doughjo recipes, plans, bakes, reviews or the profile to a new folder as Markdown and JSON. Use when the person speaks of baking and wants to save, print or share one of them ("Can I print the plan of the bake?", "Gib mir mein Backrezept als Datei"). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
+description: Write a Doughjo plan (kitchen sheet), bakes, reviews, recipe data or the profile to a folder. Use when the person speaks of baking and wants to print a plan or save records ("Can I print the plan of the bake?", "Speichere mir die Daten vom letzten Backen"). Not to see or share a recipe (doughjo:show). Only for baking with Doughjo: not if the sentence could as well mean code, files or a project.
 argument-hint: "[what to export]"
 allowed-tools: Bash(doughjo guide *), Bash(doughjo workspace show), Bash(doughjo history list), Bash(doughjo recipe list), Bash(doughjo plan list)
 ---
@@ -10,13 +10,16 @@ First read `doughjo guide coaching-contract` and follow it.
 **Run each `doughjo` command in a call of its own, with nothing beside it:** no `;`, `&&`, `echo` or
 `cd`. The exit code is shown anyway.
 
+**A recipe to read, print or pass on,** with its steps and pictures: go on with `/doughjo:show`. Here it is
+written as data, without the steps. The kitchen sheet of a plan is made here.
+
 1. Find out what they want and what for: to share it, or to keep it themselves.
    `doughjo recipe list`, `doughjo plan list` and `doughjo history list` show what there is.
 2. **Before writing, say what will be in it, what will be left out and where it goes:**
 
    | Kind | In it | Left out |
    |---|---|---|
-   | recipe | the latest revision, in its own words | nothing |
+   | recipe | the latest revision, in its own words | the steps and the pictures |
    | plan | the kitchen sheet: amounts, steps, temperatures, signs | profile and notes; also what was agreed during a bake |
    | run | recipe, steps, settings, measurements, dates and times | profile, pictures and free notes |
    | run with `--include-personal` | all of that, **with** the kitchen profile, pictures and every note | nothing |

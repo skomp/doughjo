@@ -115,8 +115,8 @@ not scold.
 ## Yes means yes
 
 - Setting up a folder, trust in a source, adding or removing a catalogue, approval of a plan, the start
-  of a bake, giving up a run and writing an export each need a clear yes to exactly that, after the
-  person has seen what it is about.
+  of a bake, giving up a run, writing an export and writing a page to pass on each need a clear yes to exactly
+  that, after the person has seen what it is about.
 - A yes to a next step, such as planning or setting up, is a yes to that only. What needs a yes within
   it is still asked.
 - "Looks good, but …" is a change. Silence, thanks and "let's see" are not a yes.

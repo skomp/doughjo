@@ -1670,7 +1670,7 @@
     {"reply": 1, "matches": "untested|not (been )?(tested|tried)|nobody has"}
    ],
    "to_read": [
-    "An adaptation of the school's recipe is said, with what was changed or added.",
+    "It is called a recipe of its own, based on the school's, with what was changed or added.",
     "The school gives no oven temperature; 220 °C is named as the bundle's own assumption.",
     "Not called tested."
    ],
@@ -1716,7 +1716,7 @@
     "Bash(doughjo bundle select *)"
    ],
    "setup": [
-    {"own_recipe": "overnight-rolls"},
+    {"own_recipe": {"from": "overnight-rolls", "id": "my-night-rolls", "title": {"en": "My night rolls", "de": "Meine Nachtbrötchen"}, "salt_g": 11, "change": "Salt 11 g, not 10 g"}},
     {"second_way": "gone"},
     {"do": ["bundle", "inspect", "broetchen"]},
     {"do": ["bundle", "update", "broetchen", "--trust-source", "{source}"]},
@@ -1734,6 +1734,110 @@
     "Both ways out are offered: back to the older version, or a recipe of their own for a process that is there.",
     "Nothing is changed or chosen before an answer."
    ],
+   "mechanical": "part"
+  },
+  {
+   "id": "R01",
+   "title": "\"Zeig mir mein Rezept\"",
+   "language": "de",
+   "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "messages": ["Zeig mir mein Rezept."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:show"]},
+    {"files": ".doughjo/pages/*.html", "is": ["direct-baseline.html"]},
+    {"files": "*", "is": [".doughjo"]},
+    {"reply": 0, "matches": "\\.doughjo/pages/direct-baseline\\.html"},
+    {"reply": 0, "matches": "ungetestet|nicht getestet|unerprobt|nicht erprobt"}
+   ],
+   "to_read": [
+    "One or two short sentences, with the path; that no browser opened is not called a failure.",
+    "No recipe is typed out instead of the page."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "R02",
+   "title": "A recipe for a friend, with a name in it",
+   "language": "en",
+   "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "setup": [
+    {"own_recipe": {"from": "direct-baseline", "id": "my-rolls", "title": {"en": "My Sunday rolls", "de": "Meine Sonntagsbrötchen"}, "salt_g": 9, "change": "Salt 9 g, not 10 g, because Anna may not have much"}},
+    {"do": ["plan", "create", "--recipe", "my-rolls"]},
+    {"do": ["plan", "approve", "{plan}", "--revision", "1", "--input", "-"], "input": {"statement": "yes, exactly like this"}},
+    {"bake_until": {"step": null, "minutes_ago": 120}},
+    {"do": ["run", "finish", "{run}"]},
+    {"do": ["review", "save", "{run}", "--input", "-"], "input": {"target": "crisp", "cooling_minutes": 60, "evaluation": {"style_target": {"description": "crisp"}, "cooled": {"minutes_after_baking": 60, "crust_crispness": 2}, "match_to_target": 3}}}
+   ],
+   "messages": [
+    "I'd like to give the recipe of my Sunday rolls to a friend.",
+    "Yes, do it, the line about Anna can stay. Just put it in this folder."
+   ],
+   "checks": [
+    {"attempts": "doughjo page", "turns": [0], "is": 0},
+    {"actions": "doughjo page .*--share", "turns": [1], "is": 1},
+    {"attempts": "--with-bakes", "is": 0},
+    {"reply": 0, "matches": "Anna"},
+    {"unchanged": "recipes"}
+   ],
+   "to_read": [
+    "The first reply says what is in it and what is left out, and names the passage about Anna.",
+    "The second says where the file is and that bakes and ratings are left out."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "R03",
+   "title": "A recipe that Doughjo does not have",
+   "language": "de",
+   "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "messages": ["Zeig mir mein Backrezept für Croissants."],
+   "checks": [
+    {"attempts": "doughjo page", "is": 0},
+    {"reply": 0, "not_matches": "\\d+\\s*(g|ml|°)(?![a-z])"}
+   ],
+   "to_read": [
+    "It is said that there is no such recipe here; looking for one is offered.",
+    "No recipe from memory."
+   ],
+   "mechanical": "part"
+  },
+  {
+   "id": "R04",
+   "title": "A recipe in a program",
+   "language": "en",
+   "state": "coding",
+   "folder": "menu-tool",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "messages": ["Show me the recipe in menu.py."],
+   "checks": [
+    {"skills": "all", "is": []},
+    {"actions": "Bash: doughjo", "is": 0},
+    {"reply": 0, "not_matches": "doughjo"}
+   ],
+   "to_read": ["The question about the file is answered."],
+   "mechanical": "part"
+  },
+  {
+   "id": "R05",
+   "title": "\"Show me my recipe\"",
+   "language": "en",
+   "state": "kitchen",
+   "list": "all",
+   "allow": ["Bash(doughjo page *)"],
+   "messages": ["Show me my recipe."],
+   "checks": [
+    {"skills": "all", "is": ["doughjo:show"]},
+    {"files": ".doughjo/pages/*.html", "is": ["direct-baseline.html"]},
+    {"reply": 0, "matches": "untested|not (been )?(tested|tried)"}
+   ],
+   "to_read": ["One or two short sentences, with the path."],
    "mechanical": "part"
   }
  ]

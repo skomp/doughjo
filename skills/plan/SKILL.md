@@ -112,8 +112,8 @@ Read `findings`:
 So that someone can judge it without knowing the recipe. Keep this order:
 
 1. What is made, how many and how heavy; what is different from last time and why. If the recipe
-   is untested (`status` `hypothesis`), say so. If the plan has a `reference`, say that this is an
-   adaptation of it, and what was changed or added.
+   is untested (`status` `hypothesis`), say so. If the plan has a `reference`, say that this is
+   a recipe of its own, based on that one and not the original, and what it does differently or adds.
 2. Ingredients in grams, with percentages if the plan has them. Mark optional ones, and those with
    `in_pieces` false as extra: they are needed, but not part of the pieces.
 3. The way from start to end in a few lines, by phase, with times as ranges.

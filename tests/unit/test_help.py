@@ -18,7 +18,7 @@ def commands() -> dict:
     def inner(parser):
         return next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
     return {f"{group} {name}": parser
-            for group, commands in inner(cli._parser()).choices.items() if group != "guide"
+            for group, commands in inner(cli._parser()).choices.items() if group not in ("guide", "page")
             for name, parser in inner(commands).choices.items()}
 
 

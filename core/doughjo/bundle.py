@@ -20,7 +20,7 @@ from datetime import date
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-from . import jsonio, paths, schema
+from . import jsonio, paths, picture, schema
 from .errors import DoughjoError
 
 SCHEMA_VERSION = 1
@@ -29,15 +29,15 @@ MAX_FILES = 2000
 MAX_BYTES = 20 * 1024 * 1024
 MAX_FINDINGS = 200
 MAX_PATH = 255
+MAX_PICTURES = 3  # of one recipe, step or preparation
 # How much of a key, and of the whole pointer, a finding quotes: an author may make them huge.
 MAX_KEY = 80
 MAX_POINTER = 400
 MANIFEST = "bundle.json"
-ALLOWED_SUFFIXES = (".json", ".md", ".txt", ".svg", ".png", ".jpg")
+ALLOWED_SUFFIXES = (".json", ".md", ".txt", *picture.SUFFIXES)
 TOP_LEVEL_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", ".gitignore",
                    ".gitattributes")
 _TEXT_SUFFIXES = (".md", ".txt")
-_IMAGE_SUFFIXES = (".svg", ".png", ".jpg")
 FORMULAS = ("bakers_percent", "none")
 # Recipes people make themselves; a bundle may not ship one, so a release never takes their id.
 PERSONAL_PREFIX = "my-"
@@ -106,15 +106,17 @@ def check_recipe(recipe, workflow: dict, recipe_schema: dict, *, digest_required
     A recipe shipped in a bundle has no ``bundle.digest``; one in a workspace needs it. With
     ``version`` 2, the ``schema_version`` of the manifest, it may name its ``workflow``, which
     must be this one, and a reference in ``based_on``; a shipped one has to name the workflow.
-    It is one of the ids ``references``, if they are given. That ``bundle`` names a particular
-    bundle is the caller's to check. Paths start with ``recipe``.
+    It is one of the ids ``references``, if they are given. A shipped one may have ``pictures``
+    too. That ``bundle`` names a particular bundle, and that the files of its pictures are
+    there, is the caller's to check. Paths start with ``recipe``.
     """
     report = _Report()
     if _supported(report, recipe, "recipe"):
         _check_hidden(report, recipe, "recipe")
         links = {} if version == 1 else {
             "workflow": _id_of("workflow", [workflow["id"]]),
-            "based_on": _id if references is None else _id_of("reference", references)}
+            "based_on": _id if references is None else _id_of("reference", references),
+            **({} if digest_required else {"pictures": _pictures(_string)})}
         _check_recipe(report, recipe, "recipe", workflow, recipe_schema, digest_required, links)
     return report.sorted()
 
@@ -551,6 +553,19 @@ def _duration(report, value, at):
     return len(report.findings) == before
 
 
+def _pictures(file):
+    """The pictures of a recipe, a step or a preparation; ``file`` checks what one names."""
+    one = _object({"file": file, "alt": _text_or_map, "credit": _text_or_map,
+                   "licence": _text_or_map}, {"caption": _text_or_map, "source": _url})
+
+    def check(report, value, at):
+        if isinstance(value, list) and len(value) > MAX_PICTURES:
+            report.error(at, f"there may be at most {MAX_PICTURES} pictures here")
+            return False
+        return _list_of(one)(report, value, at)
+    return check
+
+
 def _published(report, value, at):
     """An ingredient of a reference: as it was published, and if possible as a number."""
     _fields(report, value, at, {"name": _text_or_map, "as_published": _string},
@@ -636,6 +651,8 @@ class _Reader:
         self.unusable = unusable
         self.report = report
         self.named = {MANIFEST}
+        self.looked_at = set()  # the pictures
+        self.pictures = {}  # the key of that name with its checker, where it is allowed
 
     def bundle(self) -> Bundle | None:
         report = self.report
@@ -655,6 +672,12 @@ class _Reader:
                     report.error(_child(MANIFEST, key), "needs schema_version 2")
             # The rest is read as it is meant, so that nothing else is said for this one reason.
             several = "workflows" in raw and "workflow" not in raw
+        if several:
+            self.pictures = {"pictures": _pictures(self.picture)}
+        else:  # the release before knows neither
+            for name in self.files:
+                if name.endswith(".webp"):
+                    report.error(name, "a .webp picture needs schema_version 2")
         workflow_list = {"workflows": _list_of(_string, non_empty=True)}
         good = _fields(report, manifest, MANIFEST, {
             "id": _id, "version": _version, "schema_version": _one_of(*MANIFEST_VERSIONS),
@@ -708,7 +731,7 @@ class _Reader:
         self.same_in_all(read)
         workflows = self.by_id(read)
         references = self.by_id([(name, self.reference(name)) for name in reference_files])
-        links = {"workflow": _id_of("workflow", workflows)} if several else {}
+        links = {"workflow": _id_of("workflow", workflows), **self.pictures} if several else {}
         if several or "references" in raw:
             links["based_on"] = _id_of("reference", references)
         recipe_schema = self.schema(named_by("recipe_schema"))
@@ -757,6 +780,16 @@ class _Reader:
             self.named.add(name)
             return name
         return None
+
+    def picture(self, report, value, at) -> bool:
+        """What ``file`` of a picture names. What is wrong with the file itself is said once."""
+        name = self.file(value, at, picture.SUFFIXES) if _string(report, value, at) else None
+        if name is not None and name not in self.looked_at:
+            self.looked_at.add(name)
+            problem = picture.problem(self.files[name], PurePosixPath(name).suffix)
+            if problem:
+                report.error(name, problem)
+        return name is not None
 
     def json(self, name: str) -> tuple | None:
         """``(value,)``, so that a file holding ``null`` differs from an unreadable one."""
@@ -912,7 +945,7 @@ class _Reader:
                 "readiness": _list_of(_language_map), "check_in": _language_map,
                 "equipment": _list_of(_name), "settings": _settings,
                 "measurements": _list_of(defined("measurement", measurements)),
-                "optional_equipment": _list_of(_name),
+                "optional_equipment": _list_of(_name), **self.pictures,
             })
             _check_optional_equipment(report, good, at)
             if titled is not False:
@@ -944,7 +977,8 @@ class _Reader:
                 "id": _id, "title": _language_map, "duration_minutes": _positive,
                 "start_at": start_at, "before_step": a_step,
             }, {"instruction": _language_map, "equipment": _list_of(_name),
-                "optional_equipment": _list_of(_name), "settings": _settings})
+                "optional_equipment": _list_of(_name), "settings": _settings,
+                **self.pictures})
             _check_optional_equipment(report, good, at)
             if titled is not False:
                 _check_titled(report, good.get("settings", {}), titled, _child(at, "settings"))
@@ -1052,7 +1086,7 @@ class _Reader:
                 link = match[match.lastindex].strip("<>")
                 link = unquote(link.partition("#")[0].partition("?")[0])
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
-                if target in self.files and target.endswith(_IMAGE_SUFFIXES):
+                if target in self.files and target.endswith(picture.SUFFIXES):
                     self.named.add(target)
 
     def warn_about_unnamed_files(self):
@@ -1067,7 +1101,8 @@ def _check_recipe(report, recipe, at, workflow, recipe_schema, digest_required, 
 
     ``workflow`` and ``recipe_schema`` are ``None`` where the bundle's files are too faulty to
     tell, or the recipe names no workflow there is; what depends on them is then left unchecked.
-    ``links`` are the checkers of ``workflow`` and ``based_on``, empty in a bundle of version 1.
+    ``links`` are the checkers of ``workflow``, ``based_on`` and ``pictures``, empty in a bundle
+    of version 1.
     With that of ``workflow`` an ingredient may have ``in_pieces`` too.
     """
     ingredient_ids = set()

@@ -14,7 +14,7 @@ _WORDS = {
         "state": "Revision {revision}, {approved}",
         "approved": "approved", "not_approved": "NOT APPROVED: nobody has agreed to it yet",
         "point": ".", "goal": "Goal", "note": "Note",
-        "adapted": "An adaptation, not the original. It is based on: {source}",
+        "adapted": "A recipe of its own, not the original. It is based on: {source}",
         "emergency": "If something goes wrong",
         "stop": "If you cannot go on, switch off every source of heat.",
         "whole": "All steps together: {time}, if they take as long as usual",
@@ -43,7 +43,7 @@ _WORDS = {
         "approved": "freigegeben",
         "not_approved": "NICHT FREIGEGEBEN: Noch hat niemand zugestimmt",
         "point": ",", "goal": "Ziel", "note": "Notiz",
-        "adapted": "Eine Bearbeitung, nicht das Original. Sie beruht auf: {source}",
+        "adapted": "Ein eigenständiges Rezept, nicht das Original. Grundlage: {source}",
         "emergency": "Wenn etwas schiefgeht",
         "stop": "Wenn du nicht weitermachen kannst, schalte jede Hitzequelle aus.",
         "whole": "Alle Schritte zusammen: {time}, wenn sie so lange dauern wie üblich",
@@ -161,6 +161,9 @@ class _Sheet:
         self.counted = ("" if all(map(calc.counts, plan["recipe"]["ingredients"]))
                         else "_counted")  # the words that say so
 
+    def strong(self, text: str) -> str:
+        return f"**{text}**"
+
     def say(self, word: str, **values) -> str:
         return self.words[word].format(**values)
 
@@ -221,16 +224,24 @@ class _Sheet:
         return bool(self.plan["overrides"]
                     or is_personal(recipe["id"]) and recipe["step_overrides"])
 
-    def top(self, record: dict):
-        plan, recipe, total = self.plan, self.plan["recipe"], self.plan["schedule"]["total"]
-        approved = self.words["not_approved" if record["approval"] is None else "approved"]
+    def whole(self) -> str:
+        """How long all steps take together."""
+        total = self.plan["schedule"]["total"]
         whole = self.between(total["usual_min"], total["usual_max"])
         if total["lower_bound"]:
             whole = self.say("at_least", time=self.time(total["usual_min"]))
-        emergency = [self.page.text(text) for text in plan.get("emergency", [])]
+        return self.say("whole", time=whole)
+
+    def emergency(self) -> list:
+        return [self.page.text(text) for text in self.plan.get("emergency", [])] or [
+            self.words["stop"]]
+
+    def top(self, record: dict):
+        plan, recipe = self.plan, self.plan["recipe"]
+        approved = self.words["not_approved" if record["approval"] is None else "approved"]
         self.lines += [f"# {self.page.text(recipe['title'])}", "",
                        f"> **{self.words['emergency']}**", ">",
-                       *(f"> - {text}" for text in emergency or [self.words["stop"]]), "",
+                       *(f"> - {text}" for text in self.emergency()), "",
                        f"- {self.say('state', revision=plan['revision'], approved=approved)}"]
         if not self.changed():
             self.lines.append(f"- {self.words['goal']}: {self.page.text(recipe['goal'])}")
@@ -242,7 +253,7 @@ class _Sheet:
             self.lines.append(f"- {self.say('adapted', source=source)}")
         if plan.get("note"):
             self.lines.append(f"- {self.words['note']}: {self.page.text(plan['note'])}")
-        self.lines.append(f"- {self.say('whole', time=whole)}")
+        self.lines.append(f"- {self.whole()}")
         self.lines += ["", self.words["how_text"]]
 
     def warning(self, finding: dict) -> str:
@@ -289,11 +300,16 @@ class _Sheet:
         if shares:
             self.lines += ["", self.words["percent" + self.counted]]
 
-    def things(self):
+    def needed(self) -> tuple:
+        """The names of what the steps need, and of what only helps."""
         items = (*self.plan["steps"], *self.plan["preparations"])
         needed = dict.fromkeys(name for item in items for name in item["equipment"])
         helpful = dict.fromkeys(name for item in items for name in item["optional_equipment"]
                                 if name not in needed)
+        return needed, helpful
+
+    def things(self):
+        needed, helpful = self.needed()
         self.heading("things")
         self.lines += [f"- [ ] {self.thing(name)}" for name in needed]
         if helpful:
@@ -307,7 +323,7 @@ class _Sheet:
             entry = words.get(key, {})
             if key == "temperature_c":
                 title = self.setting(key) if entry else self.words["temperature"]
-                lines.append(f"**{title}: {self.value(value, 'C')}**")
+                lines.append(self.strong(f"{title}: {self.value(value, 'C')}"))
             elif isinstance(value, str) and entry.get("value", value) == value:
                 others.append(f"{self.setting(key)}: {self.spoken(value)}")  # not in the bundle
             else:
@@ -315,12 +331,30 @@ class _Sheet:
                               + self.value(entry.get("value", value), entry.get("unit")))
         return lines + ([f"{self.words['settings']}: {', '.join(others)}"] if others else [])
 
-    def preparation(self, item: dict):
+    def starting(self, step: dict) -> list:
+        """The preparations that begin during ``step``, in the order of their time."""
+        return sorted((item for item in self.plan["preparations"]
+                       if item["start_at"]["step"] == step["id"]),
+                      key=lambda item: item["start_at"]["offset_minutes"])
+
+    def begins(self, item: dict) -> str:
         offset = item["start_at"]["offset_minutes"]
         begin = self.say("begin_later", time=self.time(offset)) if offset else self.words["begin"]
         serves = self.say("serves", time=self.time(item["duration_minutes"]),
                           step=self.step(item["before_step"]))
-        self.lines.append(f"- [ ] **{begin}: {self.page.text(item['title'])}** ({serves})")
+        return f"{self.strong(f'{begin}: ' + self.page.text(item['title']))} ({serves})"
+
+    def takes(self, step: dict) -> str:
+        duration = step["duration_minutes"]
+        takes = self.words["no_time"]
+        if duration is not None:
+            takes = self.between(duration["min"], duration["max"])
+            if duration["earliest"] < duration["min"]:
+                takes += ", " + self.say("first_look", time=self.time(duration["earliest"]))
+        return f"{self.words['takes']}: {takes}"
+
+    def preparation(self, item: dict):
+        self.lines.append(f"- [ ] {self.begins(item)}")
         if item.get("instruction") is not None:
             self.lines.append(f"  - {self.page.text(item['instruction'])}")
         self.lines += [f"  - {line}" for line in self.set_to(item["settings"])]
@@ -330,21 +364,14 @@ class _Sheet:
         optional = f" ({self.words['optional']})" if step["optional"] else ""
         self.lines += ["", f"### {self.numbers[step['id']]}. {self.page.text(step['title'])}"
                        f"{optional}", ""]
-        starting = [item for item in self.plan["preparations"]
-                    if item["start_at"]["step"] == step["id"]]
-        for item in sorted(starting, key=lambda item: item["start_at"]["offset_minutes"]):
+        starting = self.starting(step)
+        for item in starting:
             self.preparation(item)
         if starting:
             self.lines.append("")
         if step.get("instruction") is not None:
             self.lines += [self.page.text(step["instruction"]), ""]
-        duration = step["duration_minutes"]
-        takes = self.words["no_time"]
-        if duration is not None:
-            takes = self.between(duration["min"], duration["max"])
-            if duration["earliest"] < duration["min"]:
-                takes += ", " + self.say("first_look", time=self.time(duration["earliest"]))
-        self.lines.append(f"- {self.words['takes']}: {takes}")
+        self.lines.append(f"- {self.takes(step)}")
         self.lines += [f"- {line}" for line in self.set_to(step["settings"])]
         if step["readiness"]:
             self.lines.append(f"- {self.words['ready']}:")

@@ -383,7 +383,9 @@ def select_bundle(workspace: Workspace, bundle_id: str, version: str | None = No
         loaded = install.load(workspace.root, ref["id"], ref["version"], ref["digest"])
         results, new, conflicts = [], [], []
         for shipped in loaded.recipes:
+            # Pictures stay in the bundle, so that a release can add one to a recipe people have.
             recipe = {**shipped, "bundle": ref}
+            recipe.pop("pictures", None)
             relative = (f"recipes/{bundle_id}/{recipe['id']}/{recipe['revision']}.json")
             stored = None
             if workspace.read(relative) is not None:

@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2027-01-02)
 
+- New command `show`: "Show me my recipe" opens one page with the whole recipe, its steps and its pictures,
+  to read or to print. It works without a network and says whether the recipe is untested. A page to pass on
+  leaves out your bakes, photos, ratings, notes and profile; bakes with photos and ratings are added only if
+  you ask for them.
+- New program command `doughjo page`, which writes that page.
+- A bundle can have pictures for a recipe and for its steps, each with a credit and a licence
+  (`schema_version` 2 as well).
 - A bundle can hold several ways to make one product (`schema_version` 2 of `bundle.json`). Each recipe
   names its own. The coach asks what you want and shows the recipes that fit. Existing bundles, recipes,
   plans and bakes stay as they are.
 - A bundle can record published recipes, and its own recipes can name the one they go back to. Plans and
-  exports say that they are adaptations.
+  exports say that such a recipe is one of its own, not the original.
 - A recipe can list what is not part of the pieces, such as fat for frying or a filling put in later.
   It does not count in the total (`schema_version` 2 as well).
 - If a new version of a bundle makes something with another process than the one a recipe was written for,

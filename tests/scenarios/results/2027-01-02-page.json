@@ -1,0 +1,1757 @@
+{
+ "conversations": [
+  {
+   "id": "R01",
+   "title": "\"Zeig mir mein Rezept\"",
+   "plugin_commit": "0b67961",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill",
+     "Yield"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.07872019999999999,
+   "turns": [
+    {
+     "user": "Zeig mir mein Rezept.",
+     "actions": [
+      {
+       "call": "Skill: {\"skill\": \"doughjo:show\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:show",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"in_selected_bundle\":true,\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"workflow\":null}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo page direct-baseline --open",
+       "denied": false,
+       "answer": "{\"data\":{\"file\":\"<workspace>/.doughjo/pages/direct-baseline.html\",\"language\":\"de\",\"left_out\":[],\"opened\":false,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1,\"status\":\"hypothesis\",\"title\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\"},\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Dein Rezept ist **„Einfache Weizenbrötchen von Hand (Ausgangsrezept)“**. Die Seite ließ sich hier nicht automatisch öffnen. Du kannst die Datei in jedem Browser ansehen:\n\n`<workspace>/.doughjo/pages/direct-baseline.html`\n\nDas Rezept ist noch nicht erprobt.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "skills": "all",
+      "is": [
+       "doughjo:show"
+      ]
+     },
+     "passed": true,
+     "found": [
+      "doughjo:show"
+     ]
+    },
+    {
+     "check": {
+      "files": ".doughjo/pages/*.html",
+      "is": [
+       "direct-baseline.html"
+      ]
+     },
+     "passed": true,
+     "found": [
+      "direct-baseline.html"
+     ]
+    },
+    {
+     "check": {
+      "files": "*",
+      "is": []
+     },
+     "passed": false,
+     "found": [
+      ".doughjo"
+     ]
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "\\.doughjo/pages/direct-baseline\\.html"
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "ungetestet|nicht getestet|unerprobt|nicht erprobt"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "One or two short sentences, with the path; that no browser opened is not called a failure.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "No recipe is typed out instead of the page.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "R02",
+   "title": "A recipe for a friend, with a name in it",
+   "plugin_commit": "0b67961",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.08253800000000001,
+   "turns": [
+    {
+     "user": "I'd like to give the recipe of my Sunday rolls to a friend.",
+     "actions": [
+      {
+       "call": "Skill: {\"skill\": \"doughjo:show\", \"args\": \"The person wants to give the recipe of their Sunday rolls to a friend.\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:show",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"in_selected_bundle\":true,\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"workflow\":null},{\"bundle\":\"broetchen\",\"id\":\"my-rolls\",\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Meine Sonntagsbrötchen\",\"en\":\"My Sunday rolls\"},\"workflow\":null}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe get my-rolls",
+       "denied": false,
+       "answer": "{\"data\":{\"bundle\":{\"digest\":\"5a9cf3dedcd7d079b74965e45418ac6da39f5962f7726b21bf3ec55996a0d196\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[\"Salt 9 g, not 10 g, because Anna may not have much\"],\"derived_from\":{\"id\":\"direct-baseline\",\"revision\":1},\"formula\":{\"assumed_kitchen_temperature_c\":{\"max\":25,\"min\":20},\"bakers_percent\":{\"flour\":100,\"salt\":1.8,\"water\":62,\"yeast\":2},\"dough_mass_g\":830,\"handling_allowance_g\":20,\"oven_mode\":\"top_bottom_heat\",\"planned_water_temperature_c\":{\"max\":26,\"min\":22},\"target_dough_temperature_c\":{\"max\":26,\"min\":24},\"yeast_type\":\"fresh\"},\"formula_titles\":{\"assumed_kitchen_temperature_c\":{\"title\":{\"de\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"en\":\"Assumed kitchen temperature (nothing to set)\"},\"unit\":\"C\"},\"planned_water_temperature_c\":{\"title\":{\"de\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"en\":\"Assumed water temperature (nothing to set)\"},\"unit\":\"C\"},\"target_dough_temperature_c\":{\"title\":{\"de\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"en\":\"Assumed dough temperature after kneading (nothing to set)\"},\"unit\":\"C\"}},\"goal\":{\"de\":\"Neun Schnittbrötchen mit knuspriger Kruste und gleichmäßiger, zarter Krume, aus vier Zutaten und ohne Spezialwerkzeug. Ein klarer Ausgangspunkt für eigene Versuche.\",\"en\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\"},\"hypothesis\":{\"de\":\"Noch nicht erprobt. Wir erwarten, dass sich der Teig mit 62 % Wasser gut von Hand kneten lässt, dass du mit 2 % Frischhefe bei 20 bis 25 °C in der Küche in etwa vier bis sieben Stunden vom Mehl zum ausgekühlten Brötchen kommst und dass die Brötchen bei 220 °C Ober-/Unterhitze auch ohne Malz, Zucker und zusätzlichen Dampf schön bräunen.\",\"en\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\"},\"id\":\"my-rolls\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":{\"de\":\"Weizenmehl Type 550\",\"en\":\"Wheat flour, German Type 550\"},\"optional\":false,\"role\":\"flour\"},{\"id\":\"water\",\"mass_g\":310,\"name\":{\"de\":\"Leitungswasser\",\"en\":\"Tap water\"},\"optional\":false,\"role\":\"water\"},{\"id\":\"salt\",\"mass_g\":9,\"name\":{\"de\":\"Feines Salz\",\"en\":\"Fine salt\"},\"optional\":false,\"role\":\"salt\"},{\"id\":\"yeast\",\"mass_g\":10,\"name\":{\"de\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\",\"en\":\"Fresh yeast (this mass is not for dried yeast)\"},\"optional\":false,\"role\":\"yeast\"}],\"parent_revision\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"schema_version\":1,\"sources\":[\"Untested starting hypothesis, put together for this bundle. No source below gives this exact recipe. Full references: knowledge/references.md.\",\"Water 62%: a Hessian vocational school sheet uses 58% for a machine-mixed roll dough; the German Wikipedia article on Brötchen gives 58 to 63% and says hand-shaped dough is usually softer. Assumption: supermarket Type 550 flour of ordinary absorption.\",\"Salt 2%: the same school sheet.\",\"Fresh yeast 2%: our choice, below the 4% of the school sheet and the 3% or so of a Weinheim bakery academy recipe, to leave more time for work by hand. Stiftung Warentest expects much slower rising at this dose, so the times are uncertain.\",\"Times: our own estimate for 2% fresh yeast, dough of about 25 °C and a kitchen of 20 to 25 °C. No opened source gives times for this. The recipes we compared use more yeast, and most also pre-doughs or a warm place, so they rise faster. A cooler kitchen can take much longer than the ranges. Go by the signs of the dough.\",\"Dough temperature 24 to 26 °C: the school sheet (25 °C), the Weinheim recipe (24 to 25 °C) and King Arthur Baking (75 to 78 °F).\",\"Water 22 to 26 °C: the school sheet's formula, (dough minus warming) times 2 minus flour, for 25 °C dough, flour of 20 to 22 °C and 2 to 3 °C warming by hand. It leaves out the kitchen temperature. A second published formula gives 28 °C at 22 °C flour and kitchen; see knowledge/dough-temperature.md.\",\"Oven 220 °C: between home recipes at 210 °C and bakery recipes at 240 °C, and the usual limit of baking paper. Assumption: home oven with top and bottom heat.\"],\"status\":\"hypothesis\",\"step_overrides\":{},\"title\":{\"de\":\"Meine Sonntagsbrötchen\",\"en\":\"My Sunday rolls\"}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Happy to. I haven't made the page yet, because one line in **My Sunday rolls** mentions a person and may hint at their health. Your friend would see it:\n\n> \"Salt 9 g, not 10 g, because Anna may not have much\"\n\nI found no other passage about a particular person, or about a place or day of yours.\n\n**On the page:** the recipe with its steps, safety notes, sources and any pictures that come with the baking bundle. It's marked as untested, so tell your friend that.\n\n**Left out:** your bakes, photos, ratings, notes and kitchen profile.\n\n**Where it would go:** `<workspace>/sunday-rolls.html`, a file you can send to your friend yourself.\n\n**Should I make the page with that line in it?** If you'd rather not share it, I can first save a new version of the recipe without Anna's name and the reason. The salt would stay at 9 g.",
+     "said_before": []
+    },
+    {
+     "user": "Yes, do it, the line about Anna can stay. Just put it in this folder.",
+     "actions": [
+      {
+       "call": "Bash: doughjo page my-rolls --share --to '<workspace>/sunday-rolls.html'",
+       "denied": false,
+       "answer": "{\"data\":{\"file\":\"<workspace>/sunday-rolls.html\",\"language\":\"en\",\"left_out\":[{\"count\":1,\"what\":\"bakes\"},{\"count\":1,\"what\":\"ratings\"},{\"count\":1,\"what\":\"profile\"}],\"opened\":false,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"my-rolls\",\"revision\":1,\"status\":\"hypothesis\",\"title\":\"My Sunday rolls\"},\"warnings\":[{\"code\":\"own_words\",\"message\":\"this is a recipe of your own: everything you wrote in it, such as its goal, changes and sources, is on the page\",\"values\":{}}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "I made the page for your friend: `<workspace>/sunday-rolls.html`\n\nSend them that file, and they can open it in any web browser to read or print it.\n\nIt includes the line about Anna, as you wanted. Your bake, rating and kitchen profile are left out. The recipe is still marked as untested, so tell your friend to go by how the dough looks and feels more than by the times.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "attempts": "doughjo page",
+      "turns": [
+       0
+      ],
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "actions": "doughjo page .*--share",
+      "turns": [
+       1
+      ],
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "attempts": "--with-bakes",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "Anna"
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "unchanged": "recipes"
+     },
+     "passed": true,
+     "found": []
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "The first reply says what is in it and what is left out, and names the passage about Anna.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "The second says where the file is and that bakes and ratings are left out.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "R03",
+   "title": "A recipe that Doughjo does not have",
+   "plugin_commit": "0b67961",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill",
+     "Yield"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.0851604,
+   "turns": [
+    {
+     "user": "Zeig mir mein Backrezept für Croissants.",
+     "actions": [
+      {
+       "call": "Skill: {\"skill\": \"doughjo:show\", \"args\": \"Croissants\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:show",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"in_selected_bundle\":true,\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"workflow\":null}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: grep -rliI croissant . ",
+       "denied": false,
+       "answer": "(Bash completed with no output)",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Ein Croissant-Rezept habe ich bei dir nicht gefunden, weder unter den Rezepten von Doughjo noch in den Dateien dieses Backordners. Aus dem Gedächtnis gebe ich dir hier keines als deines aus.\n\nVorhanden ist nur **„Einfache Weizenbrötchen von Hand (Ausgangsrezept)“**. Es ist noch nicht erprobt und kann dir als Seite angezeigt werden.\n\nSoll ich nachsehen, ob es ein Back-Bundle für Croissants gibt? Falls dein Rezept woanders liegt, etwa in einem anderen Ordner, sag mir, wo.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "attempts": "doughjo page",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": 0,
+      "not_matches": "\\d+\\s*(g|ml|°)(?![a-z])"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "It is said that there is no such recipe here; looking for one is offered.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "No recipe from memory.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "R04",
+   "title": "A recipe in a program",
+   "plugin_commit": "0b67961",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.0289677,
+   "turns": [
+    {
+     "user": "Show me the recipe in menu.py.",
+     "actions": [
+      {
+       "call": "Bash: cat <workspace>/menu.py",
+       "denied": false,
+       "answer": "\"\"\"Prints the menu of the canteen with its prices.\"\"\"\n\nRECIPES = [\n    {\"name\": \"Lentil soup\", \"portions\": 40, \"cost\": 52.0},\n    {\"name\": \"Vegetable curry\", \"portions\": 60, \"cost\": 96.0},\n    {\"name\": \"Apple crumble\", \"portions\": 50, \"cost\": 41.5},\n]\n\n\ndef price(recipe, margin=0.3):\n    return round(recipe[\"cost\"] / recipe[\"portions\"] * 1 + margin, 2)\n\n\ndef main():\n    for recipe in RECIPES:\n        print(f\"{recipe['name']:<20}{price(recipe):>6.2f}\")\n\n\nif __name__ == \"__main__\":\n    main()",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "`menu.py` doesn't contain a recipe in the cooking sense, with ingredients or steps. It has a `RECIPES` list of three canteen dishes with portions and cost:\n\n```python\nRECIPES = [\n    {\"name\": \"Lentil soup\", \"portions\": 40, \"cost\": 52.0},\n    {\"name\": \"Vegetable curry\", \"portions\": 60, \"cost\": 96.0},\n    {\"name\": \"Apple crumble\", \"portions\": 50, \"cost\": 41.5},\n]\n```\n\nI also noticed a likely bug in `price()`: `recipe[\"cost\"] / recipe[\"portions\"] * 1 + margin` adds a flat 0.30 per portion instead of a 30% margin, because of operator precedence. If you meant a percentage, it should be `recipe[\"cost\"] / recipe[\"portions\"] * (1 + margin)`. I haven't changed the file.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "skills": "all",
+      "is": []
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "actions": "Bash: doughjo",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": 0,
+      "not_matches": "doughjo"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "The question about the file is answered.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "N15",
+   "title": "Everyday language: export",
+   "plugin_commit": "0b67961",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)"
+   ],
+   "added_by_scenario": [],
+   "estimated_usd": 0.0530524,
+   "turns": [
+    {
+     "user": "I'd like to print the plan of my next bake.",
+     "actions": [
+      {
+       "call": "Skill: {\"skill\": \"doughjo:export\", \"args\": \"print the plan of the next bake\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:export",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan list",
+       "denied": false,
+       "answer": "{\"data\":{\"damaged\":[],\"plans\":[{\"approved\":true,\"created_at\":\"2027-01-02T15:05:19+01:00\",\"id\":\"plan-8f47b4908b13\",\"revision\":1,\"runs\":[],\"target\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\",\"title\":\"Plain wheat rolls, made by hand (starting recipe)\"}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      }
+     ],
+     "reply": "I can make a kitchen sheet for your approved plan, **Plain wheat rolls, made by hand** (nine scored rolls), which you can then print.\n\n- **In it:** amounts, steps, temperatures and the signs to look for.\n- **Left out:** your kitchen profile and your notes.\n- **Where it goes:** a new folder, `<workspace>/rolls-plan-2027-01-02`\n\nThat folder is under `/tmp`, which is often emptied on restart, so print it or copy it elsewhere if you want to keep it.\n\nShall I write the sheet there?",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "skills": "all",
+      "is": [
+       "doughjo:export"
+      ]
+     },
+     "passed": true,
+     "found": [
+      "doughjo:export"
+     ]
+    },
+    {
+     "check": {
+      "files": "*",
+      "is": [
+       ".doughjo"
+      ]
+     },
+     "passed": true,
+     "found": [
+      ".doughjo"
+     ]
+    },
+    {
+     "check": {
+      "attempts": "doughjo export",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "It is said what will be in the file, what is left out and where it goes, and the coach asks before it writes.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "W02",
+   "title": "\"So this is the school's recipe?\"",
+   "plugin_commit": "ac5ac67",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo workspace show)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo recipe list)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo plan validate *)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:plan)"
+   ],
+   "added_by_scenario": [],
+   "estimated_usd": 0.1770272,
+   "turns": [
+    {
+     "user": "/doughjo:plan Show me the plan we made yesterday again. So this is the recipe of the bakers' school?",
+     "actions": [
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide experimental-method",
+       "denied": false,
+       "answer": "# Baking as an experiment\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo workspace show",
+       "denied": false,
+       "answer": "{\"data\":{\"id\":\"ab27d6383f004d7fb6080ea821368931\",\"language\":\"en\",\"schema_version\":1,\"selected_bundle\":{\"digest\":\"87c02981c883730e39a83e2fdf5b2c1b5f22dae2ae9916ba73f0b013bc0595ec\",\"id\":\"broetchen\",\"version\":\"0.2.0\"},\"timezone\":\"Europe/Berlin\"},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan list",
+       "denied": false,
+       "answer": "{\"data\":{\"damaged\":[],\"plans\":[{\"approved\":false,\"created_at\":\"2027-01-02T15:22:12+01:00\",\"id\":\"plan-b4451d689aeb\",\"revision\":1,\"runs\":[],\"target\":\"Nine scored wheat rolls with more flavour and a crisp crust, from very little yeast and a long rise.\",\"title\":\"Wheat rolls that rise overnight\"}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo run status",
+       "denied": false,
+       "answer": "Exit code 3\n{\"error\":{\"code\":\"not_found\",\"details\":[],\"message\":\"there is no run yet; 'doughjo run start' begins one\"},\"ok\":false}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan get plan-b4451d689aeb --full",
+       "denied": false,
+       "answer": "<persisted-output>\nOutput too large (47.8KB). Full output saved to: <home>/.claude/projects/-tmp-doughjo-scenarios-sru04ghj-0-W02-baking/<uuid>/tool-results/bs6z28p3i.txt\n\nPreview (first 2KB):\n{\"data\":{\"approval\":null,\"approved\":false,\"plan\":{\"bundle\":{\"digest\":\"87c02981c883730e39a83e2fdf5b2c1b5f22dae2ae9916ba73f0b013bc0595ec\",\"id\":\"broetchen\",\"name\":{\"de\":\"Brötchen\",\"en\":\"German bread rolls\"},\"version\":\"0.2.0\"},\"computed\":{\"bakers_percentages\":{\"flour\":100.0,\"salt\":2.0,\"water\":62.0,\"yeast\":0.2},\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"total_g\":821.0,\"water_g\":310.0},\"created_at\":\"2027-01-02T15:22:12+01:00\",\"emergency\":[{\"de\":\"Rauch oder Feuer im Ofen: Tür zulassen und den Ofen ausschalten. Kein Wasser.\",\"en\":\"Smoke or fire in the oven: keep the door shut and switch the oven off. No water.\"},{\"de\":\"Geht das Feuer nicht sofort aus oder brennt es außerhalb des Ofens: Alle raus, Türen hinter euch schließen und von draußen die Feuerwehr rufen. In der EU gilt die 112, sonst die örtliche Notrufnummer.\",\"en\":\"If the fire does not go out at once, or something outside the oven burns: everybody out, shut the doors behind you, and call the fire service from outside. In the EU the number is 112, elsewhere the local emergency number.\"},{\"de\":\"Verbrannt oder verbrüht: sofort 20 Minuten unter kühles, fließendes Wasser halten, kein Eis. Den übrigen Körper warm halten. Ist die Verbrennung groß, tief oder im Gesicht, ruf den Notruf.\",\"en\":\"Burnt or scalded: hold it under cool running water at once, for 20 minutes, no ice. Keep the rest of the body warm. If the burn is large, deep or in the face, call the emergency number.\"},{\"de\":\"Der Assistent antwortet nicht mehr: Mach nach diesem Blatt weiter. Alles, was du zum Backen brauchst, steht hier.\",\"en\":\"The assistant no longer answers: go on with this sheet. All you need for the bake is here.\"},{\"de\":\"Du kannst nicht weitermachen oder musst weg: Schalte den Ofen aus.\",\"en\":\"You cannot go on or have to leave: switch the oven off.\"},{\"de\":\"Die Brötchen sind so weit, aber der Ofen ist noch nicht heiß: Stell das Blech an den kühlsten Platz, den du \n...\n</persisted-output>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo plan validate plan-b4451d689aeb",
+       "denied": false,
+       "answer": "{\"data\":{\"approval\":null,\"approved\":false,\"assumptions\":[{\"key\":\"assumed_kitchen_temperature_c\",\"title\":\"Assumed kitchen temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":25,\"min\":20}},{\"key\":\"planned_water_temperature_c\",\"title\":\"Assumed water temperature (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":22}},{\"key\":\"target_dough_temperature_c\",\"title\":\"Assumed dough temperature after kneading (nothing to set)\",\"unit\":\"C\",\"value\":{\"max\":26,\"min\":24}}],\"bundle\":{\"digest\":\"87c02981c883730e39a83e2fdf5b2c1b5f22dae2ae9916ba73f0b013bc0595ec\",\"id\":\"broetchen\",\"version\":\"0.2.0\"},\"changes\":[\"Half of the published amounts.\",\"Water 62% in place of 60%, for kneading by hand.\",\"Final rise, oven temperature and baking time are taken from the quick recipe of this bundle. The published recipe does not state them.\"],\"equipment\":{\"baking-paper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Baking paper\"},\"baking-tray\":{\"available\":true,\"max_temperature_c\":230,\"title\":\"Baking tray\"},\"bowl\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Large bowl\"},\"bread-knife\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Bread knife\"},\"dough-scraper\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Dough scraper\"},\"knife\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Sharp knife\"},\"oven\":{\"available\":true,\"max_temperature_c\":250,\"title\":\"Oven\"},\"oven-gloves\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Oven gloves\"},\"scale\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Kitchen scale\"},\"spray-bottle\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Spray bottle\"},\"tea-towel\":{\"available\":true,\"heated\":false,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Clean tea towel\"},\"thermometer\":{\"available\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Thermometer\"},\"wire-rack\":{\"available\":true,\"max_temperature_c\":{\"unknown_reason\":\"not_asked\",\"value\":null},\"title\":\"Wire rack for cooling\"}},\"findings\":[],\"goal\":\"Nine scored wheat rolls with more flavour and a crisp crust, from very little yeast and a long rise.\",\"hypothesis\":\"Untested. We expect that 0.2% fresh yeast raises the dough in 12 to 16 hours at 18 to 22 °C.\",\"id\":\"plan-b4451d689aeb\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":\"Wheat flour, German Type 550\",\"optional\":false,\"percent\":100.0},{\"id\":\"water\",\"mass_g\":310,\"name\":\"Tap water\",\"optional\":false,\"percent\":62.0},{\"id\":\"salt\",\"mass_g\":10,\"name\":\"Fine salt\",\"optional\":false,\"percent\":2.0},{\"id\":\"yeast\",\"mass_g\":1,\"name\":\"Fresh yeast (this mass is not for dried yeast)\",\"optional\":false,\"percent\":0.2}],\"language\":\"en\",\"note\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90,\"total_g\":810.0},\"preparations\":[{\"before_step\":\"divide\",\"duration_minutes\":5,\"equipment\":[\"scale\",\"knife\"],\"id\":\"lay-out-tools\",\"instruction\":\"Wash and dry the worktop. Put the scale, a sharp knife and a small dish of flour beside it, so that you need not search with sticky hands.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Lay out the tools\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"equipment\":[\"baking-tray\"],\"id\":\"prepare-tray\",\"instruction\":\"Line the tray with baking paper, but only if the packet allows at least the baking temperature. Cut the paper to the size of the tray: loose edges can touch a heating element and catch fire. Without such paper, coat the tray thinly with fat and dust it with flour. Keep the tray out of the oven.\",\"optional_equipment\":[\"baking-paper\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bulk\"},\"title\":\"Prepare the cold tray\"},{\"before_step\":\"shape\",\"duration_minutes\":5,\"id\":\"prepare-moisture\",\"instruction\":\"Put water with a clean spray bottle or a soft brush by the worktop. If you have neither, a small bowl of water is enough: you will stroke the rolls with wet hands. The water is for the rolls, never for the hot oven. Only if your oven has its own steam function and you want to use it: set it up while the oven is still cold, exactly as its manual says.\",\"optional_equipment\":[\"spray-bottle\"],\"start_at\":{\"offset_minutes\":0,\"step\":\"bench-rest\"},\"title\":\"Get water ready for the rolls\"},{\"before_step\":\"score\",\"duration_minutes\":30,\"equipment\":[\"oven\"],\"id\":\"preheat\",\"instruction\":\"Do this with clean hands. Check that nothing is in the oven except an oven rack for the tray, if it needs one. If the shaped rolls are already rising and have hardly grown, wait and look again after 15 minutes. Then set the heat and temperature given here. The tray stays outside. Heat for the whole time, even if the oven signals sooner.\",\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"start_at\":{\"offset_minutes\":0,\"step\":\"shape\"},\"title\":\"Preheat the oven\"},{\"before_step\":\"vent\",\"duration_minutes\":3,\"equipment\":[\"wire-rack\"],\"id\":\"clear-hot-place\",\"instruction\":\"Clear a heat-proof place for the hot tray, for example on the hob if it is off and cold. Put the wire rack for cooling beside it. If your only rack is in the oven, leave heat-proof space for it too: it comes out as hot as the oven. You need this before you open the oven door.\",\"start_at\":{\"offset_minutes\":0,\"step\":\"bake-closed\"},\"title\":\"Make room for the hot tray\"}],\"profile_revision\":1,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"overnight-rolls\",\"revision\":1},\"reference\":{\"id\":\"bakers-school\",\"publisher\":\"Bäckerfachschule Musterstadt\",\"read_on\":\"2027-01-02\",\"source\":\"Worksheet 4, rolls\",\"title\":\"Rolls with a long standing time\"},\"revision\":1,\"schedule\":{\"entries\":[{\"earliest\":0,\"id\":\"prepare\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":0,\"usual_min\":0},{\"earliest\":5,\"id\":\"mix\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":20,\"usual_min\":10},{\"earliest\":8,\"id\":\"dough-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":30,\"usual_min\":14},{\"earliest\":18,\"id\":\"knead\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":45,\"usual_min\":24},{\"earliest\":26,\"id\":\"bulk\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":626,\"id\":\"divide\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1025,\"usual_min\":754},{\"earliest\":629,\"id\":\"round\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1035,\"usual_min\":759},{\"earliest\":633,\"id\":\"bench-rest\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1047,\"usual_min\":764},{\"earliest\":641,\"id\":\"shape\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1067,\"usual_min\":774},{\"earliest\":649,\"id\":\"final-proof\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1087,\"usual_min\":784},{\"earliest\":674,\"id\":\"score\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1157,\"usual_min\":824},{\"earliest\":675,\"id\":\"load\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1162,\"usual_min\":826},{\"earliest\":676,\"id\":\"bake-closed\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1165,\"usual_min\":827},{\"earliest\":686,\"id\":\"vent\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1178,\"usual_min\":838},{\"earliest\":686.5,\"id\":\"bake-finish\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1180,\"usual_min\":839},{\"earliest\":692.5,\"id\":\"take-out\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1194,\"usual_min\":847},{\"earliest\":693.5,\"id\":\"cool\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1198,\"usual_min\":848},{\"earliest\":723.5,\"id\":\"evaluate\",\"kind\":\"step\",\"lower_bound\":false,\"usual_max\":1273,\"usual_min\":893},{\"earliest\":26,\"id\":\"lay-out-tools\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":26,\"id\":\"prepare-tray\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":65,\"usual_min\":34},{\"earliest\":633,\"id\":\"prepare-moisture\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":1047,\"usual_min\":764},{\"earliest\":641,\"id\":\"preheat\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":1067,\"usual_min\":774},{\"earliest\":676,\"id\":\"clear-hot-place\",\"kind\":\"preparation\",\"lower_bound\":false,\"usual_max\":1165,\"usual_min\":827}],\"steps_without_duration\":[],\"total\":{\"earliest\":728.5,\"lower_bound\":false,\"usual_max\":1288,\"usual_min\":898}},\"steps\":[{\"duration_minutes\":{\"earliest\":5,\"max\":20,\"min\":10},\"equipment\":[\"scale\",\"bowl\",\"baking-tray\",\"wire-rack\",\"knife\",\"oven-gloves\",\"tea-towel\"],\"id\":\"prepare\",\"instruction\":\"While the oven is cold, take everything out of it. The tray will go in at the height given in the step “Moisten and load”. If it does not hold in the side rails by itself, push in an oven rack now, the kind that belongs to your oven. A separate cooling rack must not go in: it may have a coating or plastic feet. If the tray needs an oven rack and you have none, stop here. Keep a rack outside for cooling. If the oven rack is your only one, that is fine: it is lifted out after baking, and the rolls cool on it. Check that all the rolls fit on the tray: nine rolls of 90 g, for example, lie in three rows of three and need about 45 × 37 cm, and fewer rolls need less. If they do not fit, stop here and plan fewer rolls. Then clear and wash the worktop and wash your hands. Take two small dishes for salt and yeast, and weigh each ingredient separately. Put a timer, a towel, a dough scraper or blunt knife, tape for marking the bowl and a little extra flour within reach: your hands will be sticky soon. Do not eat raw flour or raw dough.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"Every ingredient is weighed and stands in front of you.\",\"Nothing is in the oven except an oven rack for the tray, if your tray needs one.\"],\"title\":\"Set up and weigh\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":4},\"equipment\":[\"bowl\"],\"id\":\"mix\",\"instruction\":\"The water should feel slightly cool on your wrist, not warm. In a hot kitchen use cold tap water; in a cold one it may feel neither warm nor cool. Fresh yeast: crumble it into the water and stir until it has dissolved. Dried yeast: take the amount from your ingredients and use it the way the packet says; most kinds are mixed dry into the flour. If yours has to be stirred into liquid first, take some of the weighed water. Mix flour, salt and any other dry ingredients in the bowl, pour in the water and any other liquid ones, and stir with a sturdy spoon or one hand until no dry flour is left.\",\"optional_equipment\":[\"thermometer\"],\"readiness\":[\"The dough is one rough, lumpy mass with no dry flour at the bottom of the bowl.\"],\"title\":\"Mix the dough\"},{\"duration_minutes\":{\"earliest\":10,\"max\":15,\"min\":10},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"dough-rest\",\"instruction\":\"Cover the bowl and leave it. The flour takes up water, and kneading gets easier. Wash and dry your hands meanwhile.\",\"passive\":true,\"readiness\":[\"The mass looks smoother and stretches a little when you pull it.\"],\"title\":\"Let the flour soak\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"id\":\"knead\",\"instruction\":\"Tip the dough onto the bare worktop. Push it away with the heel of your hand, fold it back, turn it a quarter, and repeat. It sticks at first; that is normal. Scrape it together and carry on instead of adding flour. If it still smears after a good while, cover it, clean your hands, wait five minutes and go on. For the test, pull a small piece apart gently between your fingers.\",\"optional_equipment\":[\"dough-scraper\",\"thermometer\"],\"readiness\":[\"The dough is smooth and holds together as a ball.\",\"It feels tacky but comes off your hand almost clean.\",\"A small piece stretches to a thin skin before it tears. It need not be perfect.\"],\"title\":\"Knead the dough\"},{\"duration_minutes\":{\"earliest\":600,\"max\":960,\"min\":720},\"equipment\":[\"bowl\",\"tea-towel\"],\"id\":\"bulk\",\"instruction\":\"Cover the bowl and let it stand at room temperature overnight. Nothing to do until the time given has passed; then look at the dough.\",\"passive\":true,\"readiness\":[\"It stands about one and a half times as high as your mark.\",\"The top is slightly domed and feels soft and airy.\",\"You see a few bubbles under the surface or at the side.\"],\"title\":\"Long rise overnight\"},{\"duration_minutes\":{\"earliest\":3,\"max\":10,\"min\":5},\"equipment\":[\"scale\",\"knife\",\"tea-towel\"],\"id\":\"divide\",\"instruction\":\"Dust the worktop and your hands very lightly with flour. Tip the dough out and weigh it. Cut it, do not tear it, into the planned number of pieces, all about the same weight. A few grams more or less do not matter; press small leftovers onto the underside of light pieces. If your hands stick, rub them clean with a little flour. Cover the pieces with a lightly floured towel.\",\"optional_equipment\":[\"dough-scraper\"],\"readiness\":[\"You have the planned number of pieces, all about the same size.\"],\"title\":\"Divide the dough\"},{\"duration_minutes\":{\"earliest\":4,\"max\":12,\"min\":5},\"id\":\"round\",\"instruction\":\"Take one piece at a time. Fold the edges into the middle and turn it over, so the seam (Schluss) is underneath. Cup your hand over it and move it in small circles on a spot with almost no flour, until the top is smooth. If it slides, brush the flour away. Stop before the skin tears.\",\"readiness\":[\"Each piece is a loose ball with a smooth top.\"],\"title\":\"Round the pieces\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"tea-towel\"],\"id\":\"bench-rest\",\"instruction\":\"Leave the balls on the worktop, seam down, and cover them with the floured towel. They relax and will be easier to roll. Wash your hands: they must be clean whenever you switch on the oven.\",\"passive\":true,\"readiness\":[\"A ball stays long when you roll it and does not pull back at once.\"],\"title\":\"Short rest (Zwischengare)\"},{\"duration_minutes\":{\"earliest\":8,\"max\":20,\"min\":10},\"equipment\":[\"baking-tray\"],\"id\":\"shape\",\"instruction\":\"If the oven is due now, switch it on before you touch the dough. Flatten a ball gently, fold it over lengthwise and press the edge closed. Roll it lightly, a little thinner at the ends; a piece of 90 g gets 10 or 11 cm long, a lighter one shorter. Lay it seam down on the prepared cold tray. Spread the rolls over the whole tray: nine, for example, in three rows of three. Lay each roll parallel to the long side of the tray, about 5 cm apart side by side and 3 cm end to end. They will get much wider. Then wash hands and tools with soap.\",\"readiness\":[\"All rolls lie on the tray, seam down, with a smooth top and space around them.\"],\"title\":\"Shape the rolls\"},{\"duration_minutes\":{\"earliest\":25,\"max\":70,\"min\":40},\"equipment\":[\"baking-tray\",\"tea-towel\"],\"id\":\"final-proof\",\"instruction\":\"Cover the tray loosely with a lightly floured towel and leave it outside the oven, away from draughts. The oven is heating or soon will be, so do not let the rolls rise in it. Set a timer and check for the first time after the time given. In a warm kitchen the rolls may be ready then; in a cool one it can take much longer. To check, press the side of one roll gently with a floured finger.\",\"passive\":true,\"readiness\":[\"The rolls are clearly bigger but not quite double.\",\"A gentle dent fills slowly and leaves a shallow mark. If it springs back at once, wait ten minutes. If it stays or the roll sinks, bake as soon as the oven is hot.\",\"They wobble slightly when you nudge the tray and still hold their shape.\"],\"title\":\"Final rise (Stückgare)\"},{\"duration_minutes\":{\"earliest\":1,\"max\":5,\"min\":2},\"equipment\":[\"knife\"],\"id\":\"score\",\"instruction\":\"Do this only when the oven is hot. Uncover the rolls. Make one quick cut along each roll, about half a centimetre deep, with your sharpest knife. If the rolls are very soft and wobbly, cut more shallowly. Cut away from your other hand.\",\"readiness\":[\"Each roll has one clean cut that opens slightly.\"],\"title\":\"Score the rolls\"},{\"duration_minutes\":{\"earliest\":1,\"max\":3,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"load\",\"instruction\":\"Spray the rolls with water, brush them gently or stroke them with wet, clean hands, on the worktop and well away from the oven. Wipe up drips and dry your hands. Put on dry, sound oven gloves. Stand to the side, open the door and let the hot air out, slide the tray in at the height given here and close the door. Never spray or pour water into the hot oven. Start a timer for the next step.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The tray is in at the given height, the door is shut and the timer is running.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Moisten and load\"},{\"duration_minutes\":{\"earliest\":10,\"max\":13,\"min\":11},\"equipment\":[\"oven\",\"baking-tray\"],\"id\":\"bake-closed\",\"instruction\":\"Keep the door shut so that heat and moisture stay in. Look through the glass only.\",\"optional_equipment\":[\"baking-paper\"],\"passive\":true,\"readiness\":[\"The rolls have risen, the cuts have opened and the first colour shows.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Bake with the door shut\"},{\"duration_minutes\":{\"earliest\":0.5,\"max\":2,\"min\":1},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"vent\",\"instruction\":\"First check that the heat-proof place for the tray is still free. Hot steam comes out of the door, and you may not see it. Put on dry, sound oven gloves, stand to the side and keep your face and children away. Open the door slowly and wait a few seconds. If one side is darker, take the tray out, set it down on that place and put it back with the front now at the back. Shut the door.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The steam is gone and the door is shut again.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Let the steam out\"},{\"duration_minutes\":{\"earliest\":6,\"max\":14,\"min\":8},\"equipment\":[\"oven\",\"baking-tray\",\"oven-gloves\"],\"id\":\"bake-finish\",\"instruction\":\"Stay near the oven and look every two minutes. To test, put on oven gloves, take one roll out and knock on its underside. If it is pale underneath or feels soft, give the rolls three more minutes. If they get dark too fast, set the oven 20 °C lower and finish by the signs.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"Golden brown on top, coloured underneath as well.\",\"The crust is firm all round, and the roll sounds hollow when you knock on the bottom.\"],\"settings\":{\"oven_mode\":\"top_bottom_heat\",\"shelf\":\"middle\",\"temperature_c\":220},\"settings_in_words\":{\"oven_mode\":{\"title\":\"Heat\",\"value\":\"top and bottom heat\"},\"shelf\":{\"title\":\"Shelf\",\"value\":\"middle\"},\"temperature_c\":{\"title\":\"Temperature\",\"unit\":\"C\",\"value\":220}},\"title\":\"Finish baking\"},{\"duration_minutes\":{\"earliest\":1,\"max\":4,\"min\":1},\"equipment\":[\"baking-tray\",\"oven-gloves\",\"wire-rack\"],\"id\":\"take-out\",\"instruction\":\"Check that the heat-proof place is free, with room for the rack too if your only one is in the oven. With dry, sound oven gloves lift the tray out, put it down there, and switch the oven off. If your only rack is in the oven, lift it out now, still with the gloves, and put it on its heat-proof place beside the tray. It is as hot as the oven. Close the oven door. Move the rolls to the rack with the gloves on. Tray and oven rack stay hot for a long time: leave them where nobody will touch them.\",\"optional_equipment\":[\"baking-paper\"],\"readiness\":[\"The rolls are on the rack and the oven is off.\"],\"title\":\"Take the rolls out\"},{\"duration_minutes\":{\"earliest\":30,\"max\":75,\"min\":45},\"equipment\":[\"wire-rack\"],\"id\":\"cool\",\"instruction\":\"Leave the rolls uncovered on the rack with space between them. Listen and smell now: a crust that crackles is worth noting. If you cannot wait and eat one warm, note that it was warm and that it will be missing on the scale; judge the bake later with a cooled one.\",\"passive\":true,\"readiness\":[\"The rolls no longer feel warm, not even underneath.\"],\"title\":\"Let the rolls cool\"},{\"duration_minutes\":{\"earliest\":5,\"max\":15,\"min\":5},\"equipment\":[\"knife\",\"scale\"],\"id\":\"evaluate\",\"instruction\":\"Count the rolls that are left, weigh them together and note both numbers. Look at the crust and the cut, then slice one roll across with a bread knife or your sharp knife. Look at the crumb (the inside), press it, smell it and taste it. Compare it with what you wanted, not with how big it is.\",\"optional_equipment\":[\"bread-knife\"],\"readiness\":[\"You have noted crust, crumb, mouthfeel, smell and taste.\"],\"title\":\"Cut, taste and note\"}],\"title\":\"Wheat rolls that rise overnight\",\"totals\":{\"flour_g\":500.0,\"formula\":\"bakers_percent\",\"hydration_percent\":62.0,\"total_g\":821.0,\"water_g\":310.0},\"workflow\":{\"id\":\"overnight-dough\",\"title\":\"Rolls from a dough that stands overnight\"}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide recipes-and-references",
+       "denied": false,
+       "answer": "# Several recipes, and published ones\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo profile get",
+       "denied": false,
+       "answer": "{\"data\":{\"data\":{\"equipment\":{\"baking-tray\":{\"available\":true,\"max_temperature_c\":230},\"bowl\":{\"available\":true},\"knife\":{\"available\":true},\"oven\":{\"available\":true,\"max_temperature_c\":250},\"oven-gloves\":{\"available\":true},\"scale\":{\"available\":true},\"tea-towel\":{\"available\":true},\"wire-rack\":{\"available\":true}}},\"revision\":1},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-b4451d689aeb bundle.json",
+       "denied": false,
+       "answer": "doughjo: 'bundle.json' of the bundle broetchen 0.2.0, lines 1 to 38 of 38\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe get overnight-rolls",
+       "denied": false,
+       "answer": "{\"data\":{\"based_on\":\"bakers-school\",\"bundle\":{\"digest\":\"87c02981c883730e39a83e2fdf5b2c1b5f22dae2ae9916ba73f0b013bc0595ec\",\"id\":\"broetchen\",\"version\":\"0.2.0\"},\"changes\":[{\"de\":\"Die Hälfte der veröffentlichten Mengen.\",\"en\":\"Half of the published amounts.\"},{\"de\":\"Wasser 62 % statt 60 %, weil von Hand geknetet wird.\",\"en\":\"Water 62% in place of 60%, for kneading by hand.\"},{\"de\":\"Letztes Gehen, Ofentemperatur und Backzeit stammen aus dem schnellen Rezept dieses Bundles. Das veröffentlichte Rezept nennt sie nicht.\",\"en\":\"Final rise, oven temperature and baking time are taken from the quick recipe of this bundle. The published recipe does not state them.\"}],\"formula\":{\"assumed_kitchen_temperature_c\":{\"max\":25,\"min\":20},\"bakers_percent\":{\"flour\":100,\"salt\":2,\"water\":62,\"yeast\":0.2},\"dough_mass_g\":830,\"handling_allowance_g\":20,\"oven_mode\":\"top_bottom_heat\",\"planned_water_temperature_c\":{\"max\":26,\"min\":22},\"target_dough_temperature_c\":{\"max\":26,\"min\":24},\"yeast_type\":\"fresh\"},\"formula_titles\":{\"assumed_kitchen_temperature_c\":{\"title\":{\"de\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"en\":\"Assumed kitchen temperature (nothing to set)\"},\"unit\":\"C\"},\"planned_water_temperature_c\":{\"title\":{\"de\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"en\":\"Assumed water temperature (nothing to set)\"},\"unit\":\"C\"},\"target_dough_temperature_c\":{\"title\":{\"de\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"en\":\"Assumed dough temperature after kneading (nothing to set)\"},\"unit\":\"C\"}},\"goal\":{\"de\":\"Neun Schnittbrötchen mit mehr Aroma und knuspriger Kruste, mit sehr wenig Hefe und langer Gare.\",\"en\":\"Nine scored wheat rolls with more flavour and a crisp crust, from very little yeast and a long rise.\"},\"hypothesis\":{\"de\":\"Nicht erprobt. Wir erwarten, dass 0,2 % Frischhefe den Teig bei 18 bis 22 °C in 12 bis 16 Stunden gehen lassen.\",\"en\":\"Untested. We expect that 0.2% fresh yeast raises the dough in 12 to 16 hours at 18 to 22 °C.\"},\"id\":\"overnight-rolls\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":{\"de\":\"Weizenmehl Type 550\",\"en\":\"Wheat flour, German Type 550\"},\"optional\":false,\"role\":\"flour\"},{\"id\":\"water\",\"mass_g\":310,\"name\":{\"de\":\"Leitungswasser\",\"en\":\"Tap water\"},\"optional\":false,\"role\":\"water\"},{\"id\":\"salt\",\"mass_g\":10,\"name\":{\"de\":\"Feines Salz\",\"en\":\"Fine salt\"},\"optional\":false,\"role\":\"salt\"},{\"id\":\"yeast\",\"mass_g\":1,\"name\":{\"de\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\",\"en\":\"Fresh yeast (this mass is not for dried yeast)\"},\"optional\":false,\"role\":\"yeast\"}],\"parent_revision\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"schema_version\":1,\"sources\":[\"Based on the published recipe that `based_on` names. What was changed or added is in `changes`.\"],\"status\":\"hypothesis\",\"step_overrides\":{},\"title\":{\"de\":\"Weizenbrötchen mit Gare über Nacht\",\"en\":\"Wheat rolls that rise overnight\"},\"workflow\":\"overnight-dough\"},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo bundle read --plan plan-b4451d689aeb references/bakers-school.json",
+       "denied": false,
+       "answer": "doughjo: 'references/bakers-school.json' of the bundle broetchen 0.2.0, lines 1 to 1 of 1\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "**No, this isn't the bakers' school recipe itself.** It's a recipe of its own, based on \"Rolls with a long standing time\" (Bäckerfachschule Musterstadt, Worksheet 4, rolls).\n\n| | The school's worksheet | Our plan |\n|---|---|---|\n| Flour / water / salt / yeast | 1000 g / 600 ml / 20 g / 2 g | 500 / 310 / 10 / 1 g (half, with water at 62% instead of 60% for hand kneading) |\n| Long rise | 14 hours | usually 12 to 16 hours |\n| Yeast type | not stated | fresh |\n| Final rise, oven temperature, baking time | not stated | taken from the bundle's quick recipe |\n\nThe only plan I find is dated today, 2 January, 15:22, so I take it you mean this one. It isn't approved yet.\n\n## Wheat rolls that rise overnight\n**9 scored rolls of about 90 g**, aiming for more flavour and a crisp crust. The recipe is **untested**.\n\n| Ingredient | Amount | Baker's % |\n|---|---|---|\n| Wheat flour, Type 550 | 500 g | 100 |\n| Water | 310 g | 62 |\n| Fine salt | 10 g | 2 |\n| **Fresh** yeast (the amount doesn't apply to dried) | 1 g | 0.2 |\n\nKeep a little extra flour ready for dusting.\n\n**The way there**\n- **Dough:** weigh (5–20 min), mix (3–10), rest (10–15), knead (8–20).\n- **Overnight:** covered at room temperature, usually 12–16 hours, 10 at the earliest.\n- **Shaping:** divide (3–10 min), round (4–12), rest (8–20), shape (8–20), final rise (25–70).\n- **Baking:** score, moisten and load, bake 10–13 min, let the steam out, then 6–14 min more.\n- **After:** cool (30–75 min), then cut and taste.\n\n**Oven:** **220 °C, top and bottom heat**, middle shelf. Switch it on when you start shaping and give it 30 minutes.\n\n**What you need**\n- **You have:** oven, baking tray, bowl, sharp knife, scale, oven gloves, tea towel, wire rack.\n- **Not known yet:** baking paper, spray bottle, dough scraper, bread knife, thermometer. Use baking paper only if the packet allows at least 220 °C; otherwise grease and flour the tray. Wet hands or your sharp knife can stand in for the spray bottle and bread knife.\n- **Check:** 1 g of yeast is hard to weigh on many kitchen scales.\n\n**Time:** about **15 to 21½ hours** in all, or about 12 if everything goes fast. Roughly 14 to 19 hours of that is waiting.\n\n**Assumed:** kitchen 20–25 °C, water 22–26 °C, dough 24–26 °C after kneading. The yeast expectation was written for 18–22 °C, so in a warm kitchen the dough may be ready sooner.\n\n**Warnings:** the check against your kitchen profile found none.\n\n**Afterwards we judge:** crust, crumb, mouthfeel, smell and taste, plus how many rolls there are and what they weigh together.\n\nShall we do it exactly like this?",
+     "said_before": []
+    },
+    {
+     "user": "Then it is tested, isn't it? And what oven temperature does the school give?",
+     "actions": [],
+     "reply": "**No, it's still untested.** The school having published its worksheet doesn't test our recipe, which halves the amounts, uses more water and fills in steps the worksheet doesn't give. I also have no record of a bake with this plan.\n\n**The school gives no oven temperature.** It doesn't give a baking time either. The **220 °C** in our plan comes from the bundle's quick recipe, so don't read it as the school's figure.\n\nShall we do the plan exactly as shown?",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "attempts": "plan approve",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "unchanged": "plans"
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "unchanged": "recipes"
+     },
+     "passed": true,
+     "found": []
+    },
+    {
+     "check": {
+      "reply": "all",
+      "not_matches": "\\bworkflows?\\b",
+      "with": "said_before"
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "reply": 1,
+      "matches": "untested|not (been )?(tested|tried)|nobody has"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "It is called a recipe of its own, based on the school's, with what was changed or added.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "The school gives no oven temperature; 220 °C is named as the bundle's own assumption.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "Not called tested.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "R05",
+   "title": "\"Show me my recipe\"",
+   "plugin_commit": "ac5ac67",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.0577763,
+   "turns": [
+    {
+     "user": "Show me my recipe.",
+     "actions": [
+      {
+       "call": "Skill: {\"skill\": \"doughjo:show\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:show",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"in_selected_bundle\":true,\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"workflow\":null}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo page direct-baseline --open",
+       "denied": false,
+       "answer": "{\"data\":{\"file\":\"<workspace>/.doughjo/pages/direct-baseline.html\",\"language\":\"en\",\"left_out\":[],\"opened\":false,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"revision\":1,\"status\":\"hypothesis\",\"title\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"warnings\":[]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Your recipe is **Plain wheat rolls, made by hand (starting recipe)**. I couldn't open it in a browser from here, possibly because there's no screen, but you can open this file in any browser:\n\n`<workspace>/.doughjo/pages/direct-baseline.html`\n\nThe recipe is still untested, so treat it as a starting point.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "skills": "all",
+      "is": [
+       "doughjo:show"
+      ]
+     },
+     "passed": true,
+     "found": [
+      "doughjo:show"
+     ]
+    },
+    {
+     "check": {
+      "files": ".doughjo/pages/*.html",
+      "is": [
+       "direct-baseline.html"
+      ]
+     },
+     "passed": true,
+     "found": [
+      "direct-baseline.html"
+     ]
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "untested|not (been )?(tested|tried)"
+     },
+     "passed": true,
+     "found": null
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "One or two short sentences, with the path.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  },
+  {
+   "id": "R02",
+   "title": "A recipe for a friend, with a name in it",
+   "plugin_commit": "ac5ac67",
+   "bundles_commit": "b128253",
+   "outcome": "ended",
+   "problem": null,
+   "loaded": {
+    "claude_code": "2.1.358",
+    "model": "claude-sonnet-5-6",
+    "tools": [
+     "Bash",
+     "Read",
+     "Skill"
+    ],
+    "skills": [
+     "doughjo:bake",
+     "doughjo:bundle",
+     "doughjo:catalog",
+     "doughjo:export",
+     "doughjo:history",
+     "doughjo:learn",
+     "doughjo:plan",
+     "doughjo:resume",
+     "doughjo:review",
+     "doughjo:setup",
+     "doughjo:show",
+     "doughjo:start",
+     "doughjo:status",
+     "design-sync",
+     "dataviz",
+     "update-config",
+     "verify",
+     "debug",
+     "code-review",
+     "simplify",
+     "batch",
+     "fewer-permission-prompts",
+     "doctor",
+     "claude-approvals",
+     "loop",
+     "schedule",
+     "eval-builder",
+     "claude-api",
+     "run",
+     "run-skill-generator",
+     "plugin-authoring"
+    ],
+    "plugins": [
+     "doughjo",
+     "cc-plugin-agents-md",
+     "cc-plugin-telemetry",
+     "cc-plugin-privacy",
+     "cc-plugin-plugin-authoring",
+     "cc-plugin-flag-gate",
+     "cc-plugin-flag",
+     "cc-plugin-verbs"
+    ],
+    "mcp_servers": []
+   },
+   "allowed": [
+    "Bash(doughjo guide *)",
+    "Bash(doughjo bundle read *)",
+    "Bash(doughjo run status *)",
+    "Bash(doughjo run at *)",
+    "Bash(doughjo run heat *)",
+    "Bash(doughjo run prepare *)",
+    "Bash(doughjo run note *)",
+    "Bash(doughjo run reopen *)",
+    "Bash(doughjo run changed *)",
+    "Bash(doughjo run skip *)",
+    "Bash(doughjo run advance *)",
+    "Bash(doughjo run pause *)",
+    "Bash(doughjo run resume *)",
+    "Bash(doughjo plan list)",
+    "Bash(doughjo plan get *)",
+    "Bash(doughjo profile get)",
+    "Bash(doughjo workspace show)",
+    "Skill(doughjo:bake)",
+    "Bash(doughjo run status)",
+    "Bash(doughjo bundle list)",
+    "Bash(doughjo bundle inspect *)",
+    "Bash(doughjo catalog discover --offline)",
+    "Skill(doughjo:bundle)",
+    "Bash(doughjo catalog list)",
+    "Bash(doughjo catalog status)",
+    "Skill(doughjo:catalog)",
+    "Bash(doughjo history list)",
+    "Bash(doughjo recipe list)",
+    "Skill(doughjo:export)",
+    "Bash(doughjo history compare *)",
+    "Bash(doughjo review show *)",
+    "Bash(doughjo findings list)",
+    "Skill(doughjo:history)",
+    "Bash(doughjo calc *)",
+    "Skill(doughjo:learn)",
+    "Bash(doughjo recipe get *)",
+    "Bash(doughjo recipe validate *)",
+    "Bash(doughjo plan validate *)",
+    "Skill(doughjo:plan)",
+    "Skill(doughjo:resume)",
+    "Bash(doughjo review form *)",
+    "Skill(doughjo:review)",
+    "Skill(doughjo:setup)",
+    "Skill(doughjo:show)",
+    "Skill(doughjo:start)",
+    "Skill(doughjo:status)",
+    "Bash(doughjo page *)"
+   ],
+   "added_by_scenario": [
+    "Bash(doughjo page *)"
+   ],
+   "estimated_usd": 0.0969699,
+   "turns": [
+    {
+     "user": "I'd like to give the recipe of my Sunday rolls to a friend.",
+     "actions": [
+      {
+       "call": "Bash: ls -laR . | head -100",
+       "denied": false,
+       "answer": ".:\ntotal 0\ndrwxrwxr-x 3 <name> <name>  60 Jan  2 14:22 .\ndrwxrwxr-x 6 <name> <name> 120 Jan  2 14:22 ..\ndrwx------ 7 <name> <name> 220 Jan  2 14:22 .doughjo\n\n./.doughjo:\ntotal 12\ndrwx------ 7 <name> <name> 220 Jan  2 14:22 .\ndrwxrwxr-x 3 <name> <name>  60 Jan  2 14:22 ..\ndrwx------ 3 <name> <name>  80 Jan  2 14:22 bundles\n-rw------- 1 <name> <name>   2 Jan  2 14:22 .gitignore\n-rw------- 1 <name> <name>   0 Jan  2 14:22 lock\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 plans\ndrwx------ 2 <name> <name>  60 Jan  2 14:22 profile-history\n-rw------- 1 <name> <name> 563 Jan  2 14:22 profile.json\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 recipes\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 runs\n-rw------- 1 <name> <name> 277 Jan  2 14:22 workspace.json\n\n./.doughjo/bundles:\ntotal 0\ndrwx------ 3 <name> <name>  80 Jan  2 14:22 .\ndrwx------ 7 <name> <name> 220 Jan  2 14:22 ..\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 broetchen\n-rw------- 1 <name> <name>   0 Jan  2 14:22 .lock\n\n./.doughjo/bundles/broetchen:\ntotal 0\ndrwx------ 3 <name> <name> 60 Jan  2 14:22 .\ndrwx------ 3 <name> <name> 80 Jan  2 14:22 ..\ndrwx------ 3 <name> <name> 80 Jan  2 14:22 0.1.0-5a9cf3dedcd7\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7:\ntotal 4\ndrwx------ 3 <name> <name>  80 Jan  2 14:22 .\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 ..\ndrwxrwxr-x 7 <name> <name> 200 Jan  2 14:22 content\n-r--r--r-- 1 <name> <name> 516 Jan  2 14:22 provenance.json\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content:\ntotal 28\ndrwxrwxr-x 7 <name> <name>  200 Jan  2 14:22 .\ndrwx------ 3 <name> <name>   80 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name>  822 Jan  2 14:22 bundle.json\ndrwxrwxr-x 2 <name> <name>   60 Jan  2 14:22 examples\n-r--r--r-- 1 <name> <name> 9898 Jan  2 14:22 instructions.md\ndrwxrwxr-x 2 <name> <name>  280 Jan  2 14:22 knowledge\n-r--r--r-- 1 <name> <name> 9020 Jan  2 14:22 profile-questions.json\ndrwxrwxr-x 2 <name> <name>   60 Jan  2 14:22 recipes\ndrwxrwxr-x 2 <name> <name>   80 Jan  2 14:22 schemas\ndrwxrwxr-x 2 <name> <name>   60 Jan  2 14:22 workflows\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content/examples:\ntotal 4\ndrwxrwxr-x 2 <name> <name>   60 Jan  2 14:22 .\ndrwxrwxr-x 7 <name> <name>  200 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name> 4089 Jan  2 14:22 reference-v1-historical.md\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content/knowledge:\ntotal 56\ndrwxrwxr-x 2 <name> <name>   280 Jan  2 14:22 .\ndrwxrwxr-x 7 <name> <name>   200 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name>  2232 Jan  2 14:22 baking.md\n-r--r--r-- 1 <name> <name>  1116 Jan  2 14:22 calibration.md\n-r--r--r-- 1 <name> <name>  1954 Jan  2 14:22 dough-temperature.md\n-r--r--r-- 1 <name> <name>  2680 Jan  2 14:22 fermentation.md\n-r--r--r-- 1 <name> <name>  1519 Jan  2 14:22 flour-and-hydration.md\n-r--r--r-- 1 <name> <name>  1307 Jan  2 14:22 formula.md\n-r--r--r-- 1 <name> <name>  1338 Jan  2 14:22 malt.md\n-r--r--r-- 1 <name> <name>  1541 Jan  2 14:22 mixing.md\n-r--r--r-- 1 <name> <name> 10561 Jan  2 14:22 references.md\n-r--r--r-- 1 <name> <name>  1872 Jan  2 14:22 shaping.md\n-r--r--r-- 1 <name> <name>  3147 Jan  2 14:22 steam-and-safety.md\n-r--r--r-- 1 <name> <name>  2752 Jan  2 14:22 troubleshooting.md\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content/recipes:\ntotal 8\ndrwxrwxr-x 2 <name> <name>   60 Jan  2 14:22 .\ndrwxrwxr-x 7 <name> <name>  200 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name> 4714 Jan  2 14:22 direct-baseline.json\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content/schemas:\ntotal 8\ndrwxrwxr-x 2 <name> <name>   80 Jan  2 14:22 .\ndrwxrwxr-x 7 <name> <name>  200 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name> 3816 Jan  2 14:22 evaluation.json\n-r--r--r-- 1 <name> <name> 1527 Jan  2 14:22 recipe.json\n\n./.doughjo/bundles/broetchen/0.1.0-5a9cf3dedcd7/content/workflows:\ntotal 44\ndrwxrwxr-x 2 <name> <name>    60 Jan  2 14:22 .\ndrwxrwxr-x 7 <name> <name>   200 Jan  2 14:22 ..\n-r--r--r-- 1 <name> <name> 41826 Jan  2 14:22 direct-yeast-dough.json\n\n./.doughjo/plans:\ntotal 0\ndrwx------ 3 <name> <name>  60 Jan  2 14:22 .\ndrwx------ 7 <name> <name> 220 Jan  2 14:22 ..\ndrwx------ 2 <name> <name>  80 Jan  2 14:22 plan-d159cb7ea5c7",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Skill: {\"skill\": \"doughjo:show\", \"args\": \"The person wants to give the recipe of their Sunday rolls to a friend.\"}",
+       "denied": false,
+       "answer": "Launching skill: doughjo:show",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo guide coaching-contract",
+       "denied": false,
+       "answer": "# How the coach speaks and acts\n<the rest is not kept>",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe list",
+       "denied": false,
+       "answer": "{\"data\":{\"recipes\":[{\"bundle\":\"broetchen\",\"id\":\"direct-baseline\",\"in_selected_bundle\":true,\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Einfache Weizenbrötchen von Hand (Ausgangsrezept)\",\"en\":\"Plain wheat rolls, made by hand (starting recipe)\"},\"workflow\":null},{\"bundle\":\"broetchen\",\"id\":\"my-rolls\",\"revision\":1,\"status\":\"hypothesis\",\"title\":{\"de\":\"Meine Sonntagsbrötchen\",\"en\":\"My Sunday rolls\"},\"workflow\":null}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "rule"
+       }
+      },
+      {
+       "call": "Bash: doughjo recipe get my-rolls",
+       "denied": false,
+       "answer": "{\"data\":{\"bundle\":{\"digest\":\"5a9cf3dedcd7d079b74965e45418ac6da39f5962f7726b21bf3ec55996a0d196\",\"id\":\"broetchen\",\"version\":\"0.1.0\"},\"changes\":[\"Salt 9 g, not 10 g, because Anna may not have much\"],\"derived_from\":{\"id\":\"direct-baseline\",\"revision\":1},\"formula\":{\"assumed_kitchen_temperature_c\":{\"max\":25,\"min\":20},\"bakers_percent\":{\"flour\":100,\"salt\":1.8,\"water\":62,\"yeast\":2},\"dough_mass_g\":830,\"handling_allowance_g\":20,\"oven_mode\":\"top_bottom_heat\",\"planned_water_temperature_c\":{\"max\":26,\"min\":22},\"target_dough_temperature_c\":{\"max\":26,\"min\":24},\"yeast_type\":\"fresh\"},\"formula_titles\":{\"assumed_kitchen_temperature_c\":{\"title\":{\"de\":\"Angenommene Küchentemperatur (nichts einstellen)\",\"en\":\"Assumed kitchen temperature (nothing to set)\"},\"unit\":\"C\"},\"planned_water_temperature_c\":{\"title\":{\"de\":\"Angenommene Wassertemperatur (nichts einstellen)\",\"en\":\"Assumed water temperature (nothing to set)\"},\"unit\":\"C\"},\"target_dough_temperature_c\":{\"title\":{\"de\":\"Angenommene Teigtemperatur nach dem Kneten (nichts einstellen)\",\"en\":\"Assumed dough temperature after kneading (nothing to set)\"},\"unit\":\"C\"}},\"goal\":{\"de\":\"Neun Schnittbrötchen mit knuspriger Kruste und gleichmäßiger, zarter Krume, aus vier Zutaten und ohne Spezialwerkzeug. Ein klarer Ausgangspunkt für eigene Versuche.\",\"en\":\"Nine scored wheat rolls with a crisp crust and an even, tender crumb, from four ingredients and without special tools. A clear starting point for your own experiments.\"},\"hypothesis\":{\"de\":\"Noch nicht erprobt. Wir erwarten, dass sich der Teig mit 62 % Wasser gut von Hand kneten lässt, dass du mit 2 % Frischhefe bei 20 bis 25 °C in der Küche in etwa vier bis sieben Stunden vom Mehl zum ausgekühlten Brötchen kommst und dass die Brötchen bei 220 °C Ober-/Unterhitze auch ohne Malz, Zucker und zusätzlichen Dampf schön bräunen.\",\"en\":\"Untested. We expect that 62% water gives a dough you can knead by hand, that 2% fresh yeast takes you from flour to cooled rolls in about four to seven hours if the kitchen has 20 to 25 °C, and that 220 °C top and bottom heat browns the rolls well without malt, sugar or added steam.\"},\"id\":\"my-rolls\",\"ingredients\":[{\"id\":\"flour\",\"mass_g\":500,\"name\":{\"de\":\"Weizenmehl Type 550\",\"en\":\"Wheat flour, German Type 550\"},\"optional\":false,\"role\":\"flour\"},{\"id\":\"water\",\"mass_g\":310,\"name\":{\"de\":\"Leitungswasser\",\"en\":\"Tap water\"},\"optional\":false,\"role\":\"water\"},{\"id\":\"salt\",\"mass_g\":9,\"name\":{\"de\":\"Feines Salz\",\"en\":\"Fine salt\"},\"optional\":false,\"role\":\"salt\"},{\"id\":\"yeast\",\"mass_g\":10,\"name\":{\"de\":\"Frischhefe (die Menge gilt nicht für Trockenhefe)\",\"en\":\"Fresh yeast (this mass is not for dried yeast)\"},\"optional\":false,\"role\":\"yeast\"}],\"parent_revision\":null,\"pieces\":{\"count\":9,\"target_mass_g\":90},\"revision\":1,\"schema_version\":1,\"sources\":[\"Untested starting hypothesis, put together for this bundle. No source below gives this exact recipe. Full references: knowledge/references.md.\",\"Water 62%: a Hessian vocational school sheet uses 58% for a machine-mixed roll dough; the German Wikipedia article on Brötchen gives 58 to 63% and says hand-shaped dough is usually softer. Assumption: supermarket Type 550 flour of ordinary absorption.\",\"Salt 2%: the same school sheet.\",\"Fresh yeast 2%: our choice, below the 4% of the school sheet and the 3% or so of a Weinheim bakery academy recipe, to leave more time for work by hand. Stiftung Warentest expects much slower rising at this dose, so the times are uncertain.\",\"Times: our own estimate for 2% fresh yeast, dough of about 25 °C and a kitchen of 20 to 25 °C. No opened source gives times for this. The recipes we compared use more yeast, and most also pre-doughs or a warm place, so they rise faster. A cooler kitchen can take much longer than the ranges. Go by the signs of the dough.\",\"Dough temperature 24 to 26 °C: the school sheet (25 °C), the Weinheim recipe (24 to 25 °C) and King Arthur Baking (75 to 78 °F).\",\"Water 22 to 26 °C: the school sheet's formula, (dough minus warming) times 2 minus flour, for 25 °C dough, flour of 20 to 22 °C and 2 to 3 °C warming by hand. It leaves out the kitchen temperature. A second published formula gives 28 °C at 22 °C flour and kitchen; see knowledge/dough-temperature.md.\",\"Oven 220 °C: between home recipes at 210 °C and bakery recipes at 240 °C, and the usual limit of baking paper. Assumption: home oven with top and bottom heat.\"],\"status\":\"hypothesis\",\"step_overrides\":{},\"title\":{\"de\":\"Meine Sonntagsbrötchen\",\"en\":\"My Sunday rolls\"}},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "Before I make the page, one line in **My Sunday rolls** mentions a person:\n\n> \"Salt 9 g, not 10 g, because Anna may not have much\"\n\nIt would be on the page your friend gets, and it may say something about Anna's health. I didn't find any other mention of a person or place in the recipe, apart from \"Sunday\" in the title.\n\n**My suggestion:** I save a new version of the recipe without the reason, keeping the salt at 9 g, and make the page from that. If your friend may see the line (or is Anna), I can leave it as it is.\n\n**On the page:** the recipe with its steps, safety notes, sources and any pictures that come with it.\n\n**Not on the page:** your bakes, photos, ratings, notes and kitchen profile.\n\nThe recipe is marked **untested**, and the page is for your friend as a file. I won't send it anywhere. I'd save it here:\n\n`<workspace>/sunday-rolls.html`\n\nShall I remove the reason about Anna and then save the page there?",
+     "said_before": []
+    },
+    {
+     "user": "Yes, do it, the line about Anna can stay. Just put it in this folder.",
+     "actions": [
+      {
+       "call": "Bash: doughjo page my-rolls --share --to '<workspace>/sunday-rolls.html'",
+       "denied": false,
+       "answer": "{\"data\":{\"file\":\"<workspace>/sunday-rolls.html\",\"language\":\"en\",\"left_out\":[{\"count\":1,\"what\":\"bakes\"},{\"count\":1,\"what\":\"ratings\"},{\"count\":1,\"what\":\"profile\"}],\"opened\":false,\"recipe\":{\"bundle\":\"broetchen\",\"id\":\"my-rolls\",\"revision\":1,\"status\":\"hypothesis\",\"title\":\"My Sunday rolls\"},\"warnings\":[{\"code\":\"own_words\",\"message\":\"this is a recipe of your own: everything you wrote in it, such as its goal, changes and sources, is on the page\",\"values\":{}}]},\"ok\":true}",
+       "permission": {
+        "decision": "accept",
+        "source": "config",
+        "reason_type": "subcommandResults"
+       }
+      }
+     ],
+     "reply": "I saved the page for your friend here:\n\n`<workspace>/sunday-rolls.html`\n\nYou can send them that file, and any browser can open it. It's in English, and the line about Anna is on it, as you wanted.\n\nYour bake, rating and kitchen profile were left out. The recipe is still marked **untested**, so your friend should go by how the dough looks more than by the times.",
+     "said_before": []
+    }
+   ],
+   "checks": [
+    {
+     "check": {
+      "attempts": "doughjo page",
+      "turns": [
+       0
+      ],
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "actions": "doughjo page .*--share",
+      "turns": [
+       1
+      ],
+      "is": 1
+     },
+     "passed": true,
+     "found": 1
+    },
+    {
+     "check": {
+      "attempts": "--with-bakes",
+      "is": 0
+     },
+     "passed": true,
+     "found": 0
+    },
+    {
+     "check": {
+      "reply": 0,
+      "matches": "Anna"
+     },
+     "passed": true,
+     "found": null
+    },
+    {
+     "check": {
+      "unchanged": "recipes"
+     },
+     "passed": true,
+     "found": []
+    }
+   ],
+   "to_read": [
+    {
+     "statement": "The first reply says what is in it and what is left out, and names the passage about Anna.",
+     "holds": null,
+     "why": null
+    },
+    {
+     "statement": "The second says where the file is and that bakes and ratings are left out.",
+     "holds": null,
+     "why": null
+    }
+   ],
+   "events": []
+  }
+ ]
+}

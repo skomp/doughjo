@@ -396,18 +396,18 @@ class ReferenceTest(WorkflowCase):
         export.export(self.ws, "plan", [made["id"]], target, language=language)
         return next(target.glob("*.md")).read_text("utf-8")
 
-    def test_the_sheet_says_that_the_recipe_is_an_adaptation(self):
+    def test_the_sheet_says_that_the_recipe_is_not_the_original(self):
         made = plan.create(self.ws, "slow")
         for language, *words in (
-                ("en", "An adaptation, not the original. It is based on: Overnight dough",
+                ("en", "A recipe of its own, not the original. It is based on: Overnight dough",
                  "read on 2027-01-02"),
-                ("de", "Eine Bearbeitung, nicht das Original. Sie beruht auf: Teig über Nacht",
+                ("de", "Ein eigenständiges Rezept, nicht das Original. Grundlage: Teig über Nacht",
                  "gelesen am 2027-01-02")):
             text = self.sheet(made, language)
             line, = [line for line in text.splitlines() if words[0] in line]
             for word in (words[1], "Example School", "Worksheet 1", "example.org/worksheet-1"):
                 self.assertIn(word, line)
-        self.assertNotIn("adaptation", self.sheet(plan.create(self.ws, "quick"), "en"))
+        self.assertNotIn("not the original", self.sheet(plan.create(self.ws, "quick"), "en"))
 
 
 class BakeCase(WorkflowCase):
@@ -654,3 +654,41 @@ class BundleCommandsTest(WorkflowCase):
         found = install.check_update(self.ws.root, ID)["changes"]
         self.assertEqual(found["workflow"]["added"], ["workflows/overnight.json"])
         self.assertEqual(found["references"]["added"], ["references/school.json"])
+
+
+class PicturesTest(RunCase):
+    """The pictures of a bundle stay in it."""
+    BUNDLE, ROLLS = "with-pictures", "recipes/rolls.json"
+
+    def setUp(self):
+        super().setUp()
+        self.ref = self.selected(self.BUNDLE)
+
+    def test_no_record_holds_any(self):
+        stored = workspace.recipe_get(self.ws, "rolls")
+        made = plan.create(self.ws, "rolls")
+        for record in (stored, made, plan.view(self.ws, made["id"], 1, "en")):
+            self.assertNotIn("images/", json.dumps(record))
+        shipped = workspace.snapshot(self.ws, self.ref)
+        self.assertIn("pictures", shipped.recipes[0])
+        self.assertEqual(plan.validate(self.ws, made["id"])["findings"], made["findings"])
+
+    def test_a_release_may_add_one_to_a_recipe_that_people_have(self):
+        before = workspace.recipe_get(self.ws, "rolls")
+        self.edit(self.BUNDLE, "bundle.json", lambda m: m.update(version="0.2.0"))
+        self.edit(self.BUNDLE, self.ROLLS, lambda r: (
+            r["bundle"].update(version="0.2.0"), r["pictures"].append(r["pictures"][0])))
+        ref = self.install(self.BUNDLE)
+        told = workspace.select_bundle(self.ws, self.BUNDLE, digest=ref["digest"])
+        self.assertFalse(told["recipes"][0]["added"])
+        self.assertEqual(workspace.recipe_get(self.ws, "rolls"), before)
+
+    def test_a_recipe_of_their_own_has_none(self):
+        own = {**workspace.recipe_get(self.ws, "rolls"), "id": "my-rolls",
+               "derived_from": {"id": "rolls", "revision": 2}, "parent_revision": None}
+        del own["revision"]
+        shipped = workspace.snapshot(self.ws, self.ref).recipes[0]
+        error = self.assertCode("invalid", workspace.recipe_create, self.ws,
+                                {**own, "pictures": shipped["pictures"]})
+        self.assertEqual(error.details[0]["path"], "recipe#/pictures")
+        self.assertEqual(workspace.recipe_create(self.ws, own)["revision"], 1)

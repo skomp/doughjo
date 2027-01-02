@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import journal, jsonio, paths, plan as plans, state as states, timeutil
+from . import journal, jsonio, paths, picture, plan as plans, state as states, timeutil
 from . import workspace as workspaces
 from .deviation import said_about
 from .errors import DoughjoError
@@ -465,19 +465,6 @@ def _abandon_damaged(ws: Workspace, run_id: str, event: dict) -> dict:
 
 # --- attachments -----------------------------------------------------------------------
 
-def _image_type(body: bytes) -> str | None:
-    if body.startswith(b"\xff\xd8\xff"):
-        return "jpg"
-    if body.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if body[:4] == b"RIFF" and body[8:12] == b"WEBP":
-        return "webp"
-    if body[4:8] == b"ftyp" and body[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis",
-                                               b"mif1", b"msf1"):
-        return "heic"
-    return None
-
-
 class _Attachment:
     def __init__(self, path):
         try:  # not a pipe, which would wait for ever, and not a link to something else
@@ -493,7 +480,7 @@ class _Attachment:
             self.body = stream.read(MAX_ATTACHMENT + 1)
         if len(self.body) > MAX_ATTACHMENT:
             raise invalid(f"an attachment has at most {MAX_ATTACHMENT // 1024 ** 2} MiB")
-        kind = _image_type(self.body)
+        kind = picture.kind(self.body)
         if kind is None:
             raise invalid(f"{path} is not a picture of type jpg, png, heic or webp")
         digest = hashlib.sha256(self.body).hexdigest()

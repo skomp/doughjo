@@ -112,10 +112,13 @@ def _duration(value) -> dict | None:
 
 
 def _resolve(items: list, defaults: dict, changes: list) -> list:
-    """The steps or preparations with each override in ``changes`` applied, in order."""
+    """The steps or preparations with each override in ``changes`` applied, in order. Their
+    pictures stay in the bundle.
+    """
     resolved = []
     for item in items:
         merged = {key: type(value)(value) for key, value in defaults.items()} | item
+        merged.pop("pictures", None)
         for overrides in changes:
             change = overrides.get(item["id"], {})
             if "settings" in change:
@@ -466,8 +469,8 @@ def reference_of(recipe: dict, loaded: bundle.Bundle) -> dict:
         if key in found}}
 
 
-def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
-    """Every finding about ``plan`` with the equipment of a profile.
+def _findings(plan: dict, equipment: dict | None, language: str = "en") -> list:
+    """Every finding about ``plan`` with the equipment of a profile, or without one.
 
     Those of the overrides are the ones found when the plan was made.
     """
@@ -479,7 +482,8 @@ def _findings(plan: dict, equipment: dict, language: str = "en") -> list:
     return _errors_first(
         _piece_findings(plan["recipe"])
         + timing_findings(steps, preparations, declared, overrides)
-        + equipment_findings(steps, preparations, equipment, declared, language)
+        + ([] if equipment is None else
+           equipment_findings(steps, preparations, equipment, declared, language))
         + [f for f in plan["findings"] if f["code"] in _FROM_THE_WORKFLOW]
         + _version_findings(plan) + _workflow_findings(plan) + _reference_findings(plan))
 
@@ -680,19 +684,44 @@ def _snapshot_for(ws: Workspace, recipe: dict) -> tuple:
     return used, loaded, workflow
 
 
+def worked_out(ws: Workspace, recipe: dict, changes=None, note: str | None = None) -> tuple:
+    """``(parts, bundle, workflow)``: what a plan says of ``recipe`` before it has a number and a
+    kitchen, and what it was made from. ``findings`` are those about the overrides.
+    """
+    changes = {} if changes is None else changes
+    used, loaded, workflow = _snapshot_for(ws, recipe)
+    _check_overrides(recipe, changes, loaded, workflow)
+    layers = [recipe["step_overrides"], changes]
+    steps = _resolve(workflow["steps"], _STEP_DEFAULTS, layers)
+    for step in steps:
+        step["duration_minutes"] = _duration(step.get("duration_minutes"))
+    preparations = _resolve(workflow["preparations"], _DEFAULTS, layers)
+    return {
+        "bundle": {**used, "name": loaded.manifest["name"]},
+        "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
+        **({"workflows": [*loaded.workflows]} if len(loaded.workflows) > 1 else {}),
+        "recipe": recipe, **reference_of(recipe, loaded),
+        **_other_workflow(ws, recipe, workflow), "overrides": changes, "note": note,
+        "phases": workflow["phases"], "operations": workflow["operations"],
+        "measurements": workflow["measurements"],
+        "equipment": workflow.get("equipment", {}),
+        "settings": workflow.get("settings", {}),
+        "emergency": workflow.get("emergency", []),
+        "evaluation_schema": loaded.evaluation_schema,
+        "steps": steps, "preparations": preparations,
+        "computed": _computed(recipe, workflow["formula"]),
+        "schedule": schedule(steps, preparations),
+        "findings": override_findings(workflow, steps, preparations),
+    }, loaded, workflow
+
+
 def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
            overrides=None, *, bundle_id: str | None = None, plan_id: str | None = None) -> dict:
     """Write a plan for a recipe: a new one, or the next revision of ``plan_id``."""
     changes, note = _overrides(overrides)
     with ws.lock():
         recipe = workspaces.recipe_get(ws, recipe_id, recipe_revision, bundle_id)
-        used, loaded, workflow = _snapshot_for(ws, recipe)
-        _check_overrides(recipe, changes, loaded, workflow)
-        layers = [recipe["step_overrides"], changes]
-        steps = _resolve(workflow["steps"], _STEP_DEFAULTS, layers)
-        for step in steps:
-            step["duration_minutes"] = _duration(step.get("duration_minutes"))
-        preparations = _resolve(workflow["preparations"], _DEFAULTS, layers)
+        parts, _, _ = worked_out(ws, recipe, changes, note)
 
         if plan_id is None:
             plan_id, revision = f"plan-{uuid.uuid4().hex[:12]}", 1
@@ -706,24 +735,9 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
         equipment = profile["data"].get("equipment", {})
         plan = {
             "schema_version": SCHEMA_VERSION, "id": plan_id, "revision": revision,
-            "created_at": ws.now(),
-            "bundle": {**used, "name": loaded.manifest["name"]},
-            "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
-            **({"workflows": [*loaded.workflows]} if len(loaded.workflows) > 1 else {}),
-            "recipe": recipe, **reference_of(recipe, loaded),
-            **_other_workflow(ws, recipe, workflow), "overrides": changes, "note": note,
-            "phases": workflow["phases"], "operations": workflow["operations"],
-            "measurements": workflow["measurements"],
-            "equipment": workflow.get("equipment", {}),
-            "settings": workflow.get("settings", {}),
-            "emergency": workflow.get("emergency", []),
-            "evaluation_schema": loaded.evaluation_schema,
-            "steps": steps, "preparations": preparations,
-            "profile": {"revision": profile["revision"],
-                        "equipment": _equipment_facts(steps, preparations, equipment)},
-            "computed": _computed(recipe, workflow["formula"]),
-            "schedule": schedule(steps, preparations),
-            "findings": override_findings(workflow, steps, preparations),
+            "created_at": ws.now(), **parts,
+            "profile": {"revision": profile["revision"], "equipment": _equipment_facts(
+                parts["steps"], parts["preparations"], equipment)},
         }
         plan["findings"] = _findings(plan, equipment)
         directory = ws.directory(f"plans/{plan_id}")

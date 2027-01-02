@@ -4,9 +4,9 @@ A bundle is a directory that teaches Doughjo one product. It holds JSON files an
 no code. You can write one in any Git repository, as the whole repository or a folder in it.
 
 There are two versions of `bundle.json`. In version 1 a bundle has one workflow. In version 2 it has
-a list of them, and can hold published references. An ingredient can be left out of the total. Write
-version 1 if you need none of these: both are read, and Doughjo 0.1.0 reads only version 1. See
-[Several workflows](#several-workflows).
+a list of them, and can hold published references and pictures. An ingredient can be left out of the total.
+Write version 1 if you need none of these: both are read, and Doughjo 0.1.0 reads only version 1.
+See [Several workflows](#several-workflows).
 
 Check it with:
 
@@ -27,7 +27,8 @@ harmless. Test what you publish, and say in the text what is untested.
 
 ## Rules for all files
 
-- Allowed files: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`, with lowercase extensions.
+- Allowed files: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`, and in version 2 `.webp`, with
+  lowercase extensions.
   Anything else is an error, for example `.DS_Store`. At the top of the bundle only, `LICENSE`,
   `LICENSE.md`, `LICENSE.txt`, `NOTICE`, `.gitignore` and `.gitattributes` are also allowed, with
   no warning. A `.git` directory or file at the top is ignored.
@@ -46,9 +47,9 @@ harmless. Test what you publish, and say in the text what is untested.
   most 255 characters.
 - A file that `bundle.json` does not name gives a warning, so that you notice a forgotten one.
   `README.md` at the top and everything under `examples/` and `tests/` are exempt.
-- An image (`.svg`, `.png`, `.jpg`) counts as named when a Markdown file of the bundle links to
-  it by relative path: `![alt](../images/crumb.png)`, a `[label]: path` definition, or
-  `<img src="path">`.
+- A picture counts as named when a recipe, a step or a preparation names it (see
+  [Pictures](#pictures)), or when a Markdown file of the bundle links to it by
+  relative path: `![alt](../images/crumb.png)`, a `[label]: path` definition, or `<img src="path">`.
 - In `bundle.json`, a workflow, a recipe, a reference and the questions file, an unknown key is an
   error.
 
@@ -137,6 +138,7 @@ source of heat.
 | `settings` | object | no | settings of the equipment |
 | `optional_equipment` | list of names | no | things used when present; see below |
 | `measurements` | list of names defined in `measurements` | no | what to record at this step |
+| `pictures` | list of pictures | no, and in version 2 only | shown with this step; see [Pictures](#pictures) |
 
 A **duration** is `{"min": 30, "max": 60, "earliest": 25}`: `min` and `max` are required and give
 the usual range, `earliest` (default: `min`) is the shortest plausible time. All are numbers of at
@@ -189,6 +191,7 @@ name may not be in both `equipment` and `optional_equipment` of one step or prep
 | `equipment` | list of names | no | as for steps |
 | `optional_equipment` | list of names | no | as for steps |
 | `settings` | object | no | as for steps |
+| `pictures` | list of pictures | no, and in version 2 only | as for steps |
 
 `start_at` may not be after the beginning of `before_step`: name an earlier step, or the same step
 with offset `0`. Planning also checks that the preparation can finish when the steps in between end
@@ -203,8 +206,8 @@ stay with it from then on. Nothing checks this.
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.
 Two recipes may not share both `id` and `revision`. An `id` may not start with `my-`: such ids are
 for the recipes people make themselves, so that a release of yours never collides with their work.
-Only those have the key `derived_from`. The key `formula_titles` is optional. `workflow` and
-`based_on` exist only in a bundle of version 2.
+Only those have the key `derived_from`. The key `formula_titles` is optional. `workflow`,
+`based_on` and `pictures` exist only in a bundle of version 2.
 
 A workspace keeps every recipe revision it has copied and never overwrites one. It knows your
 recipe by bundle id, recipe id and `revision`, and compares it without the bundle `version`. So a
@@ -231,6 +234,7 @@ older one cannot select your release.
 | `sources` | list of texts | where the recipe and its claims come from |
 | `workflow` | id of a workflow of the bundle | the workflow this recipe follows, and its `step_overrides` are checked against; required in version 2, unknown in version 1 |
 | `based_on` | id of a reference of the bundle (optional) | the published formula this recipe was made from; unknown in version 1 |
+| `pictures` | list of pictures (optional) | shown at the top of the recipe page; unknown in version 1; see [Pictures](#pictures) |
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
 (name), `mass_g` (number of at least 0, in grams) and `optional` (`true` or `false`).
@@ -305,7 +309,8 @@ first, so say so where you publish the bundle.
 
 A reference records what a book, a school or a website published, as it stands there. It has no
 steps, so nobody can plan with it. A recipe made from it names it in `based_on`, and says in
-`changes` and `sources` what it adds or changes. It is still a `hypothesis`: that a formula was
+`changes` and `sources` what it adds or does differently. To people it is called a recipe of its own
+that is based on the published one, not the original. It is still a `hypothesis`: that a formula was
 published does not show that your recipe works.
 
 | Key | Type | Required | What it holds |
@@ -324,6 +329,54 @@ published does not show that your recipe works.
 
 Write only what you read in the source. Do not fill a gap: name it in `not_stated`, and put your own
 value into the recipe. The second example below has a reference.
+
+What a source publishes may be under a licence:
+
+- Note the licence of the source in `notes`, as the source states it.
+- Take over facts, such as amounts, times and temperatures, and short original terms only.
+- Write the instructions yourself.
+- Take over texts or pictures only if their licence allows it.
+
+## Pictures
+
+In version 2 a recipe, a step and a preparation can have `pictures`, a list of at most 3. They are shown on the
+page that people get when they ask to see a recipe. Without pictures the page is complete too.
+
+```json
+"pictures": [{
+  "file": "images/baked.jpg",
+  "alt": {"en": "Six round flatbreads on a cloth, with dark spots"},
+  "caption": {"en": "From our third test, rolled 2 mm thin"},
+  "credit": "Photo: Example Bakery (made up)",
+  "licence": "CC BY 4.0",
+  "source": "https://example.org/flatbread"
+}]
+```
+
+| Key | Type | Required | What it holds |
+|---|---|---|---|
+| `file` | path to `.jpg`, `.png`, `.webp` or `.svg` | yes | the picture, in the bundle |
+| `alt` | text or map | yes | what is to be seen, for people who cannot see it |
+| `credit` | text or map | yes | who made it |
+| `licence` | text or map | yes | under which licence you may pass it on |
+| `caption` | text or map | no | what it shows, below the picture |
+| `source` | address that starts with `https://`, as `url` in a reference | no | where it comes from |
+
+- A picture has at most 2 MiB and 50 million pixels, its content fits its name, and it is not cut off. All
+  pictures count towards the 20 MiB of the bundle. A page holds 20 MiB of pictures. The same file in
+  several steps counts each time.
+- An `.svg` is a plain drawing: no script, event attribute, `foreignObject`, HTML, DOCTYPE or entity, no element
+  inside a `style`, and no reference to anything outside the file. An embedded `data:` image is refused too. Use `.png` or `.jpg` for that.
+- **Use only what you may pass on:** your own pictures, or those with a licence that allows it. A picture
+  found on the web without one is not free. Nothing checks what you write in `credit` and `licence`.
+- **A picture of a result is a claim.** Show what came out of this recipe, or say in `caption` what it is instead.
+  Never use a generated picture, or one of another recipe, as proof of a result. A drawing that explains how to
+  fold is fine.
+- **Remove the place and other hidden data from a photo before you publish it.** Doughjo embeds the pictures of a
+  bundle as they are, with all that is in the file.
+- A picture is not part of what a recipe says. You can add or change one without a new `revision`; raise only the
+  `version` of the bundle. Recipes that people make themselves cannot have `pictures`. The page shows those of
+  the recipe theirs was made from, and says so.
 
 ## Planning
 

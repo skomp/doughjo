@@ -7,7 +7,7 @@ afterwards. Then you change one thing and bake again. Your notes stay on your co
 The first product is German bread rolls (Brötchen) from a direct yeast dough. It comes as a
 *bundle*, a set of recipes, steps and background knowledge that lives in a repository of its own.
 
-**State:** first release, version 0.1.0. The starting recipe is a hypothesis. It has
+**State:** early, version 0.2.0. The starting recipe is a hypothesis. It has
 not been baked yet.
 
 ## What it does
@@ -18,6 +18,7 @@ not been baked yet.
 - starts only after you have agreed to the plan
 - tells you the one thing to do now, what comes next, and asks one question
 - keeps a record of what really happened, so that you can close the laptop and go on later
+- shows a recipe as one page with its steps and pictures, to read, print or pass on
 - helps you judge the result by your own target and pick one change for the next bake
 
 ## What it is not
@@ -100,6 +101,13 @@ claude plugin marketplace add skomp/doughjo
 claude plugin install doughjo@doughjo
 ```
 
+To update it later, run these two and start Claude Code again. Your records in `.doughjo` stay:
+
+```sh
+claude plugin marketplace update doughjo
+claude plugin update doughjo@doughjo
+```
+
 To try it for one session without installing it, use a checkout:
 
 ```sh
@@ -155,7 +163,7 @@ Without it, Doughjo stops there. It does not make up a recipe instead.
 
 | What | Where |
 |---|---|
-| profile, recipes, plans, bakes, reviews, pictures | `.doughjo` in your baking folder |
+| profile, recipes, recipe pages, plans, bakes, reviews, photos | `.doughjo` in your baking folder |
 | list of catalogues | `~/.config/doughjo` |
 | fetched catalogues and bundles | `~/.cache/doughjo` |
 
@@ -169,7 +177,8 @@ Everything is JSON or text that you can read without Doughjo. `.doughjo` tells G
   records the coach reads to the model provider you have configured. Leave out what should not go
   there.
 - An export goes into a folder you name. For a bake it leaves out your profile, pictures and free
-  notes, unless you ask for them.
+  notes, unless you ask for them. A recipe page to pass on leaves out your bakes and photos in the
+  same way. The page that you look at yourself has them.
 
 ## What is not proven, and present limits
 

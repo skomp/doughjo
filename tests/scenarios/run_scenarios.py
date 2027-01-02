@@ -82,6 +82,10 @@ class Scene:
         for name in [n for n in self.env if n == "CLAUDECODE" or n.startswith("CLAUDE_")]:
             if name != "CLAUDE_CONFIG_DIR":
                 del self.env[name]
+        # An installed Doughjo would be found before the one under test.
+        self.env["PATH"] = os.pathsep.join(
+            folder for folder in self.env.get("PATH", "").split(os.pathsep)
+            if not (Path(folder) / "doughjo").exists())
 
     def git(self, repo, *args):
         env = {**self.env, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,

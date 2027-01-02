@@ -114,6 +114,26 @@ file:
 - `guide`, `run status`, `run note` and `run changed` were only seen in the message that called the skill.
 - Not seen at all: `run prepare`, `run reopen`, `run skip`, `run pause` and `run resume`.
 
+## Several ways to make one product
+
+A bundle can have several recipes for one product, for example one that is done in an afternoon and one
+that waits overnight. The coach first asks what you want: the result, your time, your equipment. Then it
+shows the recipes that fit and how each is made, and you choose. If there is only one recipe, you are
+not asked.
+
+Another way of making it is more than a small change. If the result is different, nobody can say which
+part was the reason. So the coach treats it as a new beginning, and never switches without telling you.
+
+If a new version of a bundle no longer has the way your recipe was written for, the coach says so and
+makes no plan. You can go back to the older version, or begin a new recipe.
+
+## Published recipes as the starting point
+
+A recipe can go back to one that a school, a book or a website has published. The coach then tells you
+who published it, what it says, what it leaves open, and what the bundle has changed or added. **You
+bake the adaptation, not the original.** That the original was published does not show that the
+adaptation works: until somebody has baked it, it counts as untested.
+
 ## Your own recipes
 
 Say what you want to change when you plan the next bake. For other times or temperatures in one bake,

@@ -17,6 +17,9 @@ Where the two differ, the differences are listed in **Divergences from the brief
 | Every skill starts from everyday language as well as by its command; only its description decides | Maintainer, 2026-12-31. No text is loaded at the start of a session, so that programming sessions stay free of it |
 | `start` is the way in for a wish; what to do when no bundle fits is in the guide `no-matching-bundle` only | One place for the rule, used by `start`, `setup`, `catalog` and the guide for installing |
 | Developing a bundle belongs to a separate plugin, `doughjo-authoring`. The runner hands over the wish and the language to its skill `doughjo-authoring:create`, if that is there | People who only bake carry nothing extra. That one plugin's skill can call another's was seen in Claude Code 2.1.358 and is not documented |
+| From manifest version 2 on, a bundle lists its workflows and every recipe names one; there is no default | A guess could plan a bake with the wrong process. Version 1 stays as it was, so no bundle has to change |
+| A published formula is a file of its own (`references`) that cannot be planned; a recipe names it in `based_on` | What a source states, what it leaves open and what the bundle added stay apart. As knowledge text only, nothing could check the link |
+| Changing the workflow of a recipe is a warning, not an error | It is allowed, but it is another process and no single change that explains a result |
 | MIT licence | The maintainer wanted a permissive one; the belay repositories use it too |
 
 ## Layers
@@ -41,11 +44,11 @@ Bundle prose is teaching data. It cannot relax approval, persistence, safety or 
 | `paths.py` | identifier and contained-path checks |
 | `timeutil.py` | aware timestamps, elapsed time with precision |
 | `calc.py` | baking calculations |
-| `bundle.py` | load and validate a bundle directory, including its workflow |
+| `bundle.py` | load and validate a bundle directory, including its workflows and references |
 | `gitsource.py` | URL policy, fetch, read a subtree at a commit |
 | `catalog.py` | catalogue configuration, cache, discovery |
 | `install.py` | resolve, materialise, select, update preview |
-| `workspace.py` | workspace, lock, profile, recipes |
+| `workspace.py` | workspace, lock, profile, recipes, and which workflow a recipe follows |
 | `plan.py` | create, validate, approve |
 | `journal.py` | append, sync, read and recover the event journal |
 | `events.py` | what an event may say; clock times and stated times |
@@ -81,7 +84,7 @@ and `$schema` are annotations with no effect. Any other keyword is an error, not
 In `pattern`, a final `$` matches only the end of the text, not a position before a newline.
 `true` is not an integer. NaN and Infinity are refused on load and on dump.
 
-## Bundle format, `schema_version` 1
+## Bundle format, `schema_version` 1 and 2
 
 `bundle.json`: `id`, `version` (semver), `schema_version`, `name` (language map), `recipe_schema`,
 `workflow`, `baseline_recipes`, `knowledge`, `evaluation_schema`, `coach_instructions`, and
@@ -89,6 +92,11 @@ optional `profile_questions` (a path). Each path is relative, stays inside the b
 Allowed file types: `.json`, `.md`, `.txt`, `.svg`, `.png`, `.jpg`. No symlinks or executables.
 The top level may also hold `LICENSE`, `NOTICE`, `.gitignore` and `.gitattributes`; a real `.git`
 is skipped. A `.git` that is a symlink is an error.
+
+Version 2 has a list `workflows` in place of `workflow`, and optionally `references`. Only the manifest
+has a version 2; the other files stay at 1. Each of its recipes has `workflow` and may have `based_on`.
+A name of equipment, a measurement or a setting means the same in all workflows, since the profile knows
+things by name. Doughjo 0.1.0 refuses version 2. All keys are in [bundle-format.md](bundle-format.md).
 
 Workflow file:
 
@@ -189,6 +197,15 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 (step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
 preparation's `duration_minutes` is one number, as in the workflow, and its override may also set
 `start_at`. Optional `derived_from` (`id`, `revision`) names the recipe a personal one came from.
+For a bundle of version 2 also `workflow` and optional `based_on`.
+
+**Which workflow a recipe gets.** In a selected release of version 2, the one it names. If it names none,
+because 0.1.0 stored it, the only workflow of the release it was made for, looked up by id. In a release
+of version 1, a recipe without the key gets the only workflow. If the selected release does not have the
+one that is meant, `plan create` fails; no other is taken. A plan stores its resolved steps and its
+`reference`, so that an update changes neither.
+
+Storing a recipe with another workflow than its origin's succeeds with the finding `workflow_changed`.
 
 A personal recipe id starts with `my-`, and a bundle may not ship such an id, so a bundle release
 never collides with a person's own work. A shipped recipe is known by bundle id, recipe id and
@@ -219,6 +236,7 @@ are a language map or a plain string.
 | `temperature_exceeds_rating` | error | a thing is used above its limit |
 | `setting_added` | warning | an override gives a step or preparation a setting that the workflow does not have |
 | `preparation_shortened` | warning | an override gives a preparation less time than the workflow |
+| `reference_missing` | warning | the selected release has no reference with the id in the recipe's `based_on` |
 | `recipe_from_other_version` | warning | the person's own recipe was made for another version of the bundle than the plan follows |
 
 A finding has `level`, `code`, an English `message`, `where` and `values`, so that the coach can

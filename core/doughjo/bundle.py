@@ -1058,6 +1058,7 @@ def _check_recipe(report, recipe, at, workflow, recipe_schema, digest_required, 
     ``workflow`` and ``recipe_schema`` are ``None`` where the bundle's files are too faulty to
     tell, or the recipe names no workflow there is; what depends on them is then left unchecked.
     ``links`` are the checkers of ``workflow`` and ``based_on``, empty in a bundle of version 1.
+    With that of ``workflow`` an ingredient may have ``in_pieces`` too.
     """
     ingredient_ids = set()
     steps, serves = _order(workflow)
@@ -1079,7 +1080,7 @@ def _check_recipe(report, recipe, at, workflow, recipe_schema, digest_required, 
     def ingredient(report, value, at):
         good = _fields(report, value, at, {
             "id": _id, "name": _text_or_map, "role": _name, "mass_g": _not_negative,
-            "optional": _boolean})
+            "optional": _boolean}, {"in_pieces": _boolean} if "workflow" in links else {})
         if "id" in good:
             _unique(report, good["id"], _child(at, "id"), ingredient_ids)
         return True
@@ -1160,11 +1161,13 @@ def _check_recipe(report, recipe, at, workflow, recipe_schema, digest_required, 
     percent = isinstance(workflow, dict) and workflow.get("formula") == "bakers_percent"
     if percent and ingredients:
         flours = [i for i in ingredients if isinstance(i, dict) and i.get("role") == "flour"]
+        counted = [i for i in flours if i.get("in_pieces") is not False]
         # A flour whose mass is faulty is reported as such, not as missing.
         if not any(not (schema.is_number(i.get("mass_g")) and i["mass_g"] >= 0)
-                   or i["mass_g"] > 0 for i in flours):
+                   or i["mass_g"] > 0 for i in counted):
             report.error(_child(at, "ingredients"),
-                         "bakers_percent needs an ingredient with role 'flour' and some mass")
+                         "bakers_percent needs an ingredient with role 'flour' and some mass"
+                         + (", without in_pieces false" if len(counted) < len(flours) else ""))
 
     if "formula" in good and recipe_schema is not None:
         _against_schema(report, good["formula"], recipe_schema, _child(at, "formula"))

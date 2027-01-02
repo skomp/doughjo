@@ -1199,6 +1199,21 @@ class SeveralWorkflowsTest(Base):
             self.edit(name, lambda r: r["ingredients"][0].update(role="meal"))
         self.assertFindings((f"{SLOW}#/ingredients", "'flour'"))
 
+    def test_an_ingredient_that_is_not_in_the_pieces(self):
+        at = f"{QUICK}#/ingredients"
+        for value, expected in ((False, ()), (True, ()), ("no", ((f"{at}/2/in_pieces", "true"),)),
+                                (None, ((f"{at}/2/in_pieces", "true or false"),))):
+            self.edit(QUICK, lambda r: r["ingredients"][2].update(in_pieces=value))
+            self.assertFindings(*expected)
+        self.edit(QUICK, lambda r: r["ingredients"][2].pop("in_pieces"))
+        self.edit(QUICK, lambda r: r["ingredients"][0].update(in_pieces=False))
+        self.assertFindings((at, "in_pieces"))
+        self.edit(DIRECT, lambda w: w.update(formula="none"))
+        self.assertFindings()
+        self.copy()
+        self.edit(RECIPE, lambda r: r["ingredients"][2].update(in_pieces=False))
+        self.assertFindings((f"{RECIPE}#/ingredients/2/in_pieces", "unknown key"))
+
     def test_an_unreadable_workflow_has_no_follow_up_errors(self):
         self.write(OVERNIGHT, "{")
         self.assertFindings((OVERNIGHT, "not valid JSON"))

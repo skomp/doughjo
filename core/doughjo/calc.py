@@ -1,7 +1,8 @@
 """Baking calculations. A missing or impossible input is ``invalid``, never 0 or NaN.
 
 Ingredients are mappings with ``id``, ``role`` and ``mass_g``; other keys are kept.
-The roles ``flour`` and ``water`` count towards flour and water mass.
+The roles ``flour`` and ``water`` count towards flour and water mass. An ingredient with
+``in_pieces: false`` counts nowhere: it is used beside the pieces, or added to them later.
 """
 
 import math
@@ -56,8 +57,22 @@ def _masses(ingredients) -> list[tuple[dict, Decimal]]:
         mass = _number(item.get("mass_g"), f"mass_g of {ident!r}")
         if mass < 0:
             raise _invalid(f"mass_g of {ident!r} must not be negative")
+        if not isinstance(item.get("in_pieces", True), bool):
+            raise _invalid(f"in_pieces of {ident!r} must be true or false")
         result.append((item, mass))
     return result
+
+
+def counts(ingredient: dict) -> bool:
+    """Whether it is part of what the pieces are made of, and so of every figure."""
+    return ingredient.get("in_pieces", True)
+
+
+def _parts(ingredients) -> tuple[list, list]:
+    """The masses that count, and the ids of the others."""
+    masses = _masses(ingredients)
+    return ([(item, mass) for item, mass in masses if counts(item)],
+            [item["id"] for item, _ in masses if not counts(item)])
 
 
 def _role_mass(masses, role) -> Decimal:
@@ -76,7 +91,7 @@ def _percent(mass: Decimal, flour: Decimal) -> float:
 
 
 def bakers_percentages(ingredients) -> dict:
-    masses = _masses(ingredients)
+    masses, others = _parts(ingredients)
     flour = _flour_mass(masses)
     total = sum(mass for _, mass in masses)
     return {
@@ -84,12 +99,13 @@ def bakers_percentages(ingredients) -> dict:
         "total_g": float(total),
         "percentages": {item["id"]: _percent(mass, flour) for item, mass in masses},
         "total_percent": _percent(total, flour),
+        **({"not_in_pieces": others} if others else {}),
     }
 
 
 def hydration(ingredients) -> dict:
     """Water over flour, counting only those two roles and naming everything else."""
-    masses = _masses(ingredients)
+    masses, others = _parts(ingredients)
     flour = _flour_mass(masses)
     if not any(item.get("role") == "water" for item, _ in masses):
         raise _invalid("there is no water mass: give an ingredient with role 'water'")
@@ -102,6 +118,7 @@ def hydration(ingredients) -> dict:
         "flour_g": float(flour),
         "uncounted_ingredients": uncounted,
         "note": note if uncounted else None,
+        **({"not_in_pieces": others} if others else {}),
     }
 
 
@@ -111,8 +128,11 @@ def scale(ingredients, *, flour_g=None, dough_g=None, pieces=None, piece_g=None,
 
     Every mass is rounded half up to a multiple of ``rounding_g``.
     ``rounding_difference_g`` is the rounded total minus the requested one.
+
+    An ingredient that does not count keeps its mass and is named in ``not_scaled``: how much
+    of it is needed follows from the pan or the work surface, not from the mass of the pieces.
     """
-    masses = _masses(ingredients)
+    masses, others = _parts(ingredients)
     flour = _flour_mass(masses)
     total = sum(mass for _, mass in masses)
     by_pieces = pieces is not None or piece_g is not None
@@ -138,16 +158,21 @@ def scale(ingredients, *, flour_g=None, dough_g=None, pieces=None, piece_g=None,
         if mass > 0 and units == 0:
             raise _invalid(f"rounding_g {rounding_g} rounds {item['id']!r} away to nothing")
         scaled.append((item, units * step))
+    new = {item["id"]: float(mass) for item, mass in scaled}
 
     target = total * wanted / current
     rounded_total = sum(mass for _, mass in scaled)
     return {
-        "ingredients": [dict(item, mass_g=float(mass)) for item, mass in scaled],
+        "ingredients": [dict(item, mass_g=new.get(item["id"], item["mass_g"]))
+                        for item in ingredients],
         "flour_g": float(_role_mass(scaled, "flour")),
         "total_g": float(rounded_total),
         "target_total_g": round(float(target), 4),
         "rounding_difference_g": round(float(rounded_total - target), 4),
         "rounding_g": float(step),
+        **({"not_scaled": others, "note": "The ingredients in not_scaled are not part of the "
+            "pieces. Their masses are left as they are: decide how much of them is needed."}
+           if others else {}),
     }
 
 

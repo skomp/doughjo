@@ -6,7 +6,7 @@ a person wrote goes through ``page.text``, which escapes it.
 
 import re
 
-from . import plan as plans, schema
+from . import calc, plan as plans, schema
 from .workspace import is_personal
 
 _WORDS = {
@@ -21,6 +21,10 @@ _WORDS = {
         "at_least": "at least {time}", "between": "{low} to {high}",
         "warnings": "Look out", "ingredients": "Ingredients", "optional": "optional",
         "total": "Together", "percent": "Percentages are of the mass of all flour.",
+        "extra": "extra, not counted in the total",
+        "extra_apart": "What is marked as extra is not counted here.",
+        "percent_counted": "Percentages are of the mass of all flour in the total.",
+        "water_counted": "Water in the total",
         "water": "Water, all of it", "pieces": "Pieces: {count} of {mass} g each",
         "things": "What you need", "if_there": "Helpful, but not needed",
         "step": "step {step}",
@@ -46,6 +50,10 @@ _WORDS = {
         "at_least": "mindestens {time}", "between": "{low} bis {high}",
         "warnings": "Darauf achten", "ingredients": "Zutaten", "optional": "nicht unbedingt nötig",
         "total": "Zusammen", "percent": "Die Prozente beziehen sich auf die gesamte Mehlmenge.",
+        "extra": "extra, zählt nicht zur Gesamtmenge",
+        "extra_apart": "Was als extra bezeichnet ist, zählt hier nicht mit.",
+        "percent_counted": "Die Prozente beziehen sich auf das Mehl in der Gesamtmenge.",
+        "water_counted": "Wasser in der Gesamtmenge",
         "water": "Wasser insgesamt", "pieces": "Stücke: {count} zu je {mass} g",
         "things": "Was du brauchst", "if_there": "Hilfreich, aber nicht nötig",
         "step": "Schritt {step}",
@@ -144,6 +152,8 @@ class _Sheet:
         self.numbers = {step["id"]: n for n, step in enumerate(plan["steps"], 1)}
         self.titles = {item["id"]: item["title"]
                        for item in (*plan["steps"], *plan["preparations"])}
+        self.counted = ("" if all(map(calc.counts, plan["recipe"]["ingredients"]))
+                        else "_counted")  # the words that say so
 
     def say(self, word: str, **values) -> str:
         return self.words[word].format(**values)
@@ -246,7 +256,10 @@ class _Sheet:
         if code == "equipment_unknown" and "temperature" in values:
             code = "equipment_unknown_heated"
         said = self.warnings.get(code)
-        return self.page.text(finding["message"]) if said is None else said.format(**shown)
+        if said is None:
+            return self.page.text(finding["message"])
+        apart = self.counted and "ingredients_total_g" in values
+        return said.format(**shown) + (f" {self.words['extra_apart']}" if apart else "")
 
     def ingredients(self):
         computed, recipe = self.plan["computed"], self.plan["recipe"]
@@ -256,17 +269,19 @@ class _Sheet:
             self.lines.append(
                 f"- [ ] {self.page.text(item['name'])}: **{self.number(item['mass_g'])} g**"
                 + (f" ({self.percent(shares[item['id']])} %)" if item["id"] in shares else "")
-                + (f", {self.words['optional']}" if item["optional"] else ""))
+                + (f", {self.words['optional']}" if item["optional"] else "")
+                + ("" if calc.counts(item) else f", {self.words['extra']}"))
         self.lines.append(f"- {self.words['total']}: {self.number(computed['total_g'])} g")
         if schema.is_number(computed.get("hydration_percent")):
-            self.lines.append(f"- {self.words['water']}: {self.number(computed['water_g'])} g "
+            self.lines.append(f"- {self.words['water' + self.counted]}: "
+                              f"{self.number(computed['water_g'])} g "
                               f"({self.percent(computed['hydration_percent'])} %)")
         if recipe["pieces"]:
             self.lines.append("- " + self.say(
                 "pieces", count=self.number(recipe["pieces"]["count"]),
                 mass=self.number(recipe["pieces"]["target_mass_g"])))
         if shares:
-            self.lines += ["", self.words["percent"]]
+            self.lines += ["", self.words["percent" + self.counted]]
 
     def things(self):
         items = (*self.plan["steps"], *self.plan["preparations"])

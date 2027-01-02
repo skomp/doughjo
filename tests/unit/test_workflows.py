@@ -252,7 +252,7 @@ class ReferenceTest(WorkflowCase):
         self.assertNotIn("adaptation", self.sheet(plan.create(self.ws, "quick"), "en"))
 
 
-class ExportAndCompareTest(WorkflowCase):
+class BakeCase(WorkflowCase):
     def bake(self, recipe):
         made = plan.create(self.ws, recipe)
         self.approve(made)
@@ -268,6 +268,8 @@ class ExportAndCompareTest(WorkflowCase):
         page, record = (next(target.glob(f"*.{kind}")) for kind in ("md", "json"))
         return page.read_text("utf-8"), json.loads(record.read_text("utf-8"))
 
+
+class ExportAndCompareTest(BakeCase):
     def test_a_recipe(self):
         text, record = self.exported("recipe", "slow")
         self.assertEqual((record["recipe"]["workflow"], record["recipe"]["based_on"]),
@@ -303,6 +305,134 @@ class ExportAndCompareTest(WorkflowCase):
         self.assertEqual(found["causal_note"], "several_changes")
         again = history.compare(self.ws, first, self.bake("quick"))
         self.assertNotIn("workflow", [v["kind"] for v in again["variables"]])
+
+
+class NotInThePiecesTest(BakeCase):
+    FAT = {"id": "fat", "name": {"en": "Fat", "de": "Fett"}, "role": "fat", "mass_g": 1500,
+           "optional": False, "in_pieces": False}
+    DUST = {**FAT, "id": "dust", "name": {"en": "For the board", "de": "Für das Brett"},
+            "role": "flour", "mass_g": 30}
+
+    def with_extras(self, *extras, name="my-quick", change=lambda ingredients: None):
+        recipe = self.own("quick")
+        recipe["id"] = name
+        change(recipe["ingredients"])
+        recipe["ingredients"] += extras
+        workspace.recipe_create(self.ws, recipe)
+        return name
+
+    def test_a_plan_has_the_same_figures(self):
+        plain = plan.create(self.ws, "quick")
+        made = plan.create(self.ws, self.with_extras(self.FAT, self.DUST))
+        self.assertEqual((made["computed"], made["findings"]),
+                         (plain["computed"], plain["findings"]))
+        shown = {i["id"]: i for i in self.data("plan", "get", made["id"])["ingredients"]}
+        self.assertEqual(shown["fat"], {"id": "fat", "name": "Fat", "mass_g": 1500,
+                                        "optional": False, "in_pieces": False})
+        self.assertNotIn("in_pieces", shown["flour"])
+
+    def test_the_comparison_with_the_pieces(self):
+        def less(ingredients):
+            ingredients[1]["mass_g"] = 100
+        made = plan.create(self.ws, self.with_extras(self.FAT, change=less))
+        finding, = made["findings"]
+        self.assertEqual((finding["code"], finding["values"]["ingredients_total_g"]),
+                         ("pieces_exceed_total", 610))
+        self.assertIn("ingredients that count", finding["message"])
+        for language, words in (("en", "extra is not counted"), ("de", "zählt hier nicht mit")):
+            self.assertIn(words, self.exported("plan", made["id"], language)[0])
+
+    def test_water_that_does_not_count_is_no_water(self):
+        bath = {**self.FAT, "id": "bath", "role": "water"}
+        made = plan.create(self.ws, self.with_extras(
+            bath, change=lambda ingredients: ingredients[1].update(role="milk")))
+        self.assertEqual(made["computed"]["water_g"],
+                         {"value": None, "unknown_reason": "unavailable"})
+
+    def test_a_recipe_of_a_version_1_bundle_does_not_have_it(self):
+        self.selected(BOIL)
+        recipe = self.personal()
+        recipe["ingredients"][2]["in_pieces"] = False
+        error = self.assertCode("invalid", workspace.recipe_create, self.ws, recipe)
+        self.assertEqual([f["path"] for f in error.details], ["recipe#/ingredients/2/in_pieces"])
+
+    def test_the_sheet_and_the_exports(self):
+        name = self.with_extras(self.FAT, self.DUST)
+        ident = self.bake(name)
+        made = run.load(self.ws, ident).plan
+        for language, fat, words, flour, water in (
+                ("en", "Fat", "extra, not counted in the total", "of all flour in the total",
+                 "Water in the total: 300 g"),
+                ("de", "Fett", "extra, zählt nicht zur Gesamtmenge",
+                 "auf das Mehl in der Gesamtmenge", "Wasser in der Gesamtmenge: 300 g")):
+            sheet, _ = self.exported("plan", made["id"], language)
+            self.assertIn(f"- [ ] {fat}: **1500 g**, {words}\n", sheet)
+            self.assertIn(": 810 g\n", sheet)
+            self.assertIn(flour, sheet)
+            self.assertIn(water, sheet)
+            for kind, one in (("recipe", name), ("run", ident)):
+                page, record = self.exported(kind, one, language)
+                self.assertIn(f"- {fat}: 1500 g, {words}\n", page)
+                self.assertEqual(record["recipe"]["ingredients"][-2:], [self.FAT, self.DUST])
+                self.assertNotIn("fat", record["bakers_percentages"])
+        plain, _ = self.exported("plan", plan.create(self.ws, "quick")["id"])
+        self.assertNotIn("in the total", plain)
+
+    def test_only_what_does_not_count_differs(self):
+        first = self.bake(self.with_extras(self.FAT))
+        more = self.with_extras({**self.FAT, "mass_g": 2000}, name="my-more")
+        self.assertEqual(self.variables(first, more),
+                         [("ingredient", "fat", 1500, 2000)])
+
+    def test_a_double_batch_in_the_same_fat(self):
+        def twice(ingredients):
+            for item in ingredients:
+                item["mass_g"] *= 2
+        first = self.bake(self.with_extras(self.FAT))
+        self.assertEqual(self.variables(first, self.with_extras(
+            self.FAT, name="my-double", change=twice)), [("batch_size", "total_g", 810, 1620)])
+        self.assertEqual(self.variables(first, self.with_extras(
+            {**self.FAT, "mass_g": 2000}, name="my-both", change=twice)),
+            [("batch_size", "total_g", 810, 1620), ("ingredient", "fat", 1500, 2000)])
+
+    def test_what_counts_now_and_did_not_before(self):
+        first = self.bake(self.with_extras(self.FAT))
+        found = self.variables(first, self.with_extras(
+            {**self.FAT, "in_pieces": True}, name="my-in"))
+        self.assertIn(("ingredient_in_pieces", "fat", False, True), found)
+        self.assertNotIn("ingredient", [kind for kind, *_ in found])
+
+    def variables(self, first, recipe):
+        found = history.compare(self.ws, first, self.bake(recipe))["variables"]
+        return [(v["kind"], v["item"], v["a"], v["b"]) for v in found]
+
+    def test_the_status_of_a_run(self):
+        made = plan.create(self.ws, self.with_extras(self.FAT))
+        self.approve(made)
+        ident = run.start(self.ws, made["id"], 1, occurred_at="now")["run_id"]
+        listed = self.data("run", "status", ident)["plan"]["ingredients"]
+        fat, = [i for i in listed if i["name"] == "Fat"]
+        self.assertIs(fat["in_pieces"], False)
+
+
+class CompactPlanTest(WorkflowCase):
+    def shown(self, recipe):
+        made = plan.create(self.ws, recipe)
+        return made, self.data("plan", "get", made["id"], "--language", "de")
+
+    def test_it_names_the_workflow_if_there_are_several(self):
+        made, shown = self.shown("slow")
+        self.assertEqual(shown["workflow"],
+                         {"id": "overnight", "title": "Mit Vorteig (synthetisch)"})
+        self.assertEqual(made["workflows"], ["direct", "overnight"])
+
+    def test_not_if_there_is_only_one(self):
+        self.release("0.2.0", **{"bundle.json": lambda m: m.update(
+            workflows=["workflows/direct.json"], baseline_recipes=["recipes/quick.json"],
+            references=[])})
+        made, shown = self.shown("quick")
+        self.assertNotIn("workflow", shown)
+        self.assertNotIn("workflows", made)
 
 
 class BundleCommandsTest(WorkflowCase):

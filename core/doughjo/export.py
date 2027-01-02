@@ -59,6 +59,7 @@ _WORDS = {
         "min": "min", "yes": "ja", "no": "nein", "optional": "optional", "support": "dafür spricht",
         "alternatives": "andere Erklärungen", "nothing": "nichts", "Note": "Notiz",
         "Workflow": "Ablauf", "Based on": "Beruht auf", "read on": "gelesen am",
+        "extra, not counted in the total": "extra, zählt nicht zur Gesamtmenge",
     },
 }
 
@@ -130,7 +131,8 @@ def _recipe_part(page: _Page, recipe: dict, percentages: dict) -> None:
         page.lines.append(
             f"- {page.text(item['name'])}: {page.text(item['mass_g'])} g"
             + ("" if share is None else f" ({escape(plans.percent(share))} %)")
-            + (f", {page.word('optional')}" if item["optional"] else ""))
+            + (f", {page.word('optional')}" if item["optional"] else "")
+            + ("" if calc.counts(item) else f", {page.word('extra, not counted in the total')}"))
     if recipe["pieces"]:
         page.lines.append(f"- {page.word('Pieces')}: {page.text(recipe['pieces']['count'])} × "
                           f"{page.text(recipe['pieces']['target_mass_g'])} g")
@@ -381,7 +383,8 @@ def _of_plan(ws: Workspace, plan_id: str, revision: int | None, personal: bool,
 def _of_recipe(ws: Workspace, recipe_id: str) -> tuple:
     recipe = workspaces.recipe_get(ws, recipe_id)
     percentages = {}
-    if any(i["role"] == "flour" and i["mass_g"] > 0 for i in recipe["ingredients"]):
+    if any(i["role"] == "flour" and i["mass_g"] > 0 and calc.counts(i)
+           for i in recipe["ingredients"]):
         percentages = calc.bakers_percentages(recipe["ingredients"])["percentages"]
     origin = {}
     if "workflow" in recipe:

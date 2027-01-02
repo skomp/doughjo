@@ -362,7 +362,7 @@ def override_findings(workflow: dict, steps: list, preparations: list,
 
 
 def _total(ingredients: list) -> Decimal:
-    return sum((_decimal(i["mass_g"]) for i in ingredients), Decimal(0))
+    return sum((_decimal(i["mass_g"]) for i in ingredients if calc.counts(i)), Decimal(0))
 
 
 def _computed(recipe: dict, formula: str) -> dict:
@@ -375,7 +375,7 @@ def _computed(recipe: dict, formula: str) -> dict:
         percentages = calc.bakers_percentages(ingredients)
         computed["flour_g"] = percentages["flour_g"]
         computed["bakers_percentages"] = percentages["percentages"]
-        if any(i["role"] == "water" for i in ingredients):
+        if any(i["role"] == "water" and calc.counts(i) for i in ingredients):
             water = calc.hydration(ingredients)
             computed["water_g"] = water["water_g"]
             computed["hydration_percent"] = water["percent"]
@@ -391,7 +391,8 @@ def _piece_findings(recipe: dict) -> list:
     count, mass = recipe["pieces"]["count"], recipe["pieces"]["target_mass_g"]
     wanted = count * _decimal(mass)
     said = (f"{count} pieces of {_number(mass)} g are {_number(wanted)} g, and the "
-            f"ingredients are {_number(total)} g")
+            f"ingredients {'' if all(map(calc.counts, recipe['ingredients'])) else 'that count '}"
+            f"are {_number(total)} g")
     values = {"pieces": count, "piece_mass_g": mass, "pieces_total_g": wanted,
               "ingredients_total_g": total}
     if wanted > total:
@@ -674,6 +675,7 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
             "created_at": ws.now(),
             "bundle": {**used, "name": loaded.manifest["name"]},
             "workflow": {key: workflow[key] for key in ("id", "title", "formula")},
+            **({"workflows": [*loaded.workflows]} if len(loaded.workflows) > 1 else {}),
             "recipe": recipe, **reference_of(recipe, loaded), "overrides": changes, "note": note,
             "phases": workflow["phases"], "operations": workflow["operations"],
             "measurements": workflow["measurements"],
@@ -782,6 +784,8 @@ def _view(plan: dict, language: str) -> dict:
         "bundle": {key: plan["bundle"][key] for key in ("id", "version", "digest")},
         "recipe": {"bundle": recipe["bundle"]["id"], "id": recipe["id"],
                    "revision": recipe["revision"]},
+        **({"workflow": {"id": plan["workflow"]["id"], "title": said(plan["workflow"]["title"])}}
+           if "workflows" in plan else {}),
         "title": said(recipe["title"]), "goal": said(recipe["goal"]),
         "hypothesis": said(recipe["hypothesis"]),
         "changes": [said(change) for change in recipe["changes"]],
@@ -790,7 +794,8 @@ def _view(plan: dict, language: str) -> dict:
         "ingredients": [
             {"id": i["id"], "name": said(i["name"]), "mass_g": i["mass_g"],
              **({"percent": percentages[i["id"]]} if i["id"] in percentages else {}),
-             "optional": i["optional"]} for i in recipe["ingredients"]],
+             "optional": i["optional"], **({} if calc.counts(i) else {"in_pieces": False})}
+            for i in recipe["ingredients"]],
         "pieces": computed["pieces"],
         "totals": {key: value for key, value in computed.items()
                    if key not in ("pieces", "bakers_percentages")},

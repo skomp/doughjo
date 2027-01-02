@@ -194,6 +194,10 @@ name may not be in both `equipment` and `optional_equipment` of one step or prep
 with offset `0`. Planning also checks that the preparation can finish when the steps in between end
 at their `earliest` times, so choose a start early enough for that.
 
+If a preparation is dangerous, such as heating fat, somebody has to stay with it. It may run during a
+`passive` step, which says that there is nothing to do, only if the `instruction` of that step says to
+stay with it from then on. Nothing checks this.
+
 ## Recipes
 
 One file per recipe. All keys are required; use `null`, `[]` or `{}` where the type allows it.

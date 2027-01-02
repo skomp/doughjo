@@ -56,6 +56,15 @@ class FixtureTest(SheetCase):
             self.assertGreater(len(found), 30)
             self.assertEqual([text for text in found if set(text) != {"en", "de"}], [])
 
+    def test_who_waits_while_fat_heats_is_told_to_stay(self):
+        workflow = bundle.load(FIXTURES / "berliner").only_workflow
+        [heating] = workflow["preparations"]
+        steps = {s["id"]: s for s in workflow["steps"]}
+        waiting = steps[heating["start_at"]["step"]]
+        self.assertTrue(waiting["passive"])
+        self.assertIn("stay with it", waiting["instruction"]["en"])
+        self.assertIn("bleib dabei", waiting["instruction"]["de"])
+
     def test_the_core_does_not_know_the_products(self):
         core = "".join(p.read_text("utf-8") for p in (ROOT / "core/doughjo").rglob("*.py"))
         self.assertIsNone(re.search(r"(?i)bagel|berliner|\bfry|fritt|skimmer|piping", core))

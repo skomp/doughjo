@@ -229,8 +229,8 @@
         "de": "Kugeln gehen lassen"
       },
       "instruction": {
-        "en": "Cover the balls and leave them.",
-        "de": "Die Kugeln abdecken und stehen lassen."
+        "en": "Cover the balls and leave them. Once the fat is heating, stay with it until it is off again.",
+        "de": "Die Kugeln abdecken und stehen lassen. Sobald das Fett heiß wird, bleib dabei, bis die Fritteuse wieder aus ist."
       },
       "passive": true,
       "duration_minutes": {

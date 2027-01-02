@@ -45,6 +45,37 @@ class FixtureTest(SheetCase):
             _, sources = text.split("## Sources, read on 2027-01-02\n")
             self.assertRegex(sources, rf"(?s){publisher}.{{0,80}}<https://[^>\s]+>")
 
+    def test_a_burn_is_treated_as_the_source_says(self):
+        for name in PRODUCTS:
+            [burn] = [text for text in workflow_of(name)["emergency"] if "burnt" in text["en"]]
+            for language, *words in (
+                    ("en", "20 minutes", "clothing and jewellery", "unless it sticks",
+                     "face, genitals or bottom"),
+                    ("de", "20 Minuten", "Kleidung und Schmuck", "außer was an der Haut klebt",
+                     "im Gesicht, an den Genitalien oder am Po")):
+                for word in words:
+                    self.assertIn(word, burn[language])
+            text = " ".join((FIXTURES / name / "knowledge/safety.md").read_text("utf-8").split())
+            source = text.split("conditions/burns-and-scalds/>")[1].split("<https")[0]
+            self.assertIn("clothing and jewellery", source)
+            self.assertIn("face, genitals or bottom", source)
+
+    def test_what_is_hot_is_switched_off_after_its_last_step(self):
+        """The hob by the step after the boiling, the oven and the fryer by the last one or after."""
+        for name, step, en, de in (
+                ("bagels", "bake", "Switch off the hob", "Schalte die Herdplatte aus"),
+                ("bagels", "cool", "Switch off the oven", "Schalte den Backofen aus"),
+                ("berliner", "fry", "Switch the fryer off", "Schalte die Fritteuse")):
+            [told] = [s["instruction"] for s in workflow_of(name)["steps"] if s["id"] == step]
+            self.assertIn(en, told["en"])
+            self.assertIn(de, told["de"])
+
+    def test_both_points_on_which_the_sources_differ_are_named(self):
+        text = (FIXTURES / "berliner/knowledge/safety.md").read_text("utf-8")
+        differ = " ".join(text.split("The sources differ on ")[1].split("\n\n")[0].split())
+        for words in ("two points", "a lid", "off the hob", "not to move"):
+            self.assertIn(words, differ)
+
     def test_every_text_is_there_in_both_languages(self):
         def maps(value):
             if isinstance(value, dict):

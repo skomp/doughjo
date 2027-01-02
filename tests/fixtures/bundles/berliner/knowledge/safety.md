@@ -25,15 +25,16 @@ mit Thermostat ist sicherer als ein Topf auf dem Herd, darum kommt hier kein Top
   Never water on burning fat. Emergency number 112.
 - NHS (United Kingdom), "Burns and scalds": <https://www.nhs.uk/conditions/burns-and-scalds/>.
   Scalds come from hot liquids or steam. Cool under cool running water for 20 minutes, as soon as
-  possible and within 3 hours. Emergency help if it is very large or deep, or in the face.
+  possible and within 3 hours. Remove clothing and jewellery near it, but nothing that sticks to
+  it. Emergency help if it is very large or deep, or on the face, genitals or bottom.
 - AGES (Austria), "Acrylamid":
   <https://www.ages.at/mensch/ernaehrung-lebensmittel/rueckstaende-kontaminanten-von-a-bis-z/acrylamid>.
   Fry at 160 to 175 °C, not above, and only until golden. The page speaks of chips most of all and
   does not name Berliner, so 170 °C here is an assumption.
 
-The sources differ on one point. The German office also says to smother the fire with a lid, if that
-is possible without danger. London says not to tackle it at all. The emergency text takes the more
-careful advice.
+The sources differ on two points. The German office says to put a lid on the pan to smother the fire,
+and that the pan may be taken off the hob, both only without danger to oneself. London says not to
+tackle the fire at all and not to move the pan. The emergency text takes the more careful advice.
 
 Not from a source: filling only up to the mark of the fryer, lowering the balls away from you,
 keeping children away, and not moving the fryer until the fat is cold. This is common sense of the

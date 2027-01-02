@@ -15,7 +15,8 @@ Kinder ihn nicht erreichen, und lass Kinder nie allein in der Nähe. Kühle eine
 
 - NHS (United Kingdom), "Burns and scalds": <https://www.nhs.uk/conditions/burns-and-scalds/>.
   Scalds come from hot liquids or steam. Cool under cool running water for 20 minutes, as soon as
-  possible and within 3 hours. Emergency help if it is very large or deep, or in the face.
+  possible and within 3 hours. Remove clothing and jewellery near it, but nothing that sticks to
+  it. Emergency help if it is very large or deep, or on the face, genitals or bottom.
 - Cheshire Fire and Rescue Service, "Burn awareness":
   <https://www.cheshirefire.gov.uk/your-safety/home-safety/in-the-event-of-a-fire/burn-awareness/>.
   Keep pans out of reach, turn handles away from the edge, never leave children unattended near heat.

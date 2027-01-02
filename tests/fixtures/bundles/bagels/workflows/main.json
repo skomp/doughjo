@@ -106,8 +106,8 @@
   },
   "emergency": [
     {
-      "en": "Somebody is burnt or scalded: cool it at once under cool running water for 20 minutes. If it is large, deep or in the face, call 112 or your local emergency number.",
-      "de": "Jemand hat sich verbrannt oder verbrüht: sofort 20 Minuten unter kühlem fließendem Wasser kühlen. Ist es groß, tief oder im Gesicht, ruf 112 oder deinen örtlichen Notruf an."
+      "en": "Somebody is burnt or scalded: cool it at once under cool running water for 20 minutes. Take off clothing and jewellery near it, unless it sticks to the skin. If it is large, deep, or on the face, genitals or bottom, call 112 or your local emergency number.",
+      "de": "Jemand hat sich verbrannt oder verbrüht: sofort 20 Minuten unter kühlem fließendem Wasser kühlen. Nimm Kleidung und Schmuck in der Nähe ab, außer was an der Haut klebt. Ist es groß, tief oder im Gesicht, an den Genitalien oder am Po, ruf 112 oder deinen örtlichen Notruf an."
     },
     {
       "en": "Nobody can stay at the stove: switch off the hob and the oven.",
@@ -264,8 +264,8 @@
         "de": "Abkühlen lassen"
       },
       "instruction": {
-        "en": "Leave them on the rack. Empty the pot only when the water has cooled.",
-        "de": "Lass sie auf dem Gitter liegen. Leere den Topf erst, wenn das Wasser abgekühlt ist."
+        "en": "Switch off the oven. Leave them on the rack. Empty the pot only when the water has cooled.",
+        "de": "Schalte den Backofen aus. Lass sie auf dem Gitter liegen. Leere den Topf erst, wenn das Wasser abgekühlt ist."
       },
       "passive": true,
       "duration_minutes": {

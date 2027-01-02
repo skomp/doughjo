@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "school",
+  "title": {
+    "en": "Overnight dough (synthetic)",
+    "de": "Teig über Nacht (synthetisch)"
+  },
+  "publisher": "Example School (synthetic)",
+  "source": "Worksheet 1, synthetic test data for Doughjo",
+  "url": "https://example.org/worksheet-1",
+  "read_on": "2027-01-02",
+  "ingredients": [
+    {
+      "name": {
+        "en": "Flour",
+        "de": "Mehl"
+      },
+      "as_published": "1 kg",
+      "amount": 1000,
+      "unit": "g"
+    },
+    {
+      "name": {
+        "en": "Water",
+        "de": "Wasser"
+      },
+      "as_published": "600 ml",
+      "amount": 600,
+      "unit": "ml"
+    },
+    {
+      "name": {
+        "en": "Leaven",
+        "de": "Triebmittel"
+      },
+      "as_published": "a little"
+    }
+  ],
+  "parameters": [
+    {
+      "name": {
+        "en": "Standing time",
+        "de": "Stehzeit"
+      },
+      "as_published": "12 h"
+    }
+  ],
+  "not_stated": [
+    {
+      "en": "Baking time and temperature",
+      "de": "Backzeit und Backtemperatur"
+    }
+  ],
+  "notes": [
+    {
+      "en": "Synthetic test data for Doughjo. It is not a recipe to make.",
+      "de": "Synthetische Testdaten für Doughjo. Das ist kein Rezept zum Nachmachen."
+    }
+  ]
+}

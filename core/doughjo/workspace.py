@@ -489,9 +489,19 @@ def snapshot(workspace: Workspace, reference: dict) -> bundle.Bundle:
     return install.load(workspace.root, wanted["id"], wanted["version"], wanted["digest"])
 
 
+def only_workflow(loaded: bundle.Bundle) -> dict:
+    """The workflow of a bundle that has one; ``invalid`` if a recipe has to name it."""
+    if loaded.only_workflow is None:
+        message = (f"{loaded.manifest['id']} {loaded.manifest['version']} can have several "
+                   "workflows, and this version of doughjo cannot choose one yet")
+        raise _invalid(message, [{"level": "error", "path": f"{bundle.MANIFEST}#/workflows",
+                                  "message": message}])
+    return loaded.only_workflow
+
+
 def check_against(recipe: dict, loaded: bundle.Bundle) -> list:
     """The warnings about a recipe of a workspace; ``invalid`` if it has errors."""
-    findings = bundle.check_recipe(recipe, loaded.workflow, loaded.recipe_schema,
+    findings = bundle.check_recipe(recipe, only_workflow(loaded), loaded.recipe_schema,
                                    digest_required=True)
     errors = sum(finding["level"] == "error" for finding in findings)
     if errors:

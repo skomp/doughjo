@@ -466,7 +466,7 @@ def _checked_findings(plan: dict, equipment: dict, workflow: dict | None,
 
 def _workflow_of(ws: Workspace, plan: dict) -> dict:
     """The workflow of the snapshot ``plan`` was made from; ``not_found`` without it."""
-    return workspaces.snapshot(ws, plan["bundle"]).workflow
+    return workspaces.only_workflow(workspaces.snapshot(ws, plan["bundle"]))
 
 
 def equipment_of_bundle(ws: Workspace) -> list | None:
@@ -475,12 +475,12 @@ def equipment_of_bundle(ws: Workspace) -> list | None:
     if selected is None:
         return None
     try:
-        workflow = workspaces.snapshot(ws, selected).workflow
+        workflows = workspaces.snapshot(ws, selected).workflows.values()
     except DoughjoError:
         return None
-    return sorted({*workflow.get("equipment", {}), *(
+    return sorted({name for workflow in workflows for name in (*workflow.get("equipment", {}), *(
         name for item in (*workflow["steps"], *workflow.get("preparations", []))
-        for kind in ("equipment", "optional_equipment") for name in item.get(kind, []))})
+        for kind in ("equipment", "optional_equipment") for name in item.get(kind, [])))})
 
 
 def _damaged(plan_id: str, revision: int) -> DoughjoError:
@@ -596,7 +596,7 @@ def _check_overrides(recipe: dict, changes, loaded: bundle.Bundle) -> None:
     try:
         workspaces.check_against({**recipe, "step_overrides": changes}, loaded)
     except DoughjoError as error:
-        faults = _override_faults(error.details, loaded.workflow)
+        faults = _override_faults(error.details, workspaces.only_workflow(loaded))
         raise DoughjoError("invalid", f"the overrides have {len(faults)} fault(s), the first: "
                            f"{faults[0]['message']}", faults) from None
 
@@ -630,7 +630,7 @@ def create(ws: Workspace, recipe_id: str, recipe_revision: int | None = None,
         recipe = workspaces.recipe_get(ws, recipe_id, recipe_revision, bundle_id)
         used, loaded = _snapshot_for(ws, recipe)
         _check_overrides(recipe, changes, loaded)
-        workflow = loaded.workflow
+        workflow = workspaces.only_workflow(loaded)
         layers = [recipe["step_overrides"], changes]
         steps = _resolve(workflow["steps"], _STEP_DEFAULTS, layers)
         for step in steps:

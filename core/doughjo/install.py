@@ -404,7 +404,7 @@ def _changes(old: bundle.Bundle, new: bundle.Bundle) -> dict:
     kinds = {}
     for manifest in (old.manifest, new.manifest):
         for kind, names in (("recipes", manifest["baseline_recipes"]),
-                            ("workflow", [manifest["workflow"]]),
+                            ("workflow", manifest.get("workflows") or [manifest["workflow"]]),
                             ("knowledge", manifest["knowledge"]),
                             ("schemas", [manifest["recipe_schema"],
                                          manifest["evaluation_schema"]])):

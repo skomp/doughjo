@@ -22,6 +22,12 @@ WARNINGS = {
 }
 
 
+def workflow_of(name):
+    """The one workflow of a fixture, in a bundle of either version."""
+    [workflow] = bundle.load(FIXTURES / name).workflows.values()
+    return workflow
+
+
 class FixtureTest(SheetCase):
     def test_valid_and_untested(self):
         for name in PRODUCTS:
@@ -57,7 +63,7 @@ class FixtureTest(SheetCase):
             self.assertEqual([text for text in found if set(text) != {"en", "de"}], [])
 
     def test_who_waits_while_fat_heats_is_told_to_stay(self):
-        workflow = bundle.load(FIXTURES / "berliner").only_workflow
+        workflow = workflow_of("berliner")
         [heating] = workflow["preparations"]
         steps = {s["id"]: s for s in workflow["steps"]}
         waiting = steps[heating["start_at"]["step"]]
@@ -80,7 +86,7 @@ class ProductTest(SheetCase):
             yield name, *facts
 
     def rate(self, name, **ratings):
-        workflow = bundle.load(FIXTURES / name).only_workflow
+        workflow = workflow_of(name)
         workspace.profile_update(self.ws, {"equipment": {
             thing: {"available": True, "max_temperature_c": ratings.get(thing, 250)}
             for thing in workflow["equipment"]}}, workspace.profile_get(self.ws)["revision"])
@@ -93,7 +99,7 @@ class ProductTest(SheetCase):
 
     def test_what_stands_less_heat_blocks_the_plan(self):
         for name, _, heating, hot, temperature in self.each():
-            workflow = bundle.load(FIXTURES / name).only_workflow
+            workflow = workflow_of(name)
             used = {item["id"]: item["equipment"] for item in
                     (*workflow["steps"], *workflow["preparations"]) if "equipment" in item}
             for thing in used[hot]:
@@ -139,6 +145,21 @@ class ProductTest(SheetCase):
                 self.assertIn(at_heating, begins)
                 self.assertIn(at_step, parts[titles[hot]])
                 self.assertIn(f"{temperature} °C", parts[titles[hot]])
+
+    def test_what_is_not_in_the_pieces_is_listed_and_not_counted(self):
+        self.selected("berliner")
+        self.rate("berliner")
+        made = plan.create(self.ws, "baseline")
+        self.assertEqual([i["id"] for i in made["recipe"]["ingredients"]
+                          if i.get("in_pieces") is False], ["jam", "frying-fat"])
+        self.assertEqual(made["computed"]["total_g"], 928)
+        self.assertEqual(made["findings"], [])  # 14 pieces of 66 g, and nothing left over
+        # A change of the plan does not take the amount off the sheet.
+        changed = plan.create(self.ws, "baseline", overrides={"step_overrides": {
+            "rise": {"duration_minutes": {"min": 70, "max": 80}}}})
+        for language, words in (("en", "Fat for frying"), ("de", "Fett zum Frittieren")):
+            self.assertRegex(self.sheet(changed, language)[0],
+                             rf"(?m)^- \[ \] {words}[^*\n]*: \*\*2000 g\*\*, extra")
 
 
 class SecondExampleTest(SheetCase):

@@ -197,7 +197,8 @@ Recipe: `schema_version`, `id`, `revision`, `parent_revision`, `bundle` (`id`, `
 (step or preparation id to `instruction`, `duration_minutes`, `settings`), `sources`. A
 preparation's `duration_minutes` is one number, as in the workflow, and its override may also set
 `start_at`. Optional `derived_from` (`id`, `revision`) names the recipe a personal one came from.
-For a bundle of version 2 also `workflow` and optional `based_on`.
+For a bundle of version 2 also `workflow`, optional `based_on`, and optional `in_pieces` of an
+ingredient: with `false` it is listed, but counts in no total, percentage or comparison with the pieces.
 
 **Which workflow a recipe gets.** In a selected release of version 2, the one it names. If it names none,
 because 0.1.0 stored it, the only workflow of the release it was made for, looked up by id. In a release

@@ -4,8 +4,8 @@ A bundle is a directory that teaches Doughjo one product. It holds JSON files an
 no code. You can write one in any Git repository, as the whole repository or a folder in it.
 
 There are two versions of `bundle.json`. In version 1 a bundle has one workflow. In version 2 it has
-a list of them, and can hold published references. Write version 1 if one workflow is enough: both
-are read, and Doughjo 0.1.0 reads only version 1. See
+a list of them, and can hold published references. An ingredient can be left out of the total. Write
+version 1 if you need none of these: both are read, and Doughjo 0.1.0 reads only version 1. See
 [Several workflows](#several-workflows).
 
 Check it with:
@@ -234,6 +234,12 @@ older one cannot select your release.
 
 Each **ingredient** has all of `id` (id, unique in the recipe), `name` (text or map), `role`
 (name), `mass_g` (number of at least 0, in grams) and `optional` (`true` or `false`).
+
+In a bundle of version 2 it can also have `in_pieces` (`true` or `false`, default `true`). Set it to
+`false` for what does not become part of the pieces as they are weighed: fat for frying, flour for the
+board, a filling put in after baking. It is listed as an extra, and counts neither in the total nor in the
+percentages nor in the comparison with `pieces`. Scaling a recipe leaves its mass as it is. With
+`bakers_percent` at least one flour has to count.
 
 `formula` in a recipe is not the same as `formula` in the workflow: the workflow says how
 ingredient masses are read, the recipe's object holds further values that you define.

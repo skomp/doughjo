@@ -164,8 +164,8 @@
         "de": "Teig mischen"
       },
       "instruction": {
-        "en": "Knead everything but the jam to a soft dough.",
-        "de": "Alles außer der Konfitüre zu einem weichen Teig kneten."
+        "en": "Knead everything but the jam and the frying fat to a soft dough.",
+        "de": "Alles außer der Konfitüre und dem Frittierfett zu einem weichen Teig kneten."
       },
       "duration_minutes": {
         "min": 15,

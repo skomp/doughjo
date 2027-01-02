@@ -7,6 +7,7 @@
     "id": "berliner",
     "version": "0.1.0"
   },
+  "workflow": "fry-then-fill",
   "title": {
     "en": "Berliner with jam (untested fixture)",
     "de": "Berliner mit Konfitüre (ungeprüfte Testdaten)"
@@ -97,25 +98,26 @@
       },
       "role": "filling",
       "mass_g": 210,
-      "optional": false
+      "optional": false,
+      "in_pieces": false
+    },
+    {
+      "id": "frying-fat",
+      "name": {
+        "en": "Fat for frying, or as much as the fryer needs",
+        "de": "Fett zum Frittieren, oder so viel die Fritteuse braucht"
+      },
+      "role": "frying_fat",
+      "mass_g": 2000,
+      "optional": false,
+      "in_pieces": false
     }
   ],
   "pieces": {
     "count": 14,
-    "target_mass_g": 81
+    "target_mass_g": 66
   },
-  "formula": {
-    "frying_fat_ml": 2000
-  },
-  "formula_titles": {
-    "frying_fat_ml": {
-      "title": {
-        "en": "Fat for frying, if the fryer holds as much",
-        "de": "Fett zum Frittieren, wenn die Fritteuse so viel fasst"
-      },
-      "unit": "ml"
-    }
-  },
+  "formula": {},
   "step_overrides": {},
   "sources": [
     "Untested test fixture of Doughjo: amounts, times and temperatures are made up.",

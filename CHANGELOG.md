@@ -7,6 +7,8 @@
   plans and bakes stay as they are.
 - A bundle can record published recipes, and its own recipes can name the one they go back to. Plans and
   exports say that they are adaptations.
+- A recipe can list what is not part of the pieces, such as fat for frying or a filling put in later.
+  It does not count in the total (`schema_version` 2 as well).
 - A recipe is never planned with another way of making it than its own. If a new version of a bundle no
   longer has it, Doughjo says so.
 - Doughjo 0.1.0 refuses a bundle of version 2. Update Doughjo first.

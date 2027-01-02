@@ -64,8 +64,8 @@ First read `doughjo guide coaching-contract` and `doughjo guide experimental-met
   Keep `workflow` and `based_on` if the origin has them.
   Send it to `doughjo recipe validate --input -`, then to `doughjo recipe create --input -`.
 
-For another number or size of pieces, with `id`, `role` and `mass_g` of every ingredient as in the
-recipe:
+For another number or size of pieces, with `id`, `role`, `mass_g` and, if it is there, `in_pieces` of
+every ingredient as in the recipe:
 
 ```sh
 doughjo calc scale --input - <<'JSON'
@@ -74,7 +74,8 @@ doughjo calc scale --input - <<'JSON'
 JSON
 ```
 
-Instead of the pieces a total can be given, see `doughjo calc scale --help`.
+Instead of the pieces a total can be given, see `doughjo calc scale --help`. What is in `not_scaled`
+keeps its amount: agree with the person how much of it is needed.
 
 One main change per bake.
 
@@ -111,7 +112,8 @@ So that someone can judge it without knowing the recipe. Keep this order:
 1. What is made, how many and how heavy; what is different from last time and why. If the recipe
    is untested (`status` `hypothesis`), say so. If the plan has a `reference`, say that this is an
    adaptation of it, and what was changed or added.
-2. Ingredients in grams, with percentages if the plan has them. Mark optional ones.
+2. Ingredients in grams, with percentages if the plan has them. Mark optional ones, and those with
+   `in_pieces` false as extra: they are needed, but not part of the pieces.
 3. The way from start to end in a few lines, by phase, with times as ranges.
 4. Temperature **and** kind of heat, how long the heating takes and when it goes on.
 5. What they need. Name what is unknown or missing.

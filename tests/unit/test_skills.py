@@ -92,14 +92,14 @@ OTHER_NAMES = {"doughjo", "git", "http", "bundle.json", "allow", "cat", "cd", "e
 # They are looked up in the program instead.
 RARE = {
     "auth_failed", "choices", "clock_behind", "clock_contradicts", "conflict", "contradicted",
-    "derived_from", "equipment_unavailable", "heat_left_on", "heat_reported_in_part", "invalid",
-    "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
-    "not_counted_as_heat", "out_of_range", "paused", "preparation_timing_unknown",
+    "derived_from", "equipment_unavailable", "heat_left_on", "heat_reported_in_part", "in_pieces",
+    "invalid", "late_heat_not_applied", "later_step_not_changed", "no_known_change", "not_asked",
+    "not_counted_as_heat", "not_scaled", "out_of_range", "paused", "preparation_timing_unknown",
     "preparation_too_late", "proposal_exceeds_rating", "rating_implausible", "rating_kept",
-    "rating_unknown", "readiness_unknown",
-    "record_cut_off", "reference_missing", "removed", "report_not_applied", "run_damaged", "several_changes", "single_change",
-    "stale", "supported", "temperature_exceeds_rating", "unavailable", "user_confirmed",
-    "user_reported", "warning", "workflow_changed"}
+    "rating_unknown", "readiness_unknown", "record_cut_off", "reference_missing", "removed",
+    "report_not_applied", "run_damaged", "several_changes", "single_change", "stale", "supported",
+    "temperature_exceeds_rating", "unavailable", "user_confirmed", "user_reported", "warning",
+    "workflow_changed"}
 _PLACEHOLDER = re.compile(r"\b(" + "|".join(sorted(VALUES, key=len, reverse=True)) + r")\b")
 _FENCE = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.MULTILINE | re.DOTALL)
 _HEREDOC = re.compile(r"^(doughjo [^\n]*?) <<'(\w+)'\n(.*?)\n\2$", re.MULTILINE | re.DOTALL)
